@@ -3,12 +3,28 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
+    <meta name="description" content="A browser game about building data pipelines. Unofficial study game." />
     <title>Lakehouse Kingdom</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main id="game"></main>
+    <header id="top"></header>
+    <main id="board" aria-label="Pipeline board">
+      <div id="game"></div>
+      <div id="labels"></div>
+      <div id="banner" role="status"></div>
+      <p id="legal">Unofficial study game. Not affiliated with or endorsed by Databricks.</p>
+    </main>
+    <section id="controls" aria-label="Stations and run controls">
+      <div id="tray"></div>
+      <div id="run"></div>
+    </section>
+    <aside id="panel">
+      <section id="goal" aria-label="Goal"></section>
+      <section id="data" aria-label="Data"></section>
+      <section id="code" aria-label="Code"></section>
+    </aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

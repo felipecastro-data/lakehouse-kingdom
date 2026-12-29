@@ -33,12 +33,32 @@ export function tileToWorld({ col, row }: Tile): Point {
   };
 }
 
-/** The tile under a world point, or undefined when the point is off the board. */
-export function worldToTile({ x, y }: Point): Tile | undefined {
-  const col = Math.floor(y / TILE_H + x / TILE_W + 0.5);
-  const row = Math.floor(y / TILE_H - x / TILE_W + 0.5);
-  const onBoard = col >= 0 && col < GRID && row >= 0 && row < GRID;
-  return onBoard ? { col, row } : undefined;
+/** Tiles between two stops on the road. */
+const LEG = 3;
+
+/**
+ * The stops of a level: the mine, its plots and the silver gate.
+ * The road zigzags so it crosses the screen from left to right, which leaves room for the names. Up to 4 plots fit.
+ */
+export function roadStops(plots: number): Tile[] {
+  const legs = plots + 1;
+  const start = {
+    col: Math.floor((GRID - 1 - Math.ceil(legs / 2) * LEG) / 2),
+    row: GRID - 1 - Math.floor((GRID - 1 - Math.floor(legs / 2) * LEG) / 2),
+  };
+  return Array.from({ length: legs + 1 }, (_, i) => ({
+    col: start.col + Math.ceil(i / 2) * LEG,
+    row: start.row - Math.floor(i / 2) * LEG,
+  }));
+}
+
+/** The world point at a distance along the road, measured in stops. */
+export function pointOnRoad(stops: Tile[], distance: number): Point {
+  const leg = Math.min(Math.floor(distance), stops.length - 2);
+  const from = tileToWorld(stops[leg]);
+  const to = tileToWorld(stops[leg + 1]);
+  const part = distance - leg;
+  return { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part };
 }
 
 /** What the player sees. */
@@ -63,6 +83,14 @@ export function screenToWorld(point: Point, view: View, screen: Size): Point {
   return {
     x: view.center.x + (point.x - screen.width / 2) / zoom,
     y: view.center.y + (point.y - screen.height / 2) / zoom,
+  };
+}
+
+export function worldToScreen(world: Point, view: View, screen: Size): Point {
+  const zoom = pixelsPerUnit(view.scale, screen);
+  return {
+    x: screen.width / 2 + (world.x - view.center.x) * zoom,
+    y: screen.height / 2 + (world.y - view.center.y) * zoom,
   };
 }
 

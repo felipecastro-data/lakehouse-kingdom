@@ -6,64 +6,45 @@ import {
   MAX_SCALE,
   type Point,
   type Size,
-  TILE_H,
-  TILE_W,
-  type View,
   WHOLE_BOARD,
   holdPoint,
-  pixelsPerUnit,
+  pointOnRoad,
+  roadStops,
   screenToWorld,
   tileToWorld,
   wheelZoom,
-  worldToTile,
+  worldToScreen,
 } from './iso';
 
 const LAPTOP: Size = { width: 1280, height: 720 };
 const SCREENS: Size[] = [LAPTOP, { width: 2880, height: 1800 }, { width: 3440, height: 1440 }, { width: 900, height: 1200 }];
-
-/** Where a world point is drawn on the screen: the reverse of screenToWorld. */
-function worldToScreen(world: Point, view: View, screen: Size): Point {
-  const zoom = pixelsPerUnit(view.scale, screen);
-  return {
-    x: screen.width / 2 + (world.x - view.center.x) * zoom,
-    y: screen.height / 2 + (world.y - view.center.y) * zoom,
-  };
-}
 
 function expectSamePoint(actual: Point, expected: Point) {
   expect(actual.x).toBeCloseTo(expected.x, 6);
   expect(actual.y).toBeCloseTo(expected.y, 6);
 }
 
-describe('tiles', () => {
-  it('finds every tile again from its center and from just inside each corner', () => {
-    for (let col = 0; col < GRID; col++) {
-      for (let row = 0; row < GRID; row++) {
-        const { x, y } = tileToWorld({ col, row });
-        const nearCorners = [
-          { x, y },
-          { x: x + TILE_W * 0.49, y },
-          { x: x - TILE_W * 0.49, y },
-          { x, y: y + TILE_H * 0.49 },
-          { x, y: y - TILE_H * 0.49 },
-        ];
-        for (const point of nearCorners) expect(worldToTile(point)).toEqual({ col, row });
+describe('road', () => {
+  it('fits on the board for every number of plots, with a straight leg between stops', () => {
+    for (const plots of [1, 2, 3, 4]) {
+      const stops = roadStops(plots);
+      expect(stops).toHaveLength(plots + 2);
+      for (const { col, row } of stops) {
+        expect(Math.min(col, row)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(col, row)).toBeLessThan(GRID);
+      }
+      for (let i = 1; i < stops.length; i++) {
+        const [cols, rows] = [stops[i].col - stops[i - 1].col, stops[i - 1].row - stops[i].row];
+        expect([cols, rows]).toEqual(i % 2 ? [3, 0] : [0, 3]);
       }
     }
   });
 
-  it('moves to the next column or row when a tile edge is crossed', () => {
-    const { x, y } = tileToWorld({ col: 4, row: 4 });
-    // Halfway along the lower-right edge, one step inside and one step outside.
-    expect(worldToTile({ x: x + TILE_W * 0.24, y: y + TILE_H * 0.24 })).toEqual({ col: 4, row: 4 });
-    expect(worldToTile({ x: x + TILE_W * 0.26, y: y + TILE_H * 0.26 })).toEqual({ col: 5, row: 4 });
-    expect(worldToTile({ x: x - TILE_W * 0.26, y: y + TILE_H * 0.26 })).toEqual({ col: 4, row: 5 });
-  });
-
-  it('finds no tile just past each side of the board', () => {
-    for (const offBoard of [{ col: -1, row: 5 }, { col: GRID, row: 5 }, { col: 5, row: -1 }, { col: 5, row: GRID }]) {
-      expect(worldToTile(tileToWorld(offBoard))).toBeUndefined();
-    }
+  it('measures distance in stops, up to the last one', () => {
+    const stops = roadStops(4);
+    expectSamePoint(pointOnRoad(stops, 0), tileToWorld(stops[0]));
+    expectSamePoint(pointOnRoad(stops, 1.5), tileToWorld({ col: stops[1].col, row: stops[1].row - 1.5 }));
+    expectSamePoint(pointOnRoad(stops, 5), tileToWorld(stops[5]));
   });
 });
 

@@ -1,0 +1,116 @@
+{
+  "id": "marketplace-01",
+  "region": "Marketplace",
+  "title": "Clean bronze into silver",
+  "source": "bronze.ore_orders",
+  "target": "silver.ore_orders",
+  "columns": [
+    { "name": "order_id", "type": "INT" },
+    { "name": "ore", "type": "STRING" },
+    { "name": "price", "type": "STRING" },
+    { "name": "weight_kg", "type": "STRING" }
+  ],
+  "stations": [
+    { "id": "try_cast_price", "name": "Try to convert price", "cost": 2, "op": { "type": "cast", "column": "price", "to": "DECIMAL(10,2)", "strict": false } },
+    { "id": "try_cast_weight", "name": "Try to convert weight", "cost": 2, "op": { "type": "cast", "column": "weight_kg", "to": "INT", "strict": false } },
+    { "id": "drop_empty_price", "name": "Drop rows with no price", "cost": 2, "op": { "type": "drop_nulls", "column": "price" } },
+    { "id": "cast_price", "name": "Convert price", "cost": 2, "op": { "type": "cast", "column": "price", "to": "DECIMAL(10,2)", "strict": true } },
+    { "id": "drop_any_null", "name": "Drop rows with any null", "cost": 2, "op": { "type": "drop_nulls" } },
+    { "id": "not_unknown", "name": "Drop price 'unknown'", "cost": 2, "op": { "type": "not_equal", "column": "price", "value": "unknown" } },
+    { "id": "fill_price", "name": "Fill empty price with 0", "cost": 2, "op": { "type": "fill_null", "column": "price", "value": 0 } }
+  ],
+  "rounds": [
+    {
+      "name": "Repair",
+      "intro": "This workshop is already built, but silver keeps refusing its ore. Press Run to see why, then drag the stations into a better order.",
+      "goals": ["price is a DECIMAL and is never empty", "No valid order is lost"],
+      "columns": ["order_id", "ore", "price"],
+      "start": ["drop_empty_price", "try_cast_price"],
+      "stations": ["try_cast_price", "drop_empty_price"],
+      "silver": [
+        { "name": "order_id", "type": "INT", "required": true },
+        { "name": "ore", "type": "STRING", "required": true },
+        { "name": "price", "type": "DECIMAL(10,2)", "required": true }
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [
+            [1, "iron", "12.50"],
+            [2, "copper", null],
+            [3, "silver", "unknown"],
+            [4, "coal", "3.00"],
+            [5, "tin", "7.25"],
+            [6, "gold", "90.00"]
+          ],
+          "expected": [
+            [1, "iron", 12.5],
+            [4, "coal", 3],
+            [5, "tin", 7.25],
+            [6, "gold", 90]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Build",
+      "intro": "Now build your own. Empty plots are fine. Tomorrow's clerk writes missing values differently, and the same pipeline must survive that shipment too.",
+      "goals": ["price is a DECIMAL and is never empty", "weight_kg is an INT, or empty if not weighed yet", "No valid order is lost, and no price is invented"],
+      "columns": ["order_id", "ore", "price", "weight_kg"],
+      "start": [null, null, null, null],
+      "stations": ["try_cast_price", "try_cast_weight", "drop_empty_price", "cast_price", "drop_any_null", "not_unknown", "fill_price"],
+      "budget": 6,
+      "silver": [
+        { "name": "order_id", "type": "INT", "required": true },
+        { "name": "ore", "type": "STRING", "required": true },
+        { "name": "price", "type": "DECIMAL(10,2)", "required": true },
+        { "name": "weight_kg", "type": "INT", "required": false }
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [
+            [101, "iron", "12.50", "40"],
+            [102, "copper", "8.00", null],
+            [103, "silver", "unknown", "12"],
+            [104, "coal", "3.00", "200"],
+            [105, "tin", null, "35"],
+            [106, "gold", "90.00", "2"],
+            [107, "iron", "12.75", "38"],
+            [108, "lead", "5.40", "unknown"],
+            [109, "coal", "3.10", "180"],
+            [110, "tin", null, null]
+          ],
+          "expected": [
+            [101, "iron", 12.5, 40],
+            [102, "copper", 8, null],
+            [104, "coal", 3, 200],
+            [106, "gold", 90, 2],
+            [107, "iron", 12.75, 38],
+            [108, "lead", 5.4, null],
+            [109, "coal", 3.1, 180]
+          ]
+        },
+        {
+          "name": "Tomorrow",
+          "rows": [
+            [201, "iron", "12.60", "41"],
+            [202, "copper", "n/a", "90"],
+            [203, "silver", "55.00", "n/a"],
+            [204, "coal", "TBD", "150"],
+            [205, "tin", "7.20", null],
+            [206, "gold", "ask Tom", "3"],
+            [207, "salt", null, "25"],
+            [208, "lead", "5.50", "33"]
+          ],
+          "expected": [
+            [201, "iron", 12.6, 41],
+            [203, "silver", 55, null],
+            [205, "tin", 7.2, null],
+            [208, "lead", 5.5, 33]
+          ]
+        }
+      ]
+    }
+  ]
+}
