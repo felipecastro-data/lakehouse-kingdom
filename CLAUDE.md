@@ -1,0 +1,45 @@
+# Lakehouse Kingdom (working title)
+
+2D isometric medieval browser game that teaches the Databricks Certified Data Engineer Associate exam topics.
+Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before starting a phase or a level.
+
+**Current phase: 0, built, waiting for the owner's review.** Update this line when a phase is approved or finished.
+
+## How to work
+
+- One phase at a time (brief, section 10). Stop after each phase, show the result, and wait for approval.
+- The owner is a senior data engineer, new to web and game development. Explain web and game choices briefly in plain language; don't explain data engineering basics.
+- Ask before adding any paid service, upgrading a plan, or deploying. A deployed URL is public.
+
+## Level design
+
+- If the player can win without understanding the concept, redesign or drop the level.
+- Before building a level, state its learning goal and how a player could win without understanding it. Fix that first.
+- One crystal is one row of data. Failure must show which rows were lost, duplicated or broken, and at which station.
+- After a correct run, the same pipeline must also survive a second batch of data ("tomorrow's shipment").
+- Every level must pass the level checker: a test that tries every possible build and lists the ones that win.
+- Verify Databricks behaviour in the official docs, not from memory. If the exam guide and the docs disagree, say so.
+- Write all questions from scratch. Never use real exam questions or dumps.
+
+## Architecture
+
+- TypeScript, Vite and Phaser. Static site: no backend, accounts or database.
+- Simulation logic never imports Phaser, and the same input always gives the same result. It returns every step of the run, and the screen only plays them back.
+- Levels are JSON data. Adding a level should not need new engine code.
+- Menus, dialogs, code and recaps are HTML and CSS over the canvas, not drawn by Phaser.
+- Desktop browsers only, with mouse and keyboard. No phone layout, touch controls or app stores. Game text is in English.
+
+## Assets and naming
+
+- Placeholder shapes until Level 1 gets its final art in Phase 2. Use one art source (brief, section 7), rendered to 2D with Blender.
+- Record every asset's source and license in `CREDITS.md`.
+- Never put reference images in the repository.
+- No Databricks name in the game's title, and no Databricks logo.
+
+## Commands
+
+- `npm run dev`: run locally
+- `npm test`: simulation and logic tests
+- `npm run build`: type-check and build the static site into `dist/`
+
+Run `npm test` and `npm run build` before calling a phase done.

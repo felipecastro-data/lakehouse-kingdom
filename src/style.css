@@ -1,0 +1,18 @@
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  /* A sideways trackpad swipe must not leave the game by going back a page. */
+  overscroll-behavior: none;
+  background: #17324d;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  cursor: grab;
+}
+
+#game:active {
+  cursor: grabbing;
+}
