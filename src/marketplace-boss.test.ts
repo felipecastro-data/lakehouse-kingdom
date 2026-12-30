@@ -13,7 +13,7 @@ const goldOf = (build: Build, shipment: Shipment): Value[][] => run(level, round
 /** What goes wrong on each day, without the closing line of every wrong gold row. */
 function problems(build: Build): string[] {
   return round.shipments.map((shipment) =>
-    run(level, round, build, shipment).issues.filter(({ message }) => !message.startsWith('So ')).map(({ kind, rowName, step }) => `${step} ${kind} ${rowName ?? ''}`.trim()).join(', '),
+    run(level, round, build, shipment).issues.filter(({ message }) => !message.startsWith('In the end, ')).map(({ kind, rowName, step }) => `${step} ${kind} ${rowName ?? ''}`.trim()).join(', '),
   );
 }
 

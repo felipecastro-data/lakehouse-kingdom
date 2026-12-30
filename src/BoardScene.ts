@@ -45,6 +45,8 @@ const FROM_MIDDLE = [0, 1, -1, 2, -2];
 const MESSAGE_STRIP = 118;
 /** The same at the bottom, where cases and counters show the time of day. */
 const CLOCK_STRIP = 38;
+/** The same in a tuning round, which shows its workers there. */
+const WORKERS_STRIP = 104;
 /** World units that a pile of crystals takes above a building, and a name below it. */
 const PILE = 45;
 const NAME = 95;
@@ -210,13 +212,13 @@ export class BoardScene extends Phaser.Scene {
   }
 
   /** Draws the road for a round, with the mine at one end and the store at the other. */
-  setRoad(stops: Tile[], inputs: Input[]): void {
+  setRoad(stops: Tile[], inputs: Input[], showsWorkers: boolean): void {
     const sides = inputs.slice(1).map(({ gate }) => [sideStart(stops, gate!), stops[gate! + 1]]);
     this.stops = [...stops, ...sides.map(([start]) => start)];
     this.plots = stops.slice(1, -1);
     this.sources = [];
     this.layRoads([stops, ...sides], [{ art: 'store', at: stops.at(-1)! }, ...inputs.map(({ art }, i) => ({ art, at: i ? sides[i - 1][0] : stops[0] }))]);
-    this.showStops(this.stops.map(() => 130), 1.6);
+    this.showStops(this.stops.map(() => 130), 1.6, showsWorkers ? WORKERS_STRIP : 0);
   }
 
   /** Draws a round with counters: the tables, and a road to each counter. Its stops are the tables, then the counters. */

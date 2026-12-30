@@ -120,7 +120,7 @@ export function findMedallionIssues(round: Round, { inputs, steps, output }: Omi
       if (explode >= 0 && own.some(({ values: member }) => member[identity] !== null && (member[list] as Value[]).length === 0) && aggs[cratesColumn] === 'count(*)') {
         add('changed', last, group, 'count(*) also counts the row of an order that has no crates yet.');
       }
-      add('changed', last, group, `So ${wrong.join(' and ')} came out wrong.`);
+      add('changed', last, group, `In the end, ${wrong.join(' and ')} came out wrong.`);
     }
     for (const row of output) {
       if (!expected.some(([value]) => value === row.values[key])) add('unexpected', steps.length, row, 'Gold did not ask for these rows.');

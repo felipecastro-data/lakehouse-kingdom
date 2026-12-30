@@ -68,9 +68,9 @@
       "id": "type",
       "name": "Keep a letter as",
       "options": [
-        {"id":"string","name":"JSON text","cost":1,"code":"letter STRING"},
-        {"id":"struct","name":"Struct with fixed fields","cost":2,"code":"letter STRUCT<ship: STRING, weight: INT>"},
-        {"id":"variant","name":"VARIANT","cost":2,"code":"letter VARIANT"}
+        {"id":"string","name":"JSON text","cost":1,"code":"CREATE TABLE crown.harbor.letters (\n  letter STRING,\n  raw_line STRING);\n\nINSERT INTO crown.harbor.letters\nSELECT to_json({parse}), {keep}\nFROM new_letters;\n\nSELECT letter:ship FROM crown.harbor.letters\nWHERE letter:weight{weight} > 100;"},
+        {"id":"struct","name":"Struct with fixed fields","cost":2,"code":"CREATE TABLE crown.harbor.letters (\n  letter STRUCT<ship: STRING, weight: INT>,\n  raw_line STRING);\n\nINSERT INTO crown.harbor.letters\nSELECT from_json(to_json({parse}),\n  'ship STRING, weight INT'), {keep}\nFROM new_letters;\n\nSELECT letter.ship FROM crown.harbor.letters\nWHERE letter.weight{weight} > 100;"},
+        {"id":"variant","name":"VARIANT","cost":2,"code":"CREATE TABLE crown.harbor.letters (\n  letter VARIANT,\n  raw_line STRING);\n\nINSERT INTO crown.harbor.letters\nSELECT {parse}, {keep}\nFROM new_letters;\n\nSELECT letter:ship FROM crown.harbor.letters\nWHERE letter:weight{weight} > 100;"}
       ]
     },
     {
@@ -89,7 +89,7 @@
     {
       "id": "weight",
       "name": "Ask for the weight",
-      "options": [{"id":"plain","name":"letter:weight","code":"letter:weight"},{"id":"cast","name":"letter:weight::INT","code":"letter:weight::INT"}]
+      "options": [{"id":"plain","name":"letter:weight","code":""},{"id":"cast","name":"letter:weight::INT","code":"::INT"}]
     },
     {
       "id": "files",
@@ -97,7 +97,7 @@
       "options": [
         {"id":"volume","name":"A volume","cost":1,"code":"CREATE VOLUME crown.harbor.drawings;"},
         {"id":"bucket","name":"A cloud folder with a link","code":"-- s3://harbor-drawings/ (link shared by letter)"},
-        {"id":"text","name":"A STRING column","cost":1,"code":"drawing STRING  -- the PDF as text"}
+        {"id":"text","name":"A STRING column","cost":1,"code":"ALTER TABLE crown.harbor.letters\nADD COLUMN drawing STRING;  -- the PDF as text"}
       ]
     }
   ],
@@ -215,7 +215,7 @@
     "VARIANT, try_parse_json, keep the text too, ask with ::INT, and put the drawings in a volume."
   ],
   "codeTitle": "Letters in SQL",
-  "code": "CREATE TABLE crown.harbor.letters (\n  {type},\n  raw_line STRING);\n\nINSERT INTO crown.harbor.letters\nSELECT {parse}, {keep}\nFROM new_letters;\n\nSELECT letter:ship FROM crown.harbor.letters\nWHERE {weight} > 100;\n\n-- drawings\n{files}",
+  "code": "{type}\n\n-- drawings\n{files}",
   "prediction": {
     "question": "You keep the letters as plain JSON text instead of VARIANT. What happens to the question about the ice?",
     "options": ["It gets the right answer, but slowly.","The ice is missing, because nobody planned that field.","It fails, because text has no fields."],

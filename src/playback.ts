@@ -150,7 +150,7 @@ function countersAt(run: Run, time: number): Crystal[] {
   const part = time - done;
   const before = done ? run.steps[done - 1].scene! : run.start!;
   const now = part ? run.steps[done].scene! : before;
-  const size = 0.85;
+  const size = 1.05;
   const crystals = now.sources.flatMap((rows, source) => rows.map((row, pile): Crystal => ({ row, state: 'accepted', road: 0, distance: 0, lane: 0, pile, size, source, look: 'whole' })));
 
   for (const [road, counter] of now.counters.entries()) {

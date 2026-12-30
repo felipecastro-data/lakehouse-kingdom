@@ -329,7 +329,7 @@ export function startGame(scene: BoardScene): void {
       const { sources, roads } = counterRoads(round, stationsOf(round.start));
       scene.setCounters(sources, roads, round.inputs);
     } else {
-      scene.setRoad(roadStops(onRoad(round.start).length), round.inputs);
+      scene.setRoad(roadStops(onRoad(round.start).length), round.inputs, Boolean(round.road));
     }
     setBuild([...round.start]);
   }
@@ -1158,13 +1158,15 @@ export function startGame(scene: BoardScene): void {
 
     if (run.issues.length) {
       // One cause at a time, so that the message leaves the crystals in sight.
-      const problems = [...Map.groupBy(run.issues, ({ message }) => message)];
+      const problems = [...Map.groupBy(run.issues.filter(({ kind }) => kind !== 'late'), ({ message }) => message)];
+      const late = run.issues.find(({ kind }) => kind === 'late');
       const [text, issues] = problems[shownCause];
       const isRepair = roundIndex === 0 && !isLastRound;
       const allPlaced = round.stations.every(isPlaced);
       banner.className = 'lost';
       banner.replaceChildren(
         h('h2', {}, run.refusedAt !== undefined ? 'Spark refused this pipeline' : run.stopped ? 'The run stopped' : round.road ? `${name}'s shipment is late` : hasCounters(round) ? `${name}, not every answer is right` : `${name}'s shipment is not right yet`, ...(shipment > 0 ? [h('small', {}, `${work() === 'pipeline' ? 'This' : 'These'} ${work()} worked ${shipment > 1 ? 'on the first two days, but not on the third' : 'today, but not tomorrow'}.`)] : [])),
+        ...(late ? [h('p', {}, late.message)] : []),
         ...(run.refusedAt !== undefined ? [h('p', {}, 'It checks every column before it starts, so no row moved.')] : []),
         h(
           'p',

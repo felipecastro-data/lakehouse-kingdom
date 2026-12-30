@@ -48,7 +48,7 @@
       "at": "C",
       "clue": {
         "title": "The tax clerk",
-        "text": "This table is external for historic reasons. 40 people have permissions on it, and its history matters. Nobody outside uses the files any more."
+        "text": "This Delta table is external for historic reasons. 40 people have permissions on it, and its history matters. Nobody outside uses the files any more."
       }
     },
     {

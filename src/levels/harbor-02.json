@@ -63,7 +63,7 @@
           "id": "insert",
           "name": "INSERT INTO",
           "cost": 1,
-          "code": "-- or, for one statement: INSERT WITH SCHEMA EVOLUTION\nSET spark.databricks.delta.schema.autoMerge.enabled = {merge};\n\nINSERT INTO bronze.orders\nSELECT * FROM read_files(\n  '/Volumes/crown/harbor/orders',\n  format => 'csv',\n  fileNamePattern => '{files}',\n  header => {header},\n  schemaEvolutionMode => 'none'\n);"
+          "code": "-- the older way. New runtimes: INSERT WITH SCHEMA EVOLUTION INTO\nSET spark.databricks.delta.schema.autoMerge.enabled = {merge};\n\nINSERT INTO bronze.orders\nSELECT * FROM read_files(\n  '/Volumes/crown/harbor/orders',\n  format => 'csv',\n  fileNamePattern => '{files}',\n  header => {header},\n  schemaEvolutionMode => 'none'\n);"
         },
         {
           "id": "force",

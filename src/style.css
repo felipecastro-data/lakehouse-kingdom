@@ -734,12 +734,14 @@ button.toggle {
 
 .counters .gate-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* long names wrap in a narrow window */
   align-items: start;
   padding: 6px 8px;
 }
 
 .counters .gate-card p {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px;
 }
@@ -772,6 +774,20 @@ button.toggle {
 
 .counters [aria-pressed='true'] .cost {
   color: inherit;
+}
+
+/* Five columns in a narrow window: long words need every pixel. */
+@media (max-width: 1150px) {
+  .counters .gate-card {
+    padding: 6px 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .counters .setting button {
+    gap: 2px;
+    padding: 2px 4px;
+    font-size: 12px;
+  }
 }
 
 /* The boss has twice as much to set, so everything is smaller: three gates in a row, then the gold desk, then all stations in one row. */

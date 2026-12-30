@@ -217,7 +217,7 @@
   "recap": {
     "text": [
       "One bundle holds the code and the settings. Targets describe what is different in dev, test and prod, and variables carry those differences into the files.",
-      "A value is looked up in this order: --var on the command line, then the environment (BUNDLE_VAR_catalog), then the variables of the target, then the default.",
+      "A value is looked up in this order: --var on the command line, then the environment (BUNDLE_VAR_catalog), then the file variable-overrides.json, then the variables of the target, then the default.",
       "mode: development puts your name before every resource and pauses schedules and triggers, so that people can share one workspace."
     ],
     "code": "variables:\n  catalog:\n    default: ore_dev\n\ntargets:\n  dev:\n    default: true\n    mode: development\n  test:\n    variables: { catalog: ore_test }\n  prod:\n    mode: production\n    variables: { catalog: ore_prod }",

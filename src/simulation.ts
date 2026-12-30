@@ -724,7 +724,7 @@ function findGroupIssues(level: Level, round: Round, { inputs, steps, output }: 
         add('changed', at, group, `${aggs[name]} ${tooMany ? `counts every row, even when the ${column} is the same` : `skips the rows where ${column} is NULL`}. That is not what ${name} means.`);
       }
     } else {
-      add('changed', at, group, `So ${wrong.join(' and ')} came out wrong.`);
+      add('changed', at, group, `In the end, ${wrong.join(' and ')} came out wrong.`);
     }
   }
   return issues.sort((a, b) => a.step - b.step);

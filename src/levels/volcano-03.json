@@ -240,7 +240,7 @@
   },
   "recap": {
     "text": [
-      "Skew: the slowest task is far above the median, in time and in shuffle read. In a join, AQE splits it (when it is more than 5 times the median and above 256 MB). In a groupBy, salt the key and aggregate twice. That works when partial results can be combined, such as a top ten, a sum or a maximum, but not for a median. (Simple sums and counts suffer less: Spark adds up a part of them before the shuffle.)",
+      "Skew: the slowest task is far above the median, in time and in shuffle read. In a join, AQE splits it (when it is more than 5 times the median and above 256 MB). In a groupBy, salt the key and aggregate twice. That works when partial results can be combined, such as a top ten, a sum or a maximum, but not for a median. applyInPandas also loads a whole group into memory, so a big enough group fails instead of only being slow. (Simple sums and counts suffer less: Spark adds up a part of them before the shuffle.)",
       "Spill: data that doesn't fit in memory goes to disk. When all tasks spill, use more partitions (or auto), read less, or give each core more memory.",
       "Shuffle: joins and groupings send rows through the network. Broadcast a small table to avoid it.",
       "More workers only help when there are enough equal tasks to share."
