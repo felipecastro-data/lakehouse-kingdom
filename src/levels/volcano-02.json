@@ -1,0 +1,245 @@
+{
+  "engine": "case",
+  "id": "volcano-02",
+  "region": "Volcano",
+  "building": "tower_all",
+  "title": "Red lights on the wall",
+  "briefing": {
+    "story": "The wall of the control room shows every task of last night, and half of it is red. The apprentices run to the biggest red light. The right one is somewhere else.",
+    "learn": "Read the Lakeflow Jobs UI: task statuses, the graph with its upstream blockers, and what to do about hanging and overlapping runs.",
+    "tips": [
+      "The graph view shows how the tasks depend on each other. The status says how each one ended.",
+      "\"Failed\" and \"Upstream failed\" are both red, but only one of them has a mistake to repair."
+    ]
+  },
+  "intro": "Last night's run is still on the wall. Find where it began, and make sure that the next one can't hang.",
+  "goals": [
+    "The first cause is repaired, not its followers.",
+    "What worked is not done again.",
+    "No run hangs for a day, and none is stopped too early.",
+    "The watch hears about slow nights too."
+  ],
+  "budget": 5,
+  "places": [
+    {
+      "id": "graph",
+      "name": "Last night's graph",
+      "art": "tower_word",
+      "at": "C",
+      "clue": {
+        "title": "Status of every task",
+        "table": [
+          ["Task","After","Status","Minutes"],
+          ["load","-","Succeeded","95"],
+          ["clean","load","Failed","2"],
+          ["totals","clean","Upstream failed","0"],
+          ["mail","totals","Upstream failed","0"]
+        ]
+      }
+    },
+    {
+      "id": "clean",
+      "name": "Task: clean",
+      "art": "forge",
+      "at": "SW",
+      "clue": {
+        "title": "Log of clean",
+        "code": "AnalysisException\n[UNRESOLVED_COLUMN]\nA column with name `weight_kg`\ncannot be resolved.\nDid you mean `weight`?"
+      }
+    },
+    {"id":"totals","name":"Task: totals","art":"union","at":"SE","clue":{"title":"Log of totals","text":"This task has no log. It never started."}},
+    {
+      "id": "wall",
+      "name": "Control room",
+      "art": "tower",
+      "at": "NE",
+      "clue": {
+        "title": "Earlier runs",
+        "table": [
+          ["Night","Duration","Status"],
+          ["Mon","130 min","Succeeded"],
+          ["Tue","125 min","Succeeded"],
+          ["Wed, harvest","170 min","Succeeded"],
+          ["Thu","26 h, by hand","Canceled"],
+          ["Fri","-","Skipped"]
+        ]
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "task",
+      "name": "Repair",
+      "options": [
+        {"id":"totals","name":"totals","code":"fix: totals"},
+        {"id":"clean","name":"clean","code":"fix: clean"},
+        {"id":"mail","name":"mail","code":"fix: mail"}
+      ]
+    },
+    {
+      "id": "again",
+      "name": "Then",
+      "options": [
+        {"id":"whole","name":"Run the whole job again","cost":3,"code":"databricks jobs run-now"},
+        {"id":"repair","name":"Repair the run","cost":1,"code":"databricks jobs repair-run --rerun-all-failed-tasks"}
+      ]
+    },
+    {
+      "id": "limit",
+      "name": "Stop a run after",
+      "options": [
+        {"id":"none","name":"Never","code":"# no timeout"},
+        {"id":"short","name":"150 minutes","code":"timeout_seconds: 9000"},
+        {"id":"long","name":"4 hours","code":"timeout_seconds: 14400"}
+      ]
+    },
+    {
+      "id": "overlap",
+      "name": "Runs at the same time",
+      "options": [
+        {"id":"one","name":"1, the others are skipped","code":"max_concurrent_runs: 1"},
+        {"id":"five","name":"Up to 5","cost":1,"code":"max_concurrent_runs: 5"}
+      ]
+    },
+    {
+      "id": "message",
+      "name": "Tell the watch",
+      "options": [
+        {"id":"success","name":"When it succeeded","code":"on_success: [watch]"},
+        {"id":"failure","name":"When it failed","code":"on_failure: [watch]"},
+        {"id":"both","name":"When it failed or is slow","cost":1,"code":"on_failure: [watch]\n    on_duration_warning_threshold_exceeded: [watch]"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "This morning",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "Someone goes to repair the job",
+          "route": ["graph","clean"],
+          "rows": "C1",
+          "outcomes": [
+            {
+              "when": {"task":"totals"},
+              "text": "There is nothing wrong with totals.",
+              "problem": "\"Upstream failed\" means that a task before this one failed, and this one never started. Follow the graph back to the first task that says \"Failed\".",
+              "rows": "C1x"
+            },
+            {
+              "when": {"task":"mail"},
+              "text": "There is nothing wrong with mail.",
+              "problem": "mail is the last task, and only waits for the others. Follow the graph back to the first task that says \"Failed\".",
+              "rows": "C1x"
+            },
+            {"text":"The column is called weight now. One word is changed."}
+          ]
+        },
+        {
+          "time": "08:20",
+          "name": "The rest of the night is made up for",
+          "route": ["graph","totals","wall"],
+          "rows": "T1 T2",
+          "outcomes": [
+            {
+              "when": {"again":"whole"},
+              "text": "It is ready at half past ten.",
+              "problem": "load ran again for 95 minutes, although it had succeeded. Repairing the run only starts the failed task and those after it.",
+              "rows": "T1? T2?"
+            },
+            {"text":"clean, totals and mail run. After 30 minutes the wall is green."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The next week",
+      "events": [
+        {
+          "time": "Wed",
+          "name": "Harvest: a run takes 170 minutes",
+          "route": ["graph","wall"],
+          "rows": "170",
+          "outcomes": [
+            {
+              "when": {"limit":"short"},
+              "text": "It is stopped after 150 minutes: \"Timed Out\".",
+              "problem": "A harvest night is slow but healthy. The limit must be above the slowest good run.",
+              "rows": "170x"
+            },
+            {
+              "when": {"message":"failure"},
+              "text": "Nobody was told that it was slow.",
+              "problem": "The run succeeded, so no message was sent. A warning for the duration tells you while there is still time.",
+              "rows": "170?"
+            },
+            {
+              "when": {"message":"success"},
+              "text": "The watch gets good news every day.",
+              "problem": "A message for every good run teaches people not to read them. And when a run fails, none comes at all.",
+              "rows": "170?"
+            },
+            {"text":"It ends well, and the watch knew that it was slow."}
+          ]
+        },
+        {
+          "time": "Thu",
+          "name": "A run hangs at its first task",
+          "route": ["graph","wall"],
+          "rows": "H1",
+          "outcomes": [
+            {
+              "when": {"limit":"none"},
+              "text": "It hangs for 26 hours, until someone sees it.",
+              "problem": "A run without a timeout can hang for ever. It doesn't fail, so nothing tells you.",
+              "rows": "H1x"
+            },
+            {"text":"After the limit the run ends as \"Timed Out\", and the watch is told."}
+          ]
+        },
+        {
+          "time": "Fri",
+          "name": "The next run is due while the last one still writes",
+          "route": ["graph","wall"],
+          "rows": "F1",
+          "outcomes": [
+            {
+              "when": {"overlap":"five"},
+              "text": "Two runs write the same table at once.",
+              "problem": "With more than one run at a time, the new one starts beside the old one. Both change the same rows.",
+              "rows": "F1!"
+            },
+            {"text":"It shows \"Skipped\". That is no mistake: the run after it picks up the files."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Only one task has a log with an error. Which word stands beside the others?",
+    "Compare the limit with the harvest night. What should happen with a run that hangs?",
+    "Repair clean, then repair the run, a limit of 4 hours, one run at a time, and a message for failures and slow runs."
+  ],
+  "codeTitle": "What the control room does",
+  "code": "# this morning\n{task}\n{again}\n\n# the job from now on\n{limit}\n{overlap}\nemail_notifications:\n    {message}",
+  "prediction": {
+    "question": "You set no limit for the duration. The run hangs on Thursday. What does the wall show, and who is told?",
+    "options": ["\"Failed\", and the watch gets a message.","\"Timed Out\" after a day, and the watch gets a message.","\"Running\", until someone looks."],
+    "answer": 2,
+    "explanation": "A run that hangs has not failed. Without a timeout, nothing ends it. The warning for slow runs would help here, but it doesn't stop the run.",
+    "choices": {"task":"clean","again":"repair","limit":"none","overlap":"one","message":"both"}
+  },
+  "recap": {
+    "text": [
+      "Start at the first task that says \"Failed\" in the graph. \"Upstream failed\" tasks never ran, and get well by themselves.",
+      "\"Skipped\" means that a run was not started, for example because the last one was still busy. \"Timed Out\" means that it ran longer than its limit.",
+      "A run can be \"Succeeded with failures\" when a task failed but the last tasks were set to run anyway. Look at the tasks, not only at the run."
+    ],
+    "code": "max_concurrent_runs: 1\ntimeout_seconds: 14400\nhealth:\n  rules:\n    - metric: RUN_DURATION_SECONDS\n      op: GREATER_THAN\n      value: 9000\nemail_notifications:\n  on_failure: [watch@kingdom.example]\n  on_duration_warning_threshold_exceeded: [watch@kingdom.example]",
+    "docs": [
+      {"name":"Monitor jobs","url":"https://docs.databricks.com/aws/en/jobs/monitor"},
+      {"name":"Repair a failed run","url":"https://docs.databricks.com/aws/en/jobs/repair-job-failures"}
+    ]
+  }
+}

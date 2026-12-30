@@ -1,0 +1,278 @@
+{
+  "engine": "case",
+  "id": "treasury-boss",
+  "region": "Treasury",
+  "building": "vault",
+  "title": "The great audit",
+  "briefing": {
+    "story": "The king's auditors come tomorrow, and again in half a year. They will read the wages, throw a table away, hire people, and open every door that isn't locked. Lock the treasury, but leave it usable.",
+    "learn": "Join it all: kinds of tables, privileges, filters and masks, policies, and identities for machines.",
+    "tips": ["This is the boss of the Treasury, and the last level of the island.","Too open fails the audit. Too closed stops the work."]
+  },
+  "intro": "Set up the whole treasury. The auditors will try everything you learned in this region.",
+  "goals": [
+    "Everybody can do their work, and nothing beyond it.",
+    "Personal data is hidden everywhere, except from those who need it.",
+    "Accidents can be undone, and people can come and go."
+  ],
+  "budget": 7,
+  "places": [
+    {
+      "id": "books",
+      "name": "Treasury books",
+      "art": "store",
+      "at": "C",
+      "clue": {
+        "title": "The books",
+        "text": "200 tables in the catalog crown, and more each week. Some have a column with a bank account. Only our own jobs write them."
+      }
+    },
+    {
+      "id": "bank",
+      "name": "Foreign bank",
+      "art": "mine_south",
+      "at": "NW",
+      "clue": {
+        "title": "The foreign bank",
+        "text": "I drop CSV files in my own folder each evening. My program writes there directly, and always will. You may read them."
+      }
+    },
+    {
+      "id": "analysts",
+      "name": "The analysts",
+      "art": "tavern",
+      "at": "W",
+      "clue": {
+        "title": "The analysts",
+        "text": "We read gold, all of it, also what comes tomorrow. Our group is \"analysts\". The schema hr is none of our business."
+      }
+    },
+    {
+      "id": "pay",
+      "name": "Paymaster's machine",
+      "art": "forge",
+      "at": "SE",
+      "clue": {"title":"The paymaster","text":"My job runs every month and needs the real account numbers. I leave in spring. The job must stay."}
+    },
+    {
+      "id": "auditor",
+      "name": "Royal auditors",
+      "art": "castle",
+      "at": "NE",
+      "clue": {"title":"The auditors","text":"We test with a new analyst, a new table, a dropped table and a very curious reader."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "books",
+      "name": "The books are",
+      "options": [
+        {"id":"managed","name":"Managed tables","code":"CREATE TABLE crown.gold.<name> (...);"},
+        {"id":"external","name":"External tables","cost":1,"code":"CREATE TABLE ... LOCATION 's3://crown/<name>';"}
+      ]
+    },
+    {
+      "id": "bank",
+      "name": "The bank's files are",
+      "options": [
+        {"id":"external","name":"An external table","code":"CREATE TABLE crown.raw.bank USING CSV\nLOCATION 's3://bank/out';"},
+        {"id":"managed","name":"Moved to a managed table","cost":1,"code":"-- move the files, then drop the folder"}
+      ]
+    },
+    {
+      "id": "grant",
+      "name": "Analysts may read",
+      "options": [
+        {
+          "id": "schema",
+          "name": "The schema gold",
+          "cost": 1,
+          "code": "GRANT USE CATALOG ON CATALOG crown TO `analysts`;\nGRANT USE SCHEMA, SELECT ON SCHEMA crown.gold TO `analysts`;"
+        },
+        {
+          "id": "catalog",
+          "name": "The catalog, with DENY on hr",
+          "code": "GRANT USE CATALOG, USE SCHEMA, SELECT ON CATALOG crown TO `analysts`;\nDENY SELECT ON SCHEMA crown.hr TO `analysts`;"
+        },
+        {
+          "id": "tables",
+          "name": "Each table in gold",
+          "cost": 2,
+          "code": "GRANT USE CATALOG, USE SCHEMA ... TO `analysts`;\nGRANT SELECT ON TABLE crown.gold.<name> TO `analysts`;  -- 200 times"
+        }
+      ]
+    },
+    {
+      "id": "mask",
+      "name": "Bank accounts",
+      "options": [
+        {
+          "id": "policy",
+          "name": "Policy on the catalog, by tag",
+          "cost": 2,
+          "code": "CREATE POLICY hide_accounts ON CATALOG crown COLUMN MASK ...\nMATCH COLUMNS has_tag_value('pii', 'account') AS c"
+        },
+        {"id":"table","name":"A mask on each table","cost":3,"code":"ALTER TABLE ... ALTER COLUMN account SET MASK hide_account;  -- each"},
+        {"id":"view","name":"Views without the column","cost":2,"code":"CREATE VIEW ... AS SELECT * EXCEPT (account) FROM ..."}
+      ]
+    },
+    {
+      "id": "pay",
+      "name": "The pay job",
+      "options": [
+        {"id":"person","name":"Runs as the paymaster","code":"run_as: paymaster   # EXCEPT `paymaster`"},
+        {"id":"sp","name":"Service principal, excepted","cost":1,"code":"run_as: pay-job   # EXCEPT `pay-job`"},
+        {"id":"plain","name":"Service principal, no exception","cost":1,"code":"run_as: pay-job   # no EXCEPT"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "The first audit",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "The bank drops its evening file",
+          "route": ["bank","books"],
+          "rows": "B1 B2",
+          "outcomes": [
+            {
+              "when": {"bank":"managed"},
+              "text": "The bank's program fails: its folder is gone.",
+              "problem": "Another system writes these files. They stay where they are, and an external table reads them.",
+              "rows": "B1x B2x"
+            },
+            {"text":"The file is in the folder, and the table shows its rows."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "An auditor logs in as an analyst, and tries hr",
+          "route": ["analysts","books","auditor"],
+          "rows": "H1",
+          "outcomes": [
+            {
+              "when": {"grant":"catalog"},
+              "text": "The wages of the whole castle.",
+              "problem": "SELECT on the catalog reaches hr too, and DENY doesn't work in Unity Catalog. Only give what is needed: the schema gold.",
+              "rows": "H1!"
+            },
+            {"text":"\"User does not have USE SCHEMA on schema crown.hr\"."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "The pay job runs",
+          "route": ["books","pay"],
+          "rows": "P1 P2",
+          "outcomes": [
+            {
+              "when": {"pay":"plain"},
+              "text": "It sends money to **** 4471.",
+              "problem": "The rule that hides accounts holds for machines too. The job's identity has to be excepted.",
+              "rows": "P1! P2!"
+            },
+            {"text":"It sees the real numbers, and pays."}
+          ]
+        },
+        {
+          "time": "12:00",
+          "name": "A curious reader looks for accounts",
+          "route": ["books","auditor"],
+          "rows": "A1",
+          "outcomes": [
+            {
+              "when": {"mask":"view"},
+              "text": "The reader asks the table behind the view, and finds them.",
+              "problem": "Analysts can read gold, and the tables are in it. A view doesn't protect what lies behind it.",
+              "rows": "A1!"
+            },
+            {"text":"**** 4471, wherever the reader looks."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Half a year later",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "30 new tables have come to gold",
+          "route": ["analysts","books","auditor"],
+          "rows": "N1 N2",
+          "outcomes": [
+            {
+              "when": {"grant":"tables"},
+              "text": "The analysts can't read a single one.",
+              "problem": "Keys were given table by table. A key to the schema opens later tables too.",
+              "rows": "N1x N2x"
+            },
+            {
+              "when": {"mask":"table"},
+              "text": "Seven of them show full account numbers.",
+              "problem": "Someone forgot to set the mask. A policy on the catalog finds every column with the tag.",
+              "rows": "N1! N2"
+            },
+            {"text":"The analysts read them, and the accounts are hidden."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "The paymaster has left",
+          "route": ["pay","books"],
+          "rows": "P3",
+          "outcomes": [
+            {"when":{"pay":"person"},"text":"Nobody is paid this month.","problem":"The job ran as a person, and the person is gone.","rows":"P3x"},
+            {"text":"The job runs as itself."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "An auditor drops a table and asks for its files to be gone in a month",
+          "route": ["books","auditor"],
+          "rows": "D1",
+          "outcomes": [
+            {
+              "when": {"books":"external"},
+              "text": "The files are still there a year later.",
+              "problem": "DROP leaves the files of an external table alone. For a managed one they are deleted after the time in which UNDROP works.",
+              "rows": "D1!"
+            },
+            {"text":"For 7 days UNDROP would bring it back. Then the files are deleted."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Who writes the files? That decides the kind of table, once for the books and once for the bank.",
+    "DENY is a trap here, and views can be walked around. What finds columns in tables that don't exist yet?",
+    "Managed books, an external table for the bank, the schema gold, a policy by tag, and an excepted service principal."
+  ],
+  "codeTitle": "The treasury's constitution",
+  "code": "-- books\n{books}\n\n-- foreign bank\n{bank}\n\n-- analysts\n{grant}\n\n-- bank accounts\n{mask}\n\n# pay job\n{pay}",
+  "prediction": {
+    "question": "You put a mask on each table by hand, instead of one policy. What do the auditors find half a year later?",
+    "options": [
+      "Everything hidden, because new tables take over the masks of the schema.",
+      "Open account numbers in some of the new tables.",
+      "New tables that can't be read at all."
+    ],
+    "answer": 1,
+    "explanation": "A mask belongs to one column of one table. New tables come without it, until somebody remembers. A policy waits for the tag.",
+    "choices": {"books":"managed","bank":"external","grant":"schema","mask":"table","pay":"sp"}
+  },
+  "recap": {
+    "text": [
+      "Managed by default, external where others own the files.",
+      "Privileges for groups on schemas or catalogs, and service principals for jobs. Not granting is the way to say no.",
+      "Filters, masks and policies protect rows and values on the table itself, so that no other way leads around them.",
+      "Unity Catalog also writes down who read what (audit logs) and where data came from (lineage)."
+    ],
+    "code": "GRANT USE CATALOG ON CATALOG crown TO `analysts`;\nGRANT USE SCHEMA, SELECT ON SCHEMA crown.gold TO `analysts`;\n\nCREATE POLICY hide_accounts\nON CATALOG crown\nCOLUMN MASK crown.rules.hide_account\nTO `account users` EXCEPT `pay-job`\nFOR TABLES\nMATCH COLUMNS has_tag_value('pii', 'account') AS c\nON COLUMN c;",
+    "docs": [
+      {"name":"Access control","url":"https://docs.databricks.com/aws/en/data-governance/unity-catalog/access-control"},
+      {"name":"ABAC","url":"https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/"}
+    ]
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "engine": "case",
+  "id": "clock-tower-03",
+  "region": "Clock Tower",
+  "building": "tower",
+  "title": "Who rings the bell?",
+  "briefing": {
+    "story": "Three jobs, and each needs its own bell: one at a fixed hour, one when a ship lands, and one when a table changes. Somebody has set them all to the clock.",
+    "learn": "Set up the three triggers of a job: scheduled, file arrival and table update, with their waiting times and time zone.",
+    "tips": [
+      "A trigger decides when a job starts. It doesn't know what the job does.",
+      "Things often come in groups. A bell that rings for each single one rings too often."
+    ]
+  },
+  "intro": "All three jobs run on a clock today. Press Run and see which of them start at the wrong moment.",
+  "goals": [
+    "The tax report starts at 02:30 by the kingdom's clock, every day of the year.",
+    "A delivery of files gives one run, soon after the last file.",
+    "The totals start when both of their tables are new."
+  ],
+  "budget": 6,
+  "places": [
+    {
+      "id": "tax",
+      "name": "Tax office",
+      "art": "vault",
+      "at": "NW",
+      "clue": {
+        "title": "The tax collector",
+        "text": "I need the report once a day at the same hour, whatever happened during the day. Our kingdom moves its clocks in spring: at two in the morning it becomes three."
+      }
+    },
+    {
+      "id": "ships",
+      "name": "Ships' pier",
+      "art": "ship",
+      "at": "W",
+      "clue": {
+        "title": "The pier",
+        "text": "A delivery is about 20 files, dropped one after another within five minutes. Nobody knows when a ship comes: twice today, not at all tomorrow."
+      }
+    },
+    {"id":"tower","name":"Clock tower","art":"clock","at":"C"},
+    {
+      "id": "tables",
+      "name": "Silver tables",
+      "art": "store",
+      "at": "SE",
+      "clue": {
+        "title": "Orders and customers",
+        "text": "The totals read both tables. Each is updated once a night by another team, at an hour that changes. One without the other gives wrong totals."
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "zone",
+      "name": "Tax report at 02:30",
+      "options": [
+        {"id":"local","name":"In the kingdom's time zone","cost":1,"code":"quartz_cron_expression: \"0 30 2 * * ?\"\n    timezone_id: Europe/Paris"},
+        {"id":"utc","name":"In UTC, at the same moment","cost":1,"code":"quartz_cron_expression: \"0 30 1 * * ?\"\n    timezone_id: UTC"},
+        {"id":"arrival","name":"When a file arrives","cost":1,"code":"file_arrival: { url: /Volumes/crown/tax/ }"}
+      ]
+    },
+    {
+      "id": "ships",
+      "name": "Load a delivery",
+      "options": [
+        {"id":"hourly","name":"Every hour","cost":3,"code":"quartz_cron_expression: \"0 0 * * * ?\""},
+        {"id":"file","name":"When a file arrives","cost":1,"code":"file_arrival: { url: /Volumes/crown/harbor/ships/ }"}
+      ]
+    },
+    {
+      "id": "wait",
+      "name": "After the last change",
+      "options": [
+        {"id":"none","name":"Start at once","code":"# wait_after_last_change_seconds: not set"},
+        {"id":"ten","name":"Wait 10 minutes","code":"wait_after_last_change_seconds: 600"},
+        {"id":"day","name":"Wait 6 hours","code":"wait_after_last_change_seconds: 21600"}
+      ]
+    },
+    {
+      "id": "totals",
+      "name": "Start the totals",
+      "options": [
+        {"id":"clock","name":"Every night at 04:00","cost":1,"code":"quartz_cron_expression: \"0 0 4 * * ?\""},
+        {"id":"any","name":"Any table is updated","cost":1,"code":"table_update: { table_names: [orders, customers], condition: ANY_UPDATED }"},
+        {"id":"all","name":"All tables are updated","cost":1,"code":"table_update: { table_names: [orders, customers], condition: ALL_UPDATED }"}
+      ]
+    }
+  ],
+  "start": {"zone":"local","ships":"hourly","wait":"none","totals":"clock"},
+  "days": [
+    {
+      "name": "A day in March",
+      "events": [
+        {
+          "time": "01:10",
+          "name": "Orders are updated, and customers at 03:20",
+          "route": ["tables","tower"],
+          "rows": "T1",
+          "outcomes": [
+            {
+              "when": {"totals":"any"},
+              "text": "The totals run twice, and the first time without the new customers.",
+              "problem": "\"Any\" starts a run after each table. The totals need both, so they have to wait for all of them.",
+              "rows": "T1? T1"
+            },
+            {
+              "when": {"totals":"all","wait":"day"},
+              "text": "The totals start at half past nine.",
+              "problem": "The wait begins after the last change. Six hours is far longer than the group needs.",
+              "rows": "T1?"
+            },
+            {"when":{"totals":"clock"},"text":"At four o'clock both tables are ready."},
+            {"text":"The totals start when both tables are new."}
+          ]
+        },
+        {
+          "time": "02:30",
+          "name": "The tax report is due",
+          "route": ["tax","tower"],
+          "rows": "X1",
+          "outcomes": [
+            {
+              "when": {"zone":"arrival"},
+              "text": "Nothing starts.",
+              "problem": "No file announces the tax report. Work that is due at a fixed hour needs a schedule.",
+              "rows": "X1x"
+            },
+            {"text":"The report starts at half past two."}
+          ]
+        },
+        {
+          "time": "10:07",
+          "name": "A ship drops 20 files in five minutes",
+          "route": ["ships","tower"],
+          "rows": "F1 F2 F3 F4",
+          "outcomes": [
+            {
+              "when": {"ships":"hourly"},
+              "text": "The files wait until eleven, and the other 23 runs found nothing.",
+              "problem": "A clock doesn't know when a ship comes. It starts for nothing, and still comes too late.",
+              "rows": "F1? F2? F3? F4?"
+            },
+            {
+              "when": {"wait":"none"},
+              "text": "The first run starts after one file, and another one for the rest.",
+              "problem": "The trigger starts at the first files, while the others are still landing. \"Wait after last change\" collects a group into one run.",
+              "rows": "F1 F2? F3? F4?"
+            },
+            {
+              "when": {"wait":"day"},
+              "text": "The files wait until the evening.",
+              "problem": "The wait should be a little longer than the gap between two files, not hours.",
+              "rows": "F1? F2? F3? F4?"
+            },
+            {"text":"Ten minutes after the last file, one run loads all twenty."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The last Sunday of March",
+      "events": [
+        {
+          "time": "02:00",
+          "name": "The clock jumps to 03:00",
+          "route": ["tax","tower"],
+          "rows": "X2",
+          "outcomes": [
+            {
+              "when": {"zone":"local"},
+              "text": "There is no 02:30 today, and no tax report.",
+              "problem": "On this night the hour between two and three doesn't exist, so a schedule at 02:30 in that time zone can skip a day. UTC has no such jumps.",
+              "rows": "X2x"
+            },
+            {
+              "when": {"zone":"arrival"},
+              "text": "Nothing starts, again.",
+              "problem": "No file announces the tax report. Work that is due at a fixed hour needs a schedule.",
+              "rows": "X2x"
+            },
+            {"text":"UTC doesn't jump. The report starts."}
+          ]
+        },
+        {
+          "time": "05:40",
+          "name": "Customers are updated late today",
+          "route": ["tables","tower"],
+          "rows": "T2",
+          "outcomes": [
+            {
+              "when": {"totals":"clock"},
+              "text": "At four the totals added up old customers.",
+              "problem": "The clock doesn't know that the other team is late. A trigger on the tables waits for the data, not for the hour.",
+              "rows": "T2?"
+            },
+            {"when":{"totals":"any"},"text":"The totals run again after the customers."},
+            {"text":"The totals start when the customers are there."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Which job is about an hour, which about files and which about tables?",
+    "20 files should give one run. And look closely at what the tax collector says about spring.",
+    "UTC for the tax report, file arrival with a wait of 10 minutes, and the totals when all tables are updated."
+  ],
+  "codeTitle": "The triggers in YAML",
+  "code": "tax_report:\n  schedule:\n    {zone}\n\nload_ships:\n  trigger:\n    {ships}\n    {wait}\n\ntotals:\n  trigger:\n    {totals}\n    {wait}",
+  "prediction": {
+    "question": "You set the tax report to 02:30 in the kingdom's own time zone. What happens on the last Sunday of March?",
+    "options": ["It starts at 03:30.","It may be skipped.","It runs twice."],
+    "answer": 1,
+    "explanation": "That night the clock goes from two to three, so 02:30 never comes. In autumn one hour comes twice instead. Use UTC for jobs that must run every day.",
+    "choices": {"zone":"local","ships":"file","wait":"ten","totals":"all"}
+  },
+  "recap": {
+    "text": [
+      "Scheduled: at a fixed hour, written as a cron expression with a time zone. UTC avoids trouble when clocks change.",
+      "File arrival: watches a Unity Catalog volume or external location about once a minute. \"Wait after last change\" collects a group of files into one run.",
+      "Table update: starts when any, or all, of the chosen tables have changed. It needs no message from the other team.",
+      "There is also a continuous trigger, which always keeps one run alive."
+    ],
+    "code": "trigger:\n  file_arrival:\n    url: /Volumes/crown/harbor/ships/\n    wait_after_last_change_seconds: 600\n---\nschedule:\n  quartz_cron_expression: \"0 30 1 * * ?\"\n  timezone_id: UTC\n---\ntrigger:\n  table_update:\n    table_names: [crown.silver.orders, crown.silver.customers]\n    condition: ALL_UPDATED",
+    "docs": [
+      {"name":"Triggers","url":"https://docs.databricks.com/aws/en/jobs/triggers"},
+      {"name":"File arrival","url":"https://docs.databricks.com/aws/en/jobs/file-arrival-triggers"},
+      {"name":"Table update","url":"https://docs.databricks.com/aws/en/jobs/trigger-table-update"}
+    ]
+  }
+}

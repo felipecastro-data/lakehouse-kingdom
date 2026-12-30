@@ -1,0 +1,228 @@
+{
+  "engine": "case",
+  "id": "shipyard-03",
+  "region": "Shipyard",
+  "building": "ship",
+  "title": "Launch day",
+  "briefing": {
+    "story": "The plan is ready, and the first real launch is on Thursday. A launch is more than copying files: somebody has to own the job, somebody has to test it, and no hand may touch it afterwards.",
+    "learn": "Deploy a bundle to production: what goes in it, in which order, as whom, and what happens to changes made by hand.",
+    "tips": [
+      "A bundle can hold jobs, pipelines, dashboards and more, together with their code.",
+      "Deploying makes the workspace look like the files. That also counts for things that somebody changed there."
+    ]
+  },
+  "intro": "Plan the launch. Ask yourself what the harbor looks like a month later.",
+  "goals": ["The job, the pipeline and their code always fit together.","Prod runs on, whoever leaves the shipyard.","What is in prod can be found in Git."],
+  "budget": 6,
+  "places": [
+    {
+      "id": "yard",
+      "name": "Shipyard",
+      "art": "distinct",
+      "at": "W",
+      "clue": {
+        "title": "The master builder",
+        "text": "A new job once read a table that the old pipeline didn't have yet. Since then I want things that belong together to be launched together."
+      }
+    },
+    {
+      "id": "test",
+      "name": "Test dock",
+      "art": "scaffold",
+      "at": "SW",
+      "clue": {"title":"The test dock","text":"Here a deployment can go wrong without hurting anybody. It takes 20 minutes."}
+    },
+    {
+      "id": "prod",
+      "name": "Harbor",
+      "art": "ship",
+      "at": "SE",
+      "clue": {
+        "title": "The harbor",
+        "text": "Every run of a job uses the rights of one identity. If that identity is a person, and the person leaves, the job stops."
+      }
+    },
+    {
+      "id": "ada",
+      "name": "Ada",
+      "art": "home",
+      "at": "NE",
+      "clue": {"title":"Ada","text":"I am changing to another castle next month. My account will be closed."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "content",
+      "name": "In the bundle",
+      "options": [
+        {"id":"job","name":"Only the job","cost":1,"code":"resources:\n  jobs: [ore]"},
+        {
+          "id": "all",
+          "name": "Job, pipeline and their code",
+          "cost": 1,
+          "code": "resources:\n  jobs: [ore]\n  pipelines: [refine]\n# and the notebooks and SQL they run"
+        }
+      ]
+    },
+    {
+      "id": "way",
+      "name": "The way to prod",
+      "options": [
+        {"id":"direct","name":"Straight from Ada's computer","code":"databricks bundle deploy -t prod   # on Ada's laptop"},
+        {
+          "id": "test",
+          "name": "CI: test first, then prod",
+          "cost": 2,
+          "code": "databricks bundle deploy -t test && databricks bundle run -t test ore\ndatabricks bundle deploy -t prod   # in CI"
+        },
+        {"id":"prod","name":"CI: prod at once","cost":1,"code":"databricks bundle deploy -t prod   # in CI"}
+      ]
+    },
+    {
+      "id": "runas",
+      "name": "The job runs as",
+      "options": [
+        {"id":"ada","name":"Ada","code":"run_as: { user_name: ada }"},
+        {"id":"sp","name":"A service principal","cost":1,"code":"run_as: { service_principal_name: ore-prod }"}
+      ]
+    },
+    {
+      "id": "mode",
+      "name": "Prod is deployed as",
+      "options": [
+        {"id":"none","name":"Without a mode","code":"prod: { }"},
+        {"id":"production","name":"mode: production, Git branch main","code":"prod: { mode: production, git: { branch: main } }"}
+      ]
+    },
+    {
+      "id": "fix",
+      "name": "Urgent change in prod",
+      "options": [
+        {"id":"hand","name":"Change it in the workspace","code":"# edit the job in the UI"},
+        {"id":"git","name":"Change the file, and deploy","cost":1,"code":"# edit ore.yml, merge, deploy"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Launch day",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "The new version is launched",
+          "route": ["yard","test","prod"],
+          "rows": "V1 V2",
+          "outcomes": [
+            {
+              "when": {"content":"job"},
+              "text": "The job asks for a table that the old pipeline doesn't make.",
+              "problem": "The pipeline was not in the bundle, so prod still has the old one. Launch what belongs together in one bundle.",
+              "rows": "V1 V2!"
+            },
+            {"text":"Job, pipeline and code arrive together."}
+          ]
+        },
+        {
+          "time": "09:30",
+          "name": "There is a mistake in the YAML of the schedule",
+          "route": ["test","prod"],
+          "rows": "V3",
+          "outcomes": [
+            {
+              "when": {"way":"direct"},
+              "text": "Prod has no schedule.",
+              "problem": "Nothing stood between Ada's computer and prod. In the test dock somebody would have seen it.",
+              "rows": "V3!"
+            },
+            {
+              "when": {"way":"prod"},
+              "text": "Prod has no schedule, and it got there automatically.",
+              "problem": "Automation does the same thing every time, also the wrong one. It has to deploy to test and run there first.",
+              "rows": "V3!"
+            },
+            {"text":"The run in test fails, and prod is not touched."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A month later",
+      "events": [
+        {
+          "time": "10:00",
+          "name": "Bo deploys from an unfinished branch",
+          "route": ["yard","prod"],
+          "rows": "V4",
+          "outcomes": [
+            {
+              "when": {"mode":"none"},
+              "text": "The unfinished branch is in prod.",
+              "problem": "mode: production checks that the deployment comes from the Git branch of the target, and stops others.",
+              "rows": "V4!"
+            },
+            {"text":"The deployment is refused: this is not main."}
+          ]
+        },
+        {
+          "time": "12:00",
+          "name": "Ada's account is closed",
+          "route": ["ada","prod"],
+          "rows": "R1",
+          "outcomes": [
+            {
+              "when": {"runas":"ada"},
+              "text": "The job stops at one in the morning.",
+              "problem": "It ran with Ada's rights, and Ada has none any more. A service principal is an identity for programs, and it doesn't leave.",
+              "rows": "R1x"
+            },
+            {"text":"The job doesn't notice."}
+          ]
+        },
+        {
+          "time": "15:00",
+          "name": "Someone doubled the retries in prod last week. Today is the next launch",
+          "route": ["yard","test","prod"],
+          "rows": "V5",
+          "outcomes": [
+            {
+              "when": {"fix":"hand"},
+              "text": "The old number of retries is back.",
+              "problem": "A deployment makes prod look like the files. What was changed by hand is overwritten, and nobody knows why it was needed.",
+              "rows": "V5!"
+            },
+            {"text":"The change was in the file, so it is still there."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "What happens to prod when a person leaves, or when a person changes something by hand?",
+    "CI alone is not enough: it needs a stop where mistakes show up. And prod should only accept main.",
+    "Everything in one bundle, CI with a test first, a service principal, mode: production with branch main, and urgent changes through the file."
+  ],
+  "codeTitle": "The launch",
+  "code": "{content}\n\ntargets:\n  {mode}\n    {runas}\n\n# launch\n{way}\n\n# urgent change\n{fix}",
+  "prediction": {
+    "question": "Prod is deployed well, but someone changes the number of retries by hand in the workspace. What happens at the next deployment?",
+    "options": ["The deployment keeps the change.","The deployment stops, and asks.","The number from the file is back."],
+    "answer": 2,
+    "explanation": "The files describe what prod should look like, and deploying makes it so. (Dashboards are an exception: the deployment stops if one was changed in the workspace, unless you use --force.)",
+    "choices": {"content":"all","way":"test","runas":"sp","mode":"production","fix":"hand"}
+  },
+  "recap": {
+    "text": [
+      "A bundle packages code and resources: jobs, pipelines, dashboards, schemas and more. They are versioned together in Git and deployed together.",
+      "Promote the same bundle through the targets: dev, then test with a run, then prod. Let CI do it, not a laptop.",
+      "In prod, use mode: production, a fixed Git branch and run_as with a service principal.",
+      "Resources that you take out of the files are deleted from the workspace at the next deployment."
+    ],
+    "code": "targets:\n  prod:\n    mode: production\n    git:\n      branch: main\n    run_as:\n      service_principal_name: ${var.prod_principal}\n    workspace:\n      root_path: /Workspace/Shared/.bundle/${bundle.name}/prod",
+    "docs": [
+      {"name":"Bundles","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/"},
+      {"name":"Deployment modes","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes"},
+      {"name":"Run identity","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/run-as"}
+    ]
+  }
+}

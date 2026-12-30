@@ -1,0 +1,250 @@
+{
+  "engine": "case",
+  "id": "volcano-03",
+  "region": "Volcano",
+  "building": "forge",
+  "title": "The hot stone",
+  "briefing": {
+    "story": "The great forge adds up all orders by town. 199 stones are done in seconds, and one glows for hours. Two other stages are slow as well, each for a reason of its own.",
+    "learn": "Read the stage page of the Spark UI: tell skew, spill and a needless shuffle apart, and treat each of them.",
+    "tips": [
+      "A stage is split into tasks, one for each partition. A stage is only done when its slowest task is done.",
+      "Compare the median task with the slowest one. Then look for spill: data that didn't fit in memory."
+    ]
+  },
+  "intro": "Three stages, three illnesses. Read their numbers before you order more workers.",
+  "goals": [
+    "No task takes much longer than the others.",
+    "Nothing is written to disk because memory is short.",
+    "Big tables only travel when they must.",
+    "It still works when the market moves to another town."
+  ],
+  "budget": 6,
+  "places": [
+    {
+      "id": "a",
+      "name": "Stage 1: totals",
+      "art": "forge_strict",
+      "at": "W",
+      "clue": {
+        "title": "groupBy(\"town\")",
+        "table": [["Per task","Median","Slowest"],["Duration","20 s","2.4 h"],["Shuffle read","40 MB","31 GB"],["Spill to disk","0","12 GB"]],
+        "text": "This week the great market is in Ashford."
+      }
+    },
+    {
+      "id": "b",
+      "name": "Stage 2: sort",
+      "art": "forge",
+      "at": "SW",
+      "clue": {
+        "title": "orderBy, 200 partitions",
+        "table": [["Per task","Median","Slowest"],["Duration","6 min","7 min"],["Shuffle read","2.1 GB","2.3 GB"],["Spill to disk","1.8 GB","2.0 GB"]]
+      }
+    },
+    {
+      "id": "c",
+      "name": "Stage 3: join",
+      "art": "join",
+      "at": "C",
+      "clue": {
+        "title": "orders join towns",
+        "table": [["Table","Size","Shuffled"],["orders","400 GB","400 GB"],["towns","2 MB","2 MB"]],
+        "text": "Both tables travel, so that equal towns meet. The size of towns is not known, so Spark plays safe."
+      }
+    },
+    {"id":"board","name":"Totals board","art":"store","at":"SE"}
+  ],
+  "controls": [
+    {
+      "id": "a",
+      "name": "Stage 1",
+      "options": [
+        {
+          "id": "aqe",
+          "name": "Leave it to AQE",
+          "code": "# spark.sql.adaptive.skewJoin.enabled is already on\ntotals = orders.groupBy(\"town\").agg(sum(\"price\"))"
+        },
+        {
+          "id": "ashford",
+          "name": "Add up Ashford apart",
+          "cost": 1,
+          "code": "ashford = orders.filter(\"town = 'Ashford'\")...\nothers  = orders.filter(\"town <> 'Ashford'\")..."
+        },
+        {
+          "id": "salt",
+          "name": "Salt the key",
+          "cost": 1,
+          "code": "salted = orders.withColumn(\"salt\", (rand() * 64).cast(\"int\"))\ntotals = (salted.groupBy(\"town\", \"salt\").agg(sum(\"price\").alias(\"part\"))\n                .groupBy(\"town\").agg(sum(\"part\")))"
+        },
+        {
+          "id": "parts",
+          "name": "2,000 partitions",
+          "code": "spark.conf.set(\"spark.sql.shuffle.partitions\", 2000)\ntotals = orders.groupBy(\"town\").agg(sum(\"price\"))"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "name": "Stage 2",
+      "options": [
+        {"id":"same","name":"Leave it","code":"# spark.sql.shuffle.partitions = 200"},
+        {"id":"fixed","name":"600 partitions","code":"spark.conf.set(\"spark.sql.shuffle.partitions\", 600)"},
+        {"id":"auto","name":"Partitions: auto","code":"spark.conf.set(\"spark.sql.shuffle.partitions\", \"auto\")"}
+      ]
+    },
+    {
+      "id": "c",
+      "name": "Stage 3",
+      "options": [
+        {"id":"same","name":"Leave it","code":"orders.join(towns, \"town\")"},
+        {"id":"small","name":"Broadcast towns","code":"orders.join(broadcast(towns), \"town\")"},
+        {"id":"big","name":"Broadcast orders","code":"broadcast(orders).join(towns, \"town\")"}
+      ]
+    },
+    {
+      "id": "workers",
+      "name": "Workers",
+      "options": [{"id":"four","name":"4","cost":4,"code":"num_workers = 4"},{"id":"sixteen","name":"16","cost":16,"code":"num_workers = 16"}]
+    }
+  ],
+  "days": [
+    {
+      "name": "Market in Ashford",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "Stage 1 adds up the orders by town",
+          "route": ["a","board"],
+          "rows": "A1 A2 A3 A4",
+          "outcomes": [
+            {
+              "when": {"a":"aqe"},
+              "text": "199 tasks are done, and one works for two hours.",
+              "problem": "AQE splits skewed partitions of joins only. This is a groupBy, and all rows of Ashford still go to one task.",
+              "rows": "A1? A2 A3 A4"
+            },
+            {
+              "when": {"a":"parts"},
+              "text": "1,999 tasks are done, and one works for two hours.",
+              "problem": "More partitions separate different towns. All rows with the same key still land in the same partition, however many there are.",
+              "rows": "A1? A2 A3 A4"
+            },
+            {"when":{"a":"ashford"},"text":"Ashford is added up on its own, and everything is ready in 6 minutes."},
+            {"text":"Ashford is spread over 64 parts, added up twice, and ready in 6 minutes."}
+          ]
+        },
+        {
+          "time": "01:10",
+          "name": "Stage 2 sorts the orders",
+          "route": ["b","board"],
+          "rows": "B1 B2 B3",
+          "outcomes": [
+            {
+              "when": {"b":"same"},
+              "text": "Every task writes 2 GB to disk and reads it again.",
+              "problem": "All tasks spill, not only one. So the partitions are too big for the memory of a task. More partitions make each one smaller.",
+              "rows": "B1? B2? B3?"
+            },
+            {"text":"The partitions fit in memory. No spill."}
+          ]
+        },
+        {
+          "time": "01:20",
+          "name": "Stage 3 joins orders with towns",
+          "route": ["c","board"],
+          "rows": "C1 C2",
+          "outcomes": [
+            {
+              "when": {"c":"same"},
+              "text": "400 GB travel through the network, for 2 MB of towns.",
+              "problem": "A sort merge join shuffles both sides. When one side is tiny, send it to every worker, and the big one can stay where it is.",
+              "rows": "C1? C2?"
+            },
+            {
+              "when": {"c":"big"},
+              "text": "The driver runs out of memory.",
+              "problem": "A broadcast table is collected on the driver and copied to every worker. That is for small tables, and orders is 400 GB.",
+              "rows": "C1x C2x"
+            },
+            {"text":"towns is sent to every worker. orders doesn't move."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Market in Brim, with more orders",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "The market has moved to Brim",
+          "route": ["a","board"],
+          "rows": "A5 A6 A7",
+          "outcomes": [
+            {
+              "when": {"a":"ashford"},
+              "text": "Now the task with Brim works for two hours.",
+              "problem": "The town's name was written into the code. The next hot key has another name. Salting spreads any key.",
+              "rows": "A5? A6 A7"
+            },
+            {
+              "when": {"a":"aqe|parts"},
+              "text": "One task works for two hours again, now with Brim.",
+              "problem": "Nothing splits a hot key of a groupBy, wherever the market is.",
+              "rows": "A5? A6 A7"
+            },
+            {"text":"Brim is spread over 64 parts. Nobody noticed that the market moved."}
+          ]
+        },
+        {
+          "time": "01:10",
+          "name": "There are four times as many orders",
+          "route": ["b","board"],
+          "rows": "B4 B5",
+          "outcomes": [
+            {
+              "when": {"b":"fixed"},
+              "text": "Every task spills again.",
+              "problem": "600 partitions were right for last week's size. With auto, Spark chooses the number from the data of each query.",
+              "rows": "B4? B5?"
+            },
+            {
+              "when": {"b":"same"},
+              "text": "Every task spills, and some run out of memory.",
+              "problem": "The partitions were too big last week already.",
+              "rows": "B4! B5!"
+            },
+            {"text":"Spark chose 2,400 partitions by itself. No spill."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "In stage 1 one task is slow. In stage 2 all of them are. That is the difference between skew and too little memory.",
+    "AQE helps with skew in joins. What is stage 1? And next week the market is in another town.",
+    "Salt the key, partitions on auto, broadcast towns, and 4 workers."
+  ],
+  "codeTitle": "The three stages in PySpark",
+  "code": "# stage 1\n{a}\n\n# stage 2\n{b}\n\n# stage 3\n{c}\n\n# compute\n{workers}",
+  "prediction": {
+    "question": "You leave stage 1 to AQE, and buy 16 workers instead of 4. How long does the hot task take?",
+    "options": ["A quarter of the time.","As long as before.","AQE splits it, so about 6 minutes."],
+    "answer": 1,
+    "explanation": "One key is one task, and one task runs on one core. More workers give the other 199 tasks more room, and they were already done. AQE only splits skewed joins.",
+    "choices": {"a":"aqe","b":"auto","c":"small","workers":"four"}
+  },
+  "recap": {
+    "text": [
+      "Skew: the slowest task is far above the median, in time and in shuffle read. In a join, AQE splits it (when it is more than 5 times the median and above 256 MB). In an aggregation, salt the key and add up twice.",
+      "Spill: data that doesn't fit in memory goes to disk. When all tasks spill, use more partitions (or auto), read less, or give each core more memory.",
+      "Shuffle: joins and groupings send rows through the network. Broadcast a small table to avoid it.",
+      "More workers only help when there are enough equal tasks to share."
+    ],
+    "code": "(orders\n  .withColumn(\"salt\", (rand() * 64).cast(\"int\"))\n  .groupBy(\"town\", \"salt\").agg(sum(\"price\").alias(\"part\"))\n  .groupBy(\"town\").agg(sum(\"part\").alias(\"total\")))",
+    "docs": [
+      {"name":"Skew and spill","url":"https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/long-spark-stage-page"},
+      {"name":"Adaptive query execution","url":"https://docs.databricks.com/aws/en/optimizations/aqe"}
+    ]
+  }
+}

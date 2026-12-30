@@ -1,0 +1,234 @@
+{
+  "engine": "case",
+  "id": "shipyard-04",
+  "region": "Shipyard",
+  "building": "barracks",
+  "title": "The shipyard's orders",
+  "briefing": {
+    "story": "From today no person launches ships. A machine reads a list of commands and follows it, word for word. If the list is wrong, the machine will be wrong every single time.",
+    "learn": "Write a CI/CD script with the Databricks CLI: validate, deploy, run and clean up a bundle, without a person at the keyboard.",
+    "tips": [
+      "The CLI works on the bundle in the current folder. The flag -t says which target is meant.",
+      "Every command says whether it worked. A script can stop at the first one that didn't."
+    ]
+  },
+  "intro": "Fill in the machine's list. It has no eyes and can't press \"yes\".",
+  "goals": [
+    "A mistake is found before anything is deployed.",
+    "Every command goes to the right target.",
+    "The script runs without a person.",
+    "A version that fails in test never reaches prod."
+  ],
+  "budget": 5,
+  "places": [
+    {
+      "id": "list",
+      "name": "The list",
+      "art": "home",
+      "at": "W",
+      "clue": {
+        "title": "What the commands do",
+        "table": [
+          ["databricks bundle ...","What it does"],
+          ["validate","checks the files, changes nothing"],
+          ["deploy","creates or updates the resources"],
+          ["run <name>","starts a deployed job or pipeline"],
+          ["destroy","deletes what was deployed"]
+        ]
+      }
+    },
+    {
+      "id": "machine",
+      "name": "The machine",
+      "art": "forge",
+      "at": "SW",
+      "clue": {
+        "title": "The machine",
+        "text": "I log in as a service principal, with values that I read from my environment. I can't open a browser, and I can't answer questions."
+      }
+    },
+    {
+      "id": "test",
+      "name": "Test dock",
+      "art": "scaffold",
+      "at": "C",
+      "clue": {"title":"databricks.yml","code":"targets:\n  dev:\n    default: true\n    mode: development\n  test: ...\n  prod: ..."}
+    },
+    {"id":"prod","name":"Harbor","art":"ship","at":"SE"}
+  ],
+  "controls": [
+    {
+      "id": "check",
+      "name": "First",
+      "options": [
+        {"id":"nothing","name":"Start right away","code":""},
+        {"id":"validate","name":"bundle validate","cost":1,"code":"databricks bundle validate -t test"}
+      ]
+    },
+    {
+      "id": "target",
+      "name": "Every command has",
+      "options": [{"id":"none","name":"No target","code":"# no -t"},{"id":"flag","name":"-t test or -t prod","code":"# with -t test, then -t prod"}]
+    },
+    {
+      "id": "try",
+      "name": "After the deploy to test",
+      "options": [
+        {"id":"nothing","name":"Go on to prod","code":"# go on"},
+        {"id":"run","name":"bundle run, wait for it","cost":2,"code":"databricks bundle run -t test ore"},
+        {"id":"summary","name":"bundle summary","code":"databricks bundle summary -t test"}
+      ]
+    },
+    {
+      "id": "login",
+      "name": "The machine logs in with",
+      "options": [
+        {"id":"user","name":"auth login, in a browser","code":"databricks auth login"},
+        {"id":"token","name":"Ada's token in the script","code":"export DATABRICKS_TOKEN=dapi-ada..."},
+        {
+          "id": "sp",
+          "name": "A service principal, from secrets",
+          "cost": 1,
+          "code": "export DATABRICKS_CLIENT_ID=$CLIENT_ID\nexport DATABRICKS_CLIENT_SECRET=$CLIENT_SECRET"
+        }
+      ]
+    },
+    {
+      "id": "fail",
+      "name": "If a command fails",
+      "options": [{"id":"on","name":"Go on with the next one","code":"set +e"},{"id":"stop","name":"Stop","code":"set -e"}]
+    }
+  ],
+  "days": [
+    {
+      "name": "First day",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "The machine logs in",
+          "route": ["list","machine"],
+          "rows": "L1",
+          "outcomes": [
+            {
+              "when": {"login":"user"},
+              "text": "It waits for a browser, for ever.",
+              "problem": "A person can log in with a browser. A machine needs values that it can read by itself, such as those of a service principal.",
+              "rows": "L1x",
+              "stop": true
+            },
+            {"when":{"login":"token"},"text":"It works, with Ada's token."},
+            {"text":"It is logged in as the service principal."}
+          ]
+        },
+        {
+          "time": "09:01",
+          "name": "The new version goes out",
+          "route": ["machine","test","prod"],
+          "rows": "V1",
+          "outcomes": [
+            {
+              "when": {"target":"none"},
+              "text": "Both deployments went to dev.",
+              "problem": "Without -t every command uses the default target, and that is dev. Prod still has the old version.",
+              "rows": "V1x"
+            },
+            {"text":"First test, then prod."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Second week",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "The script is shown to a guest",
+          "route": ["list","machine"],
+          "outcomes": [
+            {
+              "when": {"login":"token"},
+              "text": "The guest can now do everything that Ada can.",
+              "problem": "A token in a script is a password in a script. It is in Git, and it belongs to a person. Keep the values in the secrets of the CI system."
+            },
+            {"text":"The guest only sees the names of the secrets."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "A variable is spelled wrong",
+          "route": ["machine","test"],
+          "rows": "V2",
+          "outcomes": [
+            {
+              "when": {"check":"nothing"},
+              "text": "The mistake shows up in the middle of the deployment.",
+              "problem": "validate reads all files and finds such mistakes in seconds, before anything is touched.",
+              "rows": "V2!"
+            },
+            {
+              "when": {"fail":"on"},
+              "text": "validate finds it, and the machine goes on.",
+              "problem": "The command failed, but nothing stopped the script. A check that nobody listens to is no check.",
+              "rows": "V2!"
+            },
+            {"text":"validate finds it, and the script stops."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "The YAML is right, but the query divides by zero",
+          "route": ["machine","test","prod"],
+          "rows": "V3",
+          "outcomes": [
+            {
+              "when": {"try":"nothing"},
+              "text": "The mistake is in prod.",
+              "problem": "A deployment only creates the job. Whether it works shows when it runs, and nobody ran it in test.",
+              "rows": "V3!"
+            },
+            {
+              "when": {"try":"summary"},
+              "text": "The mistake is in prod.",
+              "problem": "summary lists what was deployed, with links. It doesn't start anything.",
+              "rows": "V3!"
+            },
+            {
+              "when": {"fail":"on"},
+              "text": "The run in test fails, and the machine deploys to prod.",
+              "problem": "The script has to stop when a command fails. Otherwise the test has no effect.",
+              "rows": "V3!"
+            },
+            {"text":"The run in test fails, and the script stops. Prod is not touched."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "The machine can't use a browser, and a token of Ada's is a secret in the open.",
+    "Deploying is not running. Which command tells you that the query divides by zero?",
+    "Validate first, always with -t, bundle run in test, a service principal from secrets, and stop at the first failure."
+  ],
+  "codeTitle": "The machine's script",
+  "code": "#!/bin/bash\n{fail}\n{login}\n\n{target}\n{check}\ndatabricks bundle deploy -t test\n{try}\ndatabricks bundle deploy -t prod",
+  "prediction": {
+    "question": "The script runs \"bundle summary\" in test, instead of \"bundle run\". A query divides by zero. Where does the mistake show up?",
+    "options": ["In test, because summary checks the job.","In prod.","In validate, because it reads the files."],
+    "answer": 1,
+    "explanation": "validate checks the shape of the files, and summary lists what is there. Neither of them runs the query. The first real run is the one in prod.",
+    "choices": {"check":"validate","target":"flag","try":"summary","login":"sp","fail":"stop"}
+  },
+  "recap": {
+    "text": [
+      "validate checks the files, deploy creates or updates the resources, run starts one of them, summary lists them and destroy deletes them. Pick the target with -t, or the default one is used.",
+      "A CI script logs in as a service principal, with values from the secrets of the CI system.",
+      "Deploying is not testing. Run the job in test and stop the script when a command fails.",
+      "Other groups of the CLI handle the rest of the workspace: databricks jobs, pipelines, clusters, fs, secrets and more. destroy and some deployments ask for a yes, which --auto-approve gives."
+    ],
+    "code": "#!/bin/bash\nset -e\ndatabricks bundle validate -t test\ndatabricks bundle deploy   -t test\ndatabricks bundle run      -t test ore\ndatabricks bundle deploy   -t prod\n\n# when the test target is no longer needed\ndatabricks bundle destroy  -t test --auto-approve",
+    "docs": [
+      {"name":"Bundle commands","url":"https://docs.databricks.com/aws/en/dev-tools/cli/bundle-commands"},
+      {"name":"Work on a bundle","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/work-tasks"}
+    ]
+  }
+}

@@ -666,7 +666,8 @@ function findIssues(level: Level, round: Round, result: Omit<Run, 'issues'>, typ
       );
       add('invented', step < 0 ? gate : step, row, `Orders with no real ${changed} arrived with an invented ${changed} of ${row.values[changed]}.`);
     } else {
-      add('unexpected', gate, row, `These orders should not have reached ${store.toLowerCase()}.`);
+      const word = round.store.find(({ name, type }) => type !== 'STRING' && typeof row.values[name] === 'string' && Number.isNaN(Number(row.values[name])))?.name;
+      add('unexpected', gate, row, `These orders should not have reached ${store.toLowerCase()}${word ? `: their ${word} is the word "${row.values[word]}"` : ''}.`);
     }
   }
   return issues.sort((a, b) => a.step - b.step);

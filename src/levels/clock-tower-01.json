@@ -1,0 +1,236 @@
+{
+  "engine": "case",
+  "id": "clock-tower-01",
+  "region": "Clock Tower",
+  "building": "clock",
+  "title": "When a wheel slips",
+  "briefing": {
+    "story": "Every night the tower collects orders from twelve towns and builds one report. Some nights the network hiccups, and some nights there is nothing to collect. The keeper is tired of being woken up.",
+    "learn": "Control the flow of a job: retries, If/else, For each, Run if and repair runs.",
+    "tips": [
+      "A job is made of tasks. A task runs when the ones before it are done, and \"Run if\" decides what counts as done.",
+      "A task starts from its own beginning when it is tried again. What did it already write?"
+    ]
+  },
+  "intro": "The job works on quiet nights. Read what goes wrong on the others, and set up the tasks.",
+  "goals": [
+    "A short hiccup doesn't wake anybody.",
+    "All twelve towns are loaded within the hour.",
+    "The clean-up always happens, and the report only when there are new orders."
+  ],
+  "budget": 6,
+  "places": [
+    {
+      "id": "towns",
+      "name": "Twelve towns",
+      "art": "town",
+      "at": "W",
+      "clue": {
+        "title": "The road to the towns",
+        "text": "Collecting one town takes 20 minutes. Now and then a road is closed for a minute or two, and then it is open again. All towns can be visited at the same time."
+      }
+    },
+    {
+      "id": "load",
+      "name": "Task: load",
+      "art": "forge",
+      "at": "SW",
+      "clue": {
+        "title": "What the task does",
+        "text": "It writes each town's orders of the day to the bronze table. The scratch files it needs are left on the table, and somebody has to clear them away."
+      }
+    },
+    {
+      "id": "check",
+      "name": "Task: any new?",
+      "art": "tower_word",
+      "at": "C",
+      "clue": {
+        "title": "On holidays",
+        "text": "There are no orders on a holiday. Building the report then takes an hour and gives an empty page. The load task knows how many new rows it wrote."
+      }
+    },
+    {"id":"report","name":"Task: report","art":"market","at":"SE"},
+    {
+      "id": "clean",
+      "name": "Task: clean up",
+      "art": "home",
+      "at": "NE",
+      "clue": {
+        "title": "The cleaner",
+        "text": "Scratch files must go away every night. Most of all when something failed, because then they are in the way tomorrow."
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "retry",
+      "name": "If a load fails",
+      "options": [
+        {"id":"none","name":"No retry","code":"max_retries: 0"},
+        {"id":"three","name":"Retry 3 times, wait 2 minutes","cost":1,"code":"max_retries: 3\n    min_retry_interval_millis: 120000"}
+      ]
+    },
+    {
+      "id": "write",
+      "name": "A load writes by",
+      "options": [
+        {"id":"append","name":"Adding rows","cost":1,"code":"INSERT INTO bronze.orders"},
+        {"id":"replace","name":"Replacing the town's day","cost":1,"code":"INSERT INTO bronze.orders REPLACE WHERE day = :day AND town = :town"}
+      ]
+    },
+    {
+      "id": "loop",
+      "name": "Twelve towns",
+      "options": [
+        {"id":"one","name":"For each, one at a time","cost":1,"code":"for_each_task: { concurrency: 1 }"},
+        {"id":"six","name":"For each, 6 at a time","cost":2,"code":"for_each_task: { concurrency: 6 }"},
+        {"id":"copy","name":"Twelve copies of the task","cost":4,"code":"# load_ashford, load_brim, ... (12 tasks)"}
+      ]
+    },
+    {
+      "id": "branch",
+      "name": "Before the report",
+      "options": [
+        {"id":"nothing","name":"Always build it","code":"# no condition task"},
+        {
+          "id": "ifelse",
+          "name": "If/else: new rows > 0",
+          "cost": 1,
+          "code": "condition_task: { op: GREATER_THAN, left: \"{{tasks.load.values.new_rows}}\", right: \"0\" }"
+        }
+      ]
+    },
+    {
+      "id": "clean",
+      "name": "Clean up runs if",
+      "options": [
+        {"id":"success","name":"All succeeded","code":"run_if: ALL_SUCCESS"},
+        {"id":"done","name":"All done","code":"run_if: ALL_DONE"},
+        {"id":"failed","name":"At least one failed","code":"run_if: AT_LEAST_ONE_FAILED"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "A normal night",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "Twelve towns are loaded",
+          "route": ["towns","load"],
+          "rows": "T1 T2 T3 T4",
+          "outcomes": [
+            {
+              "when": {"loop":"one"},
+              "text": "It takes four hours.",
+              "problem": "For each runs one iteration at a time by default. The towns don't depend on each other, so more of them can run at once.",
+              "rows": "T1 T2? T3? T4?"
+            },
+            {"text":"All towns are there within the hour."}
+          ]
+        },
+        {
+          "time": "02:00",
+          "name": "There are new orders",
+          "route": ["load","check","report"],
+          "rows": "R1",
+          "outcomes": [{"when":{"branch":"nothing"},"text":"The report is built."},{"text":"New rows are more than 0, so the report is built."}]
+        },
+        {
+          "time": "03:00",
+          "name": "The scratch files have to go",
+          "route": ["load","clean"],
+          "outcomes": [
+            {
+              "when": {"clean":"failed"},
+              "text": "Nobody cleaned up.",
+              "problem": "\"At least one failed\" is for tasks that react to a failure. On a good night the task is skipped, and the files stay."
+            },
+            {"text":"The table is clean."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A bad week",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "The road to town 7 is closed for a minute",
+          "route": ["towns","load"],
+          "rows": "T6 T7 T8",
+          "outcomes": [
+            {
+              "when": {"retry":"none"},
+              "text": "Town 7 is missing, and the keeper is woken up.",
+              "problem": "By default a job doesn't try a failed task again. A minute later the road was open.",
+              "rows": "T6 T7x T8"
+            },
+            {
+              "when": {"write":"append"},
+              "text": "Half of town 7 is there twice.",
+              "problem": "The first try had written some rows before it failed, and the second one added all of them again. A task that is retried must give the same result when it runs twice.",
+              "rows": "T6 T7 T7? T8"
+            },
+            {"text":"The second try works, and replaces what the first one had written."}
+          ]
+        },
+        {
+          "time": "01:30",
+          "name": "Town 9 stays closed all night",
+          "route": ["load","clean"],
+          "outcomes": [
+            {
+              "when": {"clean":"success"},
+              "text": "The clean-up is marked \"Upstream failed\".",
+              "problem": "\"All succeeded\" is the default. When one task before it fails, the clean-up doesn't run, on the very night it was needed."
+            },
+            {"text":"The clean-up runs, whether the load worked or not."}
+          ]
+        },
+        {
+          "time": "02:00",
+          "name": "A holiday: no new orders at all",
+          "route": ["load","check","report"],
+          "outcomes": [
+            {
+              "when": {"branch":"nothing"},
+              "text": "An empty report is built for an hour.",
+              "problem": "Nothing asked whether there were new rows. An If/else task can stop that branch."
+            },
+            {"text":"0 is not more than 0. The report is excluded, and the job still counts as succeeded."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "A road that is closed for a minute needs a second try. What did the first try already write?",
+    "A clean-up has to run in both cases. \"All succeeded\" is only one of them.",
+    "3 retries, replace the town's day, For each with 6 at a time, If/else on new rows, and clean up when all are done."
+  ],
+  "codeTitle": "The job in YAML",
+  "code": "tasks:\n  - task_key: load\n    # {write}\n    {loop}\n    {retry}\n  - task_key: any_new\n    {branch}\n  - task_key: report\n    depends_on: [{ task_key: any_new, outcome: \"true\" }]\n  - task_key: clean_up\n    {clean}",
+  "prediction": {
+    "question": "You leave the clean-up on \"All succeeded\". Town 9 fails all night. What happens to the clean-up?",
+    "options": ["It runs anyway, because it is the last task.","It doesn't run, and is marked \"Upstream failed\".","It waits for the next night."],
+    "answer": 1,
+    "explanation": "\"All succeeded\" is the default of Run if. One failed task before it is enough to keep it from running. \"All done\" runs in every case.",
+    "choices": {"retry":"three","write":"replace","loop":"six","branch":"ifelse","clean":"success"}
+  },
+  "recap": {
+    "text": [
+      "Retries help against short failures. The task starts again from its beginning, so make it idempotent: overwrite or merge instead of append.",
+      "For each runs one task for every value of a list. Its concurrency is 1 unless you raise it. If/else sends the job down one of two branches.",
+      "Run if decides when a task runs after others: All succeeded (default), All done, None failed, At least one failed, and so on.",
+      "When a run has failed, \"Repair run\" only runs the failed tasks and those after them. You don't have to start from the beginning."
+    ],
+    "code": "- task_key: clean_up\n  depends_on:\n    - task_key: load\n  run_if: ALL_DONE\n\n- task_key: load_towns\n  for_each_task:\n    inputs: \"[\\\"Ashford\\\", \\\"Brim\\\", \\\"Colm\\\"]\"\n    concurrency: 6\n    task:\n      task_key: load_one\n      max_retries: 3",
+    "docs": [
+      {"name":"Run if conditions","url":"https://docs.databricks.com/aws/en/jobs/run-if"},
+      {"name":"For each","url":"https://docs.databricks.com/aws/en/jobs/for-each"},
+      {"name":"Repair a failed run","url":"https://docs.databricks.com/aws/en/jobs/repair-job-failures"}
+    ]
+  }
+}

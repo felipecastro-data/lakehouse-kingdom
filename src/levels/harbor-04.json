@@ -1,0 +1,208 @@
+{
+  "engine": "case",
+  "id": "harbor-04",
+  "region": "Harbor",
+  "building": "barracks",
+  "title": "The connector guild",
+  "briefing": {
+    "story": "The guild of merchants keeps its customers in an online service, and its orders in an old SQL Server. The kingdom wants both, without writing and repairing its own copy programs.",
+    "learn": "Use Lakeflow Connect: managed connectors for services and databases, the ingestion gateway and history tracking.",
+    "tips": [
+      "A managed connector is built and kept working for you. You choose the tables and the timetable.",
+      "A database writes every change in a log. A connector can read that log (CDC), but the database throws old pages away."
+    ]
+  },
+  "intro": "Choose how each source comes in. Then see whether it still works when the sources change.",
+  "goals": ["Changes and deletions reach the kingdom.","Nobody has to repair a copy program.","The kingdom can still see where a customer lived in March."],
+  "budget": 10,
+  "places": [
+    {
+      "id": "crm",
+      "name": "Guild service",
+      "art": "tavern",
+      "at": "NW",
+      "clue": {
+        "title": "Notice from the service",
+        "text": "Our API changes with every version. Next month we rename two fields and allow fewer calls per minute. Ready-made connectors are updated by those who build them."
+      }
+    },
+    {
+      "id": "db",
+      "name": "Old SQL Server",
+      "art": "mine_south",
+      "at": "W",
+      "clue": {
+        "title": "The keeper of the database",
+        "text": "I have four million orders. Every change goes in the change log, and I empty the log every eight hours, because the disk is small. Please don't read the whole table during the day."
+      }
+    },
+    {"id":"gate","name":"Landing room","art":"forge_strict","at":"SW"},
+    {
+      "id": "tables",
+      "name": "Streaming tables",
+      "art": "store",
+      "at": "C",
+      "clue": {
+        "title": "What the historian asks",
+        "text": "When a customer moves, I want to see both addresses, with the dates. A table that only knows today is no use to me."
+      }
+    },
+    {"id":"hall","name":"Royal hall","art":"castle","at":"SE"}
+  ],
+  "controls": [
+    {
+      "id": "crm",
+      "name": "Guild service",
+      "options": [
+        {"id":"own","name":"Our own API program","cost":4,"code":"# requests.get(\"https://guild.example/api/v7/customers\")"},
+        {"id":"managed","name":"Managed connector","cost":3,"code":"ingestion_definition:\n    connection_name: guild_service"},
+        {"id":"csv","name":"A CSV export every week","cost":1,"code":"# someone exports customers.csv on Fridays"}
+      ]
+    },
+    {
+      "id": "db",
+      "name": "SQL Server orders",
+      "options": [
+        {"id":"cdc","name":"Managed connector, reads the log","cost":4,"code":"ingestion_gateway + ingestion_pipeline  # CDC"},
+        {"id":"copy","name":"Copy the whole table every night","cost":4,"code":"spark.read.format(\"sqlserver\")...mode(\"overwrite\")"},
+        {"id":"newest","name":"Only rows with a newer order_id","cost":1,"code":"WHERE order_id > :last_order_id"}
+      ]
+    },
+    {
+      "id": "gateway",
+      "name": "Reader of the change log",
+      "options": [
+        {"id":"always","name":"Runs all the time","cost":2,"code":"continuous: true"},
+        {"id":"nightly","name":"Runs once a night","cost":1,"code":"schedule: \"0 2 * * *\""}
+      ]
+    },
+    {
+      "id": "history",
+      "name": "When a row changes",
+      "options": [
+        {"id":"type1","name":"Keep only the new one","code":"scd_type: SCD_TYPE_1"},
+        {"id":"type2","name":"Keep both, with dates","cost":1,"code":"scd_type: SCD_TYPE_2"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "First week",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "New customers arrive",
+          "route": ["crm","gate","tables"],
+          "rows": "C1 C2",
+          "outcomes": [
+            {
+              "when": {"crm":"csv"},
+              "text": "They will arrive on Friday.",
+              "problem": "A weekly export by hand is up to a week late, and stops when that person is on holiday.",
+              "rows": "C1? C2?"
+            },
+            {"text":"Both customers are in the table."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "Order 7 is changed, and order 8 is deleted",
+          "route": ["db","gate","tables"],
+          "rows": "7 8",
+          "outcomes": [
+            {
+              "when": {"db":"newest"},
+              "text": "The kingdom still sees the old order 7, and order 8 too.",
+              "problem": "A query for newer numbers only finds new orders. Changes and deletions of old ones stay invisible.",
+              "rows": "7! 8?"
+            },
+            {"when":{"db":"copy"},"text":"The next full copy has both changes."},
+            {"text":"The change log knows about both, and the table follows."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Next month",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "The service changes its API",
+          "route": ["crm","gate","tables"],
+          "rows": "C3 C4",
+          "outcomes": [
+            {
+              "when": {"crm":"own"},
+              "text": "Your program gets \"field not found\".",
+              "problem": "You built the program, so you have to repair it every time the service changes. A managed connector is kept up to date for you.",
+              "rows": "C3x C4x"
+            },
+            {"text":"The connector already knows the new version."}
+          ]
+        },
+        {
+          "time": "13:00",
+          "name": "The database empties its change log",
+          "route": ["db","gate","tables"],
+          "rows": "9 10",
+          "outcomes": [
+            {
+              "when": {"db":"cdc","gateway":"nightly"},
+              "text": "Order 9 was changed and wiped from the log before the night.",
+              "problem": "The gateway has to run all the time. If the log is emptied before the gateway has read it, changes are lost, and every table needs a full refresh.",
+              "rows": "9x 10"
+            },
+            {
+              "when": {"db":"copy"},
+              "text": "The full copy blocks the database for six hours.",
+              "problem": "Reading four million orders to find a hundred changes takes longer every month, and it burdens the database.",
+              "rows": "9? 10?"
+            },
+            {"text":"The gateway read every change before the log was emptied."}
+          ]
+        },
+        {
+          "time": "17:00",
+          "name": "The historian asks where C1 lived in March",
+          "route": ["tables","hall"],
+          "rows": "C1",
+          "outcomes": [
+            {
+              "when": {"history":"type1"},
+              "text": "The table only knows the new address.",
+              "problem": "SCD type 1 overwrites the old row. Type 2 closes it with an end date and adds a new one.",
+              "rows": "C1!"
+            },
+            {"text":"Two rows, each with its dates. In March C1 lived in Ashford."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Read the notice from the service: who does the repairs after a new version?",
+    "The database empties its log every eight hours. A reader that comes once a night is too late.",
+    "Managed connectors for both, a gateway that runs all the time, and keep both rows with dates."
+  ],
+  "codeTitle": "The connections",
+  "code": "guild_service:\n  {crm}\n\nsql_server:\n  {db}\n  gateway:\n    {gateway}\n\ntable_configuration:\n  {history}",
+  "prediction": {
+    "question": "To save money, the gateway only runs once a night. The database empties its log every eight hours. What happens to an order that is changed at ten in the morning?",
+    "options": ["The change arrives at night, a little late.","The change is lost, until a full refresh.","The database waits with emptying its log."],
+    "answer": 1,
+    "explanation": "The log page with the change is gone before the gateway comes. That is why the gateway has to run all the time, while the pipeline that fills the tables can run on a timetable.",
+    "choices": {"crm":"managed","db":"cdc","gateway":"nightly","history":"type2"}
+  },
+  "recap": {
+    "text": [
+      "Managed connectors of Lakeflow Connect bring in data from services such as Salesforce and databases such as SQL Server, and are kept working for you. They write to streaming tables in Unity Catalog.",
+      "A database connector has two parts. The gateway reads the change log all the time into a staging volume. The ingestion pipeline then applies the changes to the tables.",
+      "History tracking is SCD type 2: a changed row is closed with an end date, and a new one is added. Without it you only see the latest state."
+    ],
+    "code": "ingestion_definition:\n  ingestion_gateway_id: ${resources.pipelines.gateway.id}\n  objects:\n    - table:\n        source_schema: dbo\n        source_table: orders\n        destination_catalog: crown\n        destination_schema: bronze\n        table_configuration:\n          scd_type: SCD_TYPE_2",
+    "docs": [
+      {"name":"Lakeflow Connect","url":"https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/"},
+      {"name":"SQL Server connector","url":"https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/sql-server-pipeline"}
+    ]
+  }
+}

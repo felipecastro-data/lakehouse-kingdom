@@ -231,7 +231,7 @@
       "The most expensive mistakes here raise no error: an inner join, explode instead of explode_outer, or a table that nobody rebuilds. Compare the counts of a step with the step before it.",
       "The silver rule writes its counts to the pipeline's event log. The gold materialized view brings itself up to date when silver changes."
     ],
-    "code": "@dp.materialized_view(name=\"silver.orders\")\n@dp.expect_or_drop(\"has_price\", \"price IS NOT NULL\")\ndef silver_orders():\n  return (\n    north.unionByName(south)\n    .withColumn(\"price\", expr(\"try_cast(price AS DECIMAL(10,2))\"))\n    .dropDuplicates([\"order_id\"])\n  )\n\nCREATE MATERIALIZED VIEW gold.town_sales\nTRIGGER ON UPDATE AS\nSELECT town,\n  count(DISTINCT order_id) AS orders,\n  count(ore) AS crates\nFROM silver.orders\nLEFT JOIN bronze.customers USING (customer)\nLATERAL VIEW OUTER explode(ores) AS ore\nGROUP BY town;",
+    "code": "@dp.materialized_view(name=\"silver.orders\")\n@dp.expect_or_drop(\"has_price\", \"price IS NOT NULL\")\ndef silver_orders():\n  return (\n    north.unionByName(south)\n    .withColumn(\"price\", expr(\"try_cast(price AS DECIMAL(10,2))\"))\n    .dropDuplicates([\"order_id\"])\n  )\n\nCREATE MATERIALIZED VIEW gold.town_sales\nTRIGGER ON UPDATE AS\nSELECT town,\n  count(DISTINCT order_id) AS orders,\n  count(ore) AS crates\nFROM silver.orders\nLEFT JOIN bronze.customers USING (customer),\n  LATERAL explode_outer(ores) AS t(ore)\nGROUP BY town;",
     "docs": [
       {"name": "Expectations in Python", "url": "https://docs.databricks.com/aws/en/ldp/developer/ldp-python-ref-expectations"},
       {"name": "Materialized views", "url": "https://docs.databricks.com/aws/en/ldp/concepts/materialized-views"},

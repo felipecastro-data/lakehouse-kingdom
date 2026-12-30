@@ -46,9 +46,9 @@ One region per exam section, one level per objective, plus one boss per region: 
 | Region | Exam section | Weight | Levels | Engine |
 |---|---|---|---|---|
 | Town Keep | 1. Databricks Intelligence Platform | 6% | 2 | Case |
-| Harbor | 2. Data Ingestion and Loading | 21% | 7 | Builder |
+| Harbor | 2. Data Ingestion and Loading | 21% | 7 | Case |
 | **Marketplace** | 3. Data Transformation and Modeling | 22% | 7 | Builder |
-| Clock Tower | 4. Working with Lakeflow Jobs | 16% | 4 | Builder |
+| Clock Tower | 4. Working with Lakeflow Jobs | 16% | 4 | Case |
 | Shipyard | 5. Implementing CI/CD | 10% | 4 | Case |
 | Volcano | 6. Troubleshooting, Monitoring, and Optimization | 10% | 5 | Case |
 | Treasury | 7. Governance and Security | 15% | 4 | Case |
@@ -68,8 +68,8 @@ The owner decided on 30 December 2026 that the game itself is the practice. Reca
 ## 4. Game systems
 
 ### Two engines, reused everywhere
-1. **Builder:** place stations on an isometric grid, press Run, and watch the data move. For the Clock Tower, stations are job tasks and roads are dependencies.
-2. **Case:** a problem with clues (logs, metrics, permissions, config files). The player inspects the clues, picks a fix and sees its effect.
+1. **Builder:** place stations on an isometric grid, press Run, and watch the data move.
+2. **Case:** a problem with clues (logs, metrics, permissions, config files). The player inspects the clues, chooses settings and sees what they do over several days. Harbor and Clock Tower use it too (decided while building, 30 December 2026): their topics are about settings and what happens later, and a road of stations shows neither.
 
 A third engine, **Siege** (tower defense for data quality), is a later option. In the Associate scope it would mostly cover one objective, so it is not worth building first.
 
@@ -79,7 +79,7 @@ A third engine, **Siege** (tower defense for data quality), is a later option. I
 - **One crystal is one row,** with about 10 rows per level. Clicking a crystal or a station shows its data. Damage shows as shape as well as color.
 - **Full control of the run:** pause, step, change speed, or jump to where it broke. Undo and retry are instant.
 - **The first click is Run.** The first level of each region opens with a ready-made pipeline that is wrong, so the player learns the controls by fixing it.
-- **No dead ends.** No lives or timers. One star always opens the next level, and hints come in steps and only cost the third star.
+- **No dead ends.** No lives or timers. Every level is open, and hints come in steps and only cost the third star.
 
 ### Hard to win by guessing
 - **Tomorrow's shipment.** After a correct run, the same pipeline runs on a second batch with different problems. The level says so up front. A lucky or hard-coded fix fails here.
@@ -92,7 +92,7 @@ A third engine, **Siege** (tower defense for data quality), is a later option. I
   - 1 star: the output is correct, including tomorrow's shipment
   - 2 stars: correct and within the credit budget
   - 3 stars: also predicts correctly, without hints, what one change to the pipeline would do. The game then runs that change to show the answer.
-- Stars upgrade the central town and unlock regions.
+- Stars upgrade the central town. All levels are open from the start, so that a player can practice any exam section, and a floating crystal marks the next one.
 
 ### Feedback
 - Failure must show what went wrong in the data: which rows were lost, duplicated or broken, and at which station.

@@ -1,0 +1,249 @@
+{
+  "engine": "case",
+  "id": "harbor-06",
+  "region": "Harbor",
+  "building": "tavern",
+  "title": "The harbor master",
+  "briefing": {
+    "story": "Four captains want to unload, and each brings something else. The harbor has many ways to take in goods. You are the harbor master and decide who uses which one.",
+    "learn": "Choose an ingestion method by volume, frequency, kind of source and who has to look after it.",
+    "tips": [
+      "Start with the most managed way that fits. Go to one with more handwork only when it doesn't fit.",
+      "Several ways work on the first day. Think about what happens when more goods come, or when nobody has time."
+    ]
+  },
+  "intro": "Four captains are waiting. Read what each one brings, and send them to the right pier.",
+  "goals": [
+    "Every captain's goods reach the kingdom in time.",
+    "No way of loading needs a person every day.",
+    "The kingdom always knows where a table came from."
+  ],
+  "budget": 8,
+  "places": [
+    {
+      "id": "sales",
+      "name": "Sales service",
+      "art": "tavern",
+      "at": "NW",
+      "clue": {
+        "title": "Captain of the sales service",
+        "text": "I bring customers and offers from a well-known online sales service. They change all day, and once an hour is soon enough. Our crew is small, and nobody here can write programs."
+      }
+    },
+    {
+      "id": "files",
+      "name": "Mine wagons",
+      "art": "mine",
+      "at": "W",
+      "clue": {
+        "title": "Captain of the wagons",
+        "text": "I drop JSON files in cloud storage: 5,000 today, and a million a day by the summer. The miners add a new field whenever they feel like it."
+      }
+    },
+    {
+      "id": "sensors",
+      "name": "Message bus",
+      "art": "clock",
+      "at": "NE",
+      "clue": {
+        "title": "Captain of the sensors",
+        "text": "I bring messages from a Kafka bus: 20,000 each second, day and night. The tide board must show them within ten seconds."
+      }
+    },
+    {
+      "id": "scribe",
+      "name": "The scribe",
+      "art": "home",
+      "at": "SE",
+      "clue": {"title":"The scribe","text":"I have one Excel sheet with 60 holidays. I made it today, and it changes once a year."}
+    },
+    {"id":"harbor","name":"The harbor","art":"market","at":"C"}
+  ],
+  "controls": [
+    {
+      "id": "sales",
+      "name": "Sales service",
+      "options": [
+        {"id":"managed","name":"Managed connector","cost":2,"code":"sales:    managed connector of Lakeflow Connect"},
+        {"id":"api","name":"Notebook with its REST API","cost":3,"code":"sales:    notebook, requests.get(...)"},
+        {"id":"export","name":"Export files, COPY INTO","cost":1,"code":"sales:    export by hand, then COPY INTO"}
+      ]
+    },
+    {
+      "id": "files",
+      "name": "Mine wagons",
+      "options": [
+        {"id":"auto","name":"Auto Loader","cost":2,"code":"wagons:   Auto Loader"},
+        {"id":"copy","name":"COPY INTO","cost":2,"code":"wagons:   COPY INTO"},
+        {"id":"upload","name":"Upload page","code":"wagons:   upload in the browser"}
+      ]
+    },
+    {
+      "id": "sensors",
+      "name": "Message bus",
+      "options": [
+        {"id":"stream","name":"Streaming, Kafka connector","cost":3,"code":"sensors:  spark.readStream.format(\"kafka\")"},
+        {"id":"batch","name":"Batch read every 5 minutes","cost":2,"code":"sensors:  spark.read.format(\"kafka\") every 5 minutes"},
+        {"id":"files","name":"Write files, then Auto Loader","cost":4,"code":"sensors:  another program writes files, then Auto Loader"}
+      ]
+    },
+    {
+      "id": "scribe",
+      "name": "Holiday sheet",
+      "options": [
+        {"id":"upload","name":"Upload page","code":"holidays: upload in the browser"},
+        {"id":"auto","name":"Auto Loader","cost":2,"code":"holidays: Auto Loader"},
+        {"id":"partner","name":"Buy a partner's tool","cost":5,"code":"holidays: partner tool"}
+      ]
+    },
+    {
+      "id": "land",
+      "name": "Store it in",
+      "options": [
+        {"id":"uc","name":"Unity Catalog tables","cost":1,"code":"target:   crown.bronze.*"},
+        {"id":"path","name":"Files at a path","code":"target:   s3://crown-data/raw/"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Opening day",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "The sales service brings new offers",
+          "route": ["sales","harbor"],
+          "rows": "A1 A2",
+          "outcomes": [
+            {
+              "when": {"sales":"export"},
+              "text": "Nobody made the export.",
+              "problem": "An export by hand needs a person every hour. The first one already forgot it.",
+              "rows": "A1x A2x"
+            },
+            {"when":{"sales":"api"},"text":"A friend wrote the notebook, and it works."},
+            {"text":"The connector brings them every hour."}
+          ]
+        },
+        {
+          "time": "09:00",
+          "name": "5,000 files arrive from the mine",
+          "route": ["files","harbor"],
+          "rows": "F1 F2",
+          "outcomes": [
+            {
+              "when": {"files":"upload"},
+              "text": "A person clicks until the evening.",
+              "problem": "The upload page is for a few small files that a person has at hand, not for thousands every day.",
+              "rows": "F1x F2x"
+            },
+            {"text":"All files are loaded, each one once."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "The tide rises",
+          "route": ["sensors","harbor"],
+          "rows": "T1 T2 T3",
+          "outcomes": [
+            {
+              "when": {"sensors":"batch"},
+              "text": "The tide board is five minutes behind.",
+              "problem": "A batch every five minutes can't show a message within ten seconds.",
+              "rows": "T1? T2? T3?"
+            },
+            {
+              "when": {"sensors":"files"},
+              "text": "The tide board is a minute behind.",
+              "problem": "The detour over files adds waiting, and one more program that can break. Spark can read a message bus directly.",
+              "rows": "T1? T2? T3?"
+            },
+            {"text":"The board shows it after two seconds."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "The scribe brings the holiday sheet",
+          "route": ["scribe","harbor"],
+          "rows": "H1",
+          "outcomes": [{"text":"60 rows are in the table."}]
+        }
+      ]
+    },
+    {
+      "name": "Summer",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "The sales service changes its API",
+          "route": ["sales","harbor"],
+          "rows": "A3 A4",
+          "outcomes": [
+            {
+              "when": {"sales":"api"},
+              "text": "The notebook breaks, and the friend has moved away.",
+              "problem": "A program of your own needs an owner. The crew can't repair it, and a managed connector would have been updated for them.",
+              "rows": "A3x A4x"
+            },
+            {"text":"The connector was updated before the change."}
+          ]
+        },
+        {
+          "time": "09:00",
+          "name": "A million files arrive, with a new field",
+          "route": ["files","harbor"],
+          "rows": "F3 F4 F5 F6",
+          "outcomes": [
+            {
+              "when": {"files":"copy"},
+              "text": "The load takes longer than the night.",
+              "problem": "COPY INTO fits thousands of files, not millions. Auto Loader scales further, can be told about new files, and follows new fields.",
+              "rows": "F3? F4? F5? F6?"
+            },
+            {"text":"Auto Loader reads the new files and adds the new field."}
+          ]
+        },
+        {
+          "time": "15:00",
+          "name": "The auditor asks who read the offers",
+          "route": ["harbor"],
+          "outcomes": [
+            {
+              "when": {"land":"path"},
+              "text": "Nobody knows.",
+              "problem": "Files at a path have no permissions per table, no lineage and no list of readers. In Unity Catalog every ingested table has them."
+            },
+            {"text":"Unity Catalog shows who read them, and where they came from."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Who will repair it? How many files will come in summer? How fast must it be? Each captain answers one of these.",
+    "The bus needs seconds, and the wagons will bring a million files a day. The sales crew can't write programs.",
+    "Managed connector, Auto Loader, a stream from Kafka, the upload page, and Unity Catalog tables."
+  ],
+  "codeTitle": "The plan of the harbor",
+  "code": "{sales}\n{files}\n{sensors}\n{scribe}\n{land}",
+  "prediction": {
+    "question": "You load the mine wagons with COPY INTO instead of Auto Loader. What happens in summer, with a million files a day?",
+    "options": ["The load gets too slow for the night.","Files are loaded twice.","COPY INTO refuses more than 10,000 files."],
+    "answer": 0,
+    "explanation": "COPY INTO still loads every file once, but finding the new ones among millions takes too long. Auto Loader is built for that.",
+    "choices": {"sales":"managed","files":"copy","sensors":"stream","scribe":"upload","land":"uc"}
+  },
+  "recap": {
+    "text": [
+      "Start with the most managed way: a managed connector for services and databases that have one. Partner tools fill gaps for sources that no connector covers.",
+      "Files in cloud storage: Auto Loader for many files or changing schemas, COPY INTO for a few thousand files loaded with SQL. Message buses such as Kafka: a standard connector with Structured Streaming.",
+      "A small file from your own computer needs no pipeline: upload it, and it becomes a table.",
+      "Whatever way you choose, land the data in Unity Catalog, so that permissions and lineage come with it."
+    ],
+    "code": "Source                      First choice\nService (CRM, HR, ads)      Lakeflow Connect, managed connector\nDatabase, with changes      Lakeflow Connect, CDC connector\nMany files, new columns     Auto Loader\nA few files, SQL only       COPY INTO or a streaming table\nKafka, Kinesis, Pub/Sub     Structured Streaming\nNo connector                JDBC or REST in a notebook",
+    "docs": [
+      {"name":"Ingestion overview","url":"https://docs.databricks.com/aws/en/ingestion/overview"},
+      {"name":"Lakeflow Connect","url":"https://docs.databricks.com/aws/en/ingestion/lakeflow-connect/"}
+    ]
+  }
+}

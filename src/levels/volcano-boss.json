@@ -1,0 +1,270 @@
+{
+  "engine": "case",
+  "id": "volcano-boss",
+  "region": "Volcano",
+  "building": "volcano",
+  "title": "The night of fire",
+  "briefing": {
+    "story": "The biggest job of the kingdom ran for 40 minutes, for years. Since Monday it takes four hours, and tonight it fell over. The king wants it repaired before the feast, and the treasurer won't pay for more machines.",
+    "learn": "Go from a slow job to its cause: history, graph, stage page, table layout and memory, one after the other.",
+    "tips": [
+      "This is the boss of the Volcano. It uses all five levels before it.",
+      "There is more than one illness here. Each one has its own sign, at another place."
+    ]
+  },
+  "intro": "Begin at the run history and walk the way of the data. Every building has a part of the answer.",
+  "goals": [
+    "The job is ready in under an hour, on 4 workers.",
+    "It can stand the feast, with twice the orders and another busy guild.",
+    "The next slowdown is noticed in the first week."
+  ],
+  "budget": 9,
+  "places": [
+    {
+      "id": "history",
+      "name": "Run history",
+      "art": "tower_word",
+      "at": "NW",
+      "clue": {
+        "title": "Minutes per task",
+        "table": [["Run","read","sum","send"],["Usual","8","28","4"],["Monday","9","228","4"],["Tuesday","9","231","4"],["Tonight","9","235","Failed"]]
+      }
+    },
+    {
+      "id": "table",
+      "name": "Orders table",
+      "art": "vault",
+      "at": "W",
+      "clue": {
+        "title": "What people changed",
+        "text": "On Monday we moved a big new customer in: the Ironworks guild. The table is partitioned by guild, and queries ask for one day. It is a managed table."
+      }
+    },
+    {
+      "id": "stage",
+      "name": "Stage page of \"sum\"",
+      "art": "forge_strict",
+      "at": "C",
+      "clue": {
+        "title": "groupBy(\"guild\")",
+        "table": [["Per task","Median","Slowest"],["Duration","15 s","3.7 h"],["Shuffle read","60 MB","44 GB"],["Spill to disk","0","20 GB"]]
+      }
+    },
+    {
+      "id": "send",
+      "name": "Task: send",
+      "art": "tower",
+      "at": "NE",
+      "clue": {
+        "title": "Driver log",
+        "code": "rows = result.collect()\nfor row in rows: send(row)\n\njava.lang.OutOfMemoryError\n(result: 18 GB, driver: 16 GB)"
+      }
+    },
+    {
+      "id": "king",
+      "name": "The feast",
+      "art": "castle",
+      "at": "SE",
+      "clue": {"title":"The feast","text":"Next week is the feast. There will be twice as many orders, and most of them will be the bakers'."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "sum",
+      "name": "Task \"sum\"",
+      "options": [
+        {"id":"workers","name":"16 workers","cost":12,"code":"num_workers: 16\n.groupBy(\"guild\").agg(sum(\"price\"))"},
+        {"id":"iron","name":"Ironworks apart","cost":1,"code":"iron = orders.filter(\"guild = 'Ironworks'\")..."},
+        {
+          "id": "salt",
+          "name": "Salt the guild",
+          "cost": 1,
+          "code": ".withColumn(\"salt\", (rand() * 64).cast(\"int\"))\n.groupBy(\"guild\", \"salt\").agg(sum(\"price\").alias(\"part\"))\n.groupBy(\"guild\").agg(sum(\"part\"))"
+        },
+        {"id":"aqe","name":"AQE skew join on","code":"spark.sql.adaptive.skewJoin.enabled = true"}
+      ]
+    },
+    {
+      "id": "layout",
+      "name": "Orders table",
+      "options": [
+        {"id":"guild","name":"Partitions by guild","code":"PARTITIONED BY (guild)"},
+        {"id":"cluster","name":"Clustering by day","code":"CLUSTER BY (day)"}
+      ]
+    },
+    {
+      "id": "care",
+      "name": "Its maintenance",
+      "options": [
+        {"id":"none","name":"None","code":"-- nothing"},
+        {"id":"predictive","name":"Predictive optimization","cost":2,"code":"ENABLE PREDICTIVE OPTIMIZATION"}
+      ]
+    },
+    {
+      "id": "send",
+      "name": "Task \"send\"",
+      "options": [
+        {"id":"driver","name":"A driver with 32 GB","cost":3,"code":"driver: 32 GB\nrows = result.collect()"},
+        {"id":"spark","name":"Write a table, don't collect","cost":1,"code":"result.write.saveAsTable(\"crown.gold.guild_totals\")"}
+      ]
+    },
+    {
+      "id": "warn",
+      "name": "From now on, warn",
+      "options": [
+        {"id":"fail","name":"When it fails","code":"on_failure: [watch]"},
+        {"id":"slow","name":"When it is slower than usual","cost":1,"code":"on_duration_warning_threshold_exceeded: [watch]  # 60 min"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Tonight",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "The orders of one day are read",
+          "route": ["table","stage"],
+          "rows": "O1 O2 O3",
+          "outcomes": [
+            {
+              "when": {"layout":"guild"},
+              "text": "All partitions are opened, for one day.",
+              "problem": "The question asks for a day, and the table is split by guild. So nothing can be skipped, and each load leaves small files in every partition.",
+              "rows": "O1? O2? O3?"
+            },
+            {"text":"Only the files of that day are read."}
+          ]
+        },
+        {
+          "time": "01:10",
+          "name": "The sums per guild are added up",
+          "route": ["stage","send"],
+          "rows": "S1 S2 S3",
+          "outcomes": [
+            {
+              "when": {"sum":"workers"},
+              "text": "15 workers wait for one task.",
+              "problem": "All rows of the Ironworks have the same key, so they stay in one task on one core. More workers don't split it.",
+              "rows": "S1? S2 S3"
+            },
+            {
+              "when": {"sum":"aqe"},
+              "text": "One task still works for almost four hours.",
+              "problem": "It was on all the time. AQE splits skewed joins, and this is a groupBy.",
+              "rows": "S1? S2 S3"
+            },
+            {"text":"The slowest task takes 40 seconds."}
+          ]
+        },
+        {
+          "time": "01:40",
+          "name": "The result is sent",
+          "route": ["send","king"],
+          "rows": "R1 R2",
+          "outcomes": [
+            {"when":{"send":"driver"},"text":"18 GB just fit in the bigger driver."},
+            {"text":"The workers write a table. The driver has nothing to carry."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The feast",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "A week of small loads has piled up",
+          "route": ["table","stage"],
+          "rows": "O4 O5",
+          "outcomes": [
+            {
+              "when": {"care":"none"},
+              "text": "The new rows lie unsorted in 9,000 small files.",
+              "problem": "Clustering is done by OPTIMIZE, and nobody runs it. Predictive optimization does it for managed tables.",
+              "rows": "O4? O5?"
+            },
+            {"text":"The small files were joined and sorted by day."}
+          ]
+        },
+        {
+          "time": "01:10",
+          "name": "Now the bakers have most of the orders",
+          "route": ["stage","send"],
+          "rows": "S4 S5 S6",
+          "outcomes": [
+            {
+              "when": {"sum":"iron"},
+              "text": "One task works for hours, now with the bakers.",
+              "problem": "Only the Ironworks were treated apart. Salting doesn't need to know which guild is big.",
+              "rows": "S4? S5 S6"
+            },
+            {
+              "when": {"sum":"workers|aqe"},
+              "text": "One task works for hours, now with the bakers.",
+              "problem": "A hot key stays in one task, whichever guild it is.",
+              "rows": "S4? S5 S6"
+            },
+            {"text":"The bakers are spread over 64 parts, like everybody else."}
+          ]
+        },
+        {
+          "time": "01:40",
+          "name": "The result is twice as big",
+          "route": ["send","king"],
+          "rows": "R3 R4",
+          "outcomes": [
+            {
+              "when": {"send":"driver"},
+              "text": "36 GB don't fit in 32.",
+              "problem": "collect brings everything to one machine. The feast is bigger than the driver.",
+              "rows": "R3x R4x"
+            },
+            {"text":"Written as a table, as fast as before."}
+          ]
+        },
+        {
+          "time": "In spring",
+          "name": "The job takes 70 minutes instead of 40",
+          "route": ["history","king"],
+          "rows": "70",
+          "outcomes": [
+            {
+              "when": {"warn":"fail"},
+              "text": "Nobody notices until it fails.",
+              "problem": "A slow job is a successful job. This illness began on Monday, and nobody was told until it fell over.",
+              "rows": "70x"
+            },
+            {"text":"The watch gets a warning in the first week."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Which task grew on Monday, and what came on Monday? Look at the median and the slowest task.",
+    "Next week another guild is the big one, and the result will be twice as large. Which treatments still work then?",
+    "Salt the guild, clustering by day with predictive optimization, write a table instead of collect, and warn when it is slow."
+  ],
+  "codeTitle": "The treatment",
+  "code": "-- table crown.silver.orders\n{layout}\n-- {care}\n\n# task \"sum\"\n{sum}\n\n# task \"send\"\n{send}\n\n# job\n{warn}",
+  "prediction": {
+    "question": "You treat the Ironworks apart instead of salting. What does the stage page show on the night of the feast?",
+    "options": ["All tasks take about the same time.","One slow task again, now with the bakers.","Every task spills."],
+    "answer": 1,
+    "explanation": "The cure had a name in it. Skew comes from the shape of the data, and that changes. A salt spreads every key, also the next big one.",
+    "choices": {"sum":"iron","layout":"cluster","care":"predictive","send":"spark","warn":"slow"}
+  },
+  "recap": {
+    "text": [
+      "The way to the cause: run history (since when?), graph (which task?), stage page (one task or all?), then the code and the table.",
+      "One slow task is skew. All tasks slow and spilling is too little memory per partition. Many files read for a small question is a matter of layout. A driver out of memory is a collect.",
+      "Treat the kind of problem, not today's name for it."
+    ],
+    "code": "Sign                                 First thought\nSlowest task far above the median    Skew: AQE for joins, salt for groupBy\nAll tasks spill                      More partitions, or auto\nBoth sides of a join shuffled        Broadcast the small one\nMost files read, few rows used       Clustering by the filter column\nDriver out of memory                 collect, toPandas, large broadcast",
+    "docs": [
+      {"name":"Spark UI guide","url":"https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/"},
+      {"name":"Liquid clustering","url":"https://docs.databricks.com/aws/en/delta/clustering"}
+    ]
+  }
+}

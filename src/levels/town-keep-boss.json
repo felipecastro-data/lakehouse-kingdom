@@ -1,0 +1,247 @@
+{
+  "engine": "case",
+  "id": "town-keep-boss",
+  "region": "Town Keep",
+  "building": "keep",
+  "title": "The second castle",
+  "briefing": {
+    "story": "The kingdom has bought a second castle, and the king wants one set of books for both. Plan the whole platform: where the data lives, who guards it and what runs on it.",
+    "learn": "Put the platform together: Delta tables in your own storage, Unity Catalog above them, and the right compute on top.",
+    "tips": [
+      "This is the boss of the Town Keep. It uses both levels before it.",
+      "A plan that is good enough for the first day is not always good enough for the second month."
+    ]
+  },
+  "intro": "The second castle opens today. Plan the platform with what you learned in the last two levels.",
+  "goals": [
+    "Everybody works on the same, fresh data.",
+    "The two castles can use each other's tables, but nobody touches what is not theirs.",
+    "A mistake can be undone for a whole month."
+  ],
+  "budget": 12,
+  "places": [
+    {
+      "id": "mill",
+      "name": "River mill",
+      "art": "windmill",
+      "at": "W",
+      "clue": {
+        "title": "The mill's driver",
+        "text": "Our machine only speaks through its own driver. An init script has to install it on every computer that wants to read from us."
+      }
+    },
+    {
+      "id": "store",
+      "name": "The great store",
+      "art": "store",
+      "at": "SW",
+      "clue": {
+        "title": "Where the data sits",
+        "text": "With Unity Catalog, tables sit as files in cloud storage that belongs to the kingdom. Reports, science and jobs can all read the same Delta table. A copy is only as fresh as its last refresh."
+      }
+    },
+    {
+      "id": "council",
+      "name": "Royal council",
+      "art": "castle",
+      "at": "C",
+      "clue": {
+        "title": "What the council wants",
+        "text": "One place to look after both castles, in one region. A department can use another one's table when it has been allowed to. The payroll belongs to the treasury alone."
+      }
+    },
+    {
+      "id": "reports",
+      "name": "Report room",
+      "art": "tavern",
+      "at": "SE",
+      "clue": {"title":"The clerks","text":"We are forty people with SQL and dashboards. Nobody should wait for machines to start."}
+    },
+    {
+      "id": "auditor",
+      "name": "Royal auditor",
+      "art": "tower",
+      "at": "NE",
+      "clue": {"title":"How slow I am","text":"I close a month before I check it. When I find a mistake, it can be four weeks old."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "keep",
+      "name": "Where the data lives",
+      "options": [
+        {"id":"copies","name":"Files, and copies in a warehouse","cost":4,"code":"-- two systems, with a copy every night"},
+        {"id":"delta","name":"One set of Delta tables","cost":2,"code":"CREATE TABLE ... USING DELTA"},
+        {"id":"private","name":"Every team keeps its own files","cost":1,"code":"-- one folder of files per team"}
+      ]
+    },
+    {
+      "id": "order",
+      "name": "How it is organized",
+      "options": [
+        {"id":"metastores","name":"A metastore per department","cost":1,"code":"-- one metastore for each department"},
+        {"id":"catalogs","name":"One metastore, many catalogs","cost":1,"code":"CREATE CATALOG treasury; CREATE CATALOG harbor;"},
+        {"id":"flat","name":"One catalog, open to all","code":"GRANT ALL PRIVILEGES ON CATALOG crown TO `account users`;"}
+      ]
+    },
+    {
+      "id": "mill",
+      "name": "Read from the mill with",
+      "options": [
+        {"id":"serverless","name":"Serverless jobs","cost":2,"code":"environment_key: default"},
+        {"id":"jobs","name":"Classic jobs compute","cost":3,"code":"init_scripts: [install_mill_driver.sh]"},
+        {"id":"sql","name":"SQL warehouse","cost":3,"code":"warehouse_id: reports"}
+      ]
+    },
+    {
+      "id": "reports",
+      "name": "Clerks' reports",
+      "options": [
+        {"id":"serverless","name":"Serverless SQL warehouse","cost":4,"code":"enable_serverless_compute: true"},
+        {"id":"jobs","name":"Classic jobs compute","cost":3,"code":"job_cluster_key: reports"},
+        {"id":"shared","name":"All-purpose compute","cost":5,"code":"existing_cluster_id: shared"}
+      ]
+    },
+    {
+      "id": "history",
+      "name": "Keep old data files",
+      "options": [
+        {"id":"week","name":"7 days","code":"'delta.deletedFileRetentionDuration' = '7 days'"},
+        {"id":"month","name":"30 days","cost":2,"code":"'delta.deletedFileRetentionDuration' = '30 days'"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Opening day",
+      "events": [
+        {
+          "time": "06:00",
+          "name": "The mill sends its numbers",
+          "route": ["mill","store"],
+          "rows": "1 2 3",
+          "outcomes": [
+            {
+              "when": {"mill":"serverless|sql"},
+              "text": "Nobody can install the mill's driver.",
+              "problem": "You don't manage the machines of serverless compute or a SQL warehouse, so an init script can't install a driver there. Classic compute runs in your own cloud account, with your init scripts.",
+              "rows": "1x 2x 3x"
+            },
+            {"text":"The script installs the driver, and the numbers arrive."}
+          ]
+        },
+        {
+          "time": "08:00",
+          "name": "Forty clerks open their reports",
+          "route": ["store","council","reports"],
+          "rows": "1 2 3",
+          "outcomes": [
+            {
+              "when": {"reports":"jobs"},
+              "text": "The clerks have nothing to connect to.",
+              "problem": "Jobs compute exists only while a job runs. People who ask questions all day need a SQL warehouse.",
+              "rows": "1x 2x 3x"
+            },
+            {
+              "when": {"reports":"shared"},
+              "text": "The first clerk waits five minutes.",
+              "problem": "All-purpose compute has to start its machines first, and it costs more. SQL and dashboards belong on a SQL warehouse.",
+              "rows": "1? 2? 3?"
+            },
+            {
+              "when": {"keep":"copies"},
+              "text": "The reports show yesterday.",
+              "problem": "The clerks read a copy from last night. Two systems mean two truths, and every copy is late.",
+              "rows": "1? 2? 3?"
+            },
+            {
+              "when": {"keep":"private"},
+              "text": "The clerks don't know which file is right.",
+              "problem": "Every team has its own version of the numbers, and nothing says which one is true.",
+              "rows": "1? 1? 2? 3?"
+            },
+            {"text":"Reports and science read the same table, a minute after it was written."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "The harbor needs a table of the market",
+          "route": ["council","auditor"],
+          "rows": "M1",
+          "outcomes": [
+            {
+              "when": {"order":"metastores"},
+              "text": "The harbor can't see the table.",
+              "problem": "A workspace is attached to one metastore. With one per department, the departments can't simply use each other's tables. One metastore per region is enough: catalogs separate the departments.",
+              "rows": "M1x"
+            },
+            {"text":"The harbor reads it with a grant, and the auditor sees that it did."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "One month later",
+      "events": [
+        {
+          "time": "10:00",
+          "name": "A curious apprentice looks around",
+          "route": ["council"],
+          "outcomes": [
+            {
+              "when": {"order":"flat"},
+              "text": "The apprentice reads the payroll.",
+              "problem": "Everybody may use the only catalog, so everybody can open everything in it. Privileges on a catalog reach every schema and table below it."
+            },
+            {"text":"The payroll sits in the treasury's catalog, and the apprentice has no privileges there."}
+          ]
+        },
+        {
+          "time": "16:00",
+          "name": "The auditor finds a mistake from four weeks ago",
+          "route": ["auditor","council","store"],
+          "rows": "1 2 3",
+          "outcomes": [
+            {
+              "when": {"history":"week"},
+              "text": "The old version can't be read any more.",
+              "problem": "Files that a table no longer uses are deleted after 7 days by default, and with them the way back.",
+              "rows": "1x 2x 3x"
+            },
+            {"text":"The table goes back to the version before the mistake."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "The mill needs an init script. Who manages the machines in each kind of compute?",
+    "Look for the option that has one copy of the data, one place for permissions, and still a border between departments.",
+    "Delta tables, one metastore with a catalog per department, classic jobs compute for the mill, a serverless SQL warehouse, and 30 days."
+  ],
+  "codeTitle": "The plan of the platform",
+  "code": "-- storage\n{keep}\nTBLPROPERTIES ({history});\n\n-- governance\n{order}\n\n# job \"read_the_mill\"\n{mill}\n\n# reports\n{reports}",
+  "prediction": {
+    "question": "You put everything in one catalog that everyone may use, and change nothing else. What happens a month later?",
+    "options": [
+      "The apprentice can read the payroll.",
+      "The apprentice sees the payroll table's name, but not its rows.",
+      "Nothing, because the payroll is in another schema."
+    ],
+    "answer": 0,
+    "explanation": "Privileges are inherited downward. What is granted on a catalog reaches all its schemas and tables, also those that are created later.",
+    "choices": {"keep":"delta","order":"flat","mill":"jobs","reports":"serverless","history":"month"}
+  },
+  "recap": {
+    "text": [
+      "The control plane (the web app, job scheduling, Unity Catalog) runs in the account of Databricks. Classic compute runs in your own cloud account, and serverless compute runs in theirs. Your tables stay in your cloud storage.",
+      "A lakehouse keeps one copy of the data in open Delta tables. Reports, science and jobs all read that copy.",
+      "One metastore per region serves all workspaces there. Catalogs are the first border inside it: catalog.schema.table."
+    ],
+    "code": "CREATE CATALOG treasury;\nCREATE SCHEMA treasury.payroll;\nGRANT USE CATALOG ON CATALOG treasury TO `treasurers`;\nGRANT USE SCHEMA, SELECT ON SCHEMA treasury.payroll TO `treasurers`;",
+    "docs": [
+      {"name":"Architecture","url":"https://docs.databricks.com/aws/en/lakehouse-architecture/"},
+      {"name":"Choose compute","url":"https://docs.databricks.com/aws/en/compute/choose-compute"}
+    ]
+  }
+}

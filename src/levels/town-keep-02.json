@@ -1,0 +1,244 @@
+{
+  "engine": "case",
+  "id": "town-keep-02",
+  "region": "Town Keep",
+  "building": "archery",
+  "title": "The hiring hall",
+  "briefing": {
+    "story": "The kingdom needs workers for its reports, its nightly job and one very old machine. You can hire them by the second, by the night or forever, and the treasurer reads every bill.",
+    "learn": "Choose between serverless compute, SQL warehouses, jobs compute and all-purpose compute, from what a job needs.",
+    "tips": ["Every kind of compute has something that it can't do. The buildings tell you what each job needs.","On the festival, everybody comes at once."]
+  },
+  "intro": "Three jobs need workers, and nobody is hired yet. Read what each one needs, choose, and press Run.",
+  "goals": [
+    "The first report of the day is ready in seconds.",
+    "The nightly job can't be disturbed by people.",
+    "The old mill keeps running as it is.",
+    "Nobody is paid while there is no work."
+  ],
+  "budget": 10,
+  "places": [
+    {
+      "id": "hall",
+      "name": "Hiring hall",
+      "art": "barracks",
+      "at": "C",
+      "clue": {
+        "title": "What each kind can do",
+        "table": [
+          ["Compute","Starts in","Good to know"],
+          ["Serverless SQL warehouse","2 to 6 s","SQL only"],
+          ["Pro SQL warehouse","about 4 min","SQL only"],
+          ["Serverless jobs","seconds","no RDD API"],
+          ["Classic jobs compute","minutes","new for every run"],
+          ["All-purpose compute","minutes","shared by people"]
+        ]
+      }
+    },
+    {
+      "id": "reports",
+      "name": "Report room",
+      "art": "tavern",
+      "at": "SE",
+      "clue": {
+        "title": "The clerks",
+        "text": "We only write SQL. We arrive at eight and want the first answer within ten seconds. On a normal day we are ten, and at the festival three hundred."
+      }
+    },
+    {
+      "id": "night",
+      "name": "Night office",
+      "art": "home",
+      "at": "NW",
+      "clue": {
+        "title": "The nightly job",
+        "text": "It runs for 20 minutes at two in the morning and needs exactly the libraries it was tested with. Nobody is here to help if something changes."
+      }
+    },
+    {
+      "id": "mill",
+      "name": "Old mill",
+      "art": "windmill",
+      "at": "SW",
+      "clue": {"title":"The mill's program","text":"This program is twelve years old and written with the RDD API of Spark. Nobody dares to rewrite it."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "reports",
+      "name": "Clerks' reports",
+      "options": [
+        {"id":"serverless","name":"Serverless SQL warehouse","cost":4,"code":"warehouse_type: PRO, enable_serverless_compute: true"},
+        {"id":"pro","name":"Pro SQL warehouse","cost":4,"code":"warehouse_type: PRO, enable_serverless_compute: false"},
+        {"id":"shared","name":"All-purpose compute","cost":5,"code":"existing_cluster_id: shared"}
+      ]
+    },
+    {
+      "id": "scale",
+      "name": "Warehouse clusters",
+      "options": [
+        {"id":"one","name":"1, always","code":"min_num_clusters: 1, max_num_clusters: 1"},
+        {"id":"four","name":"1 to 4","cost":1,"code":"min_num_clusters: 1, max_num_clusters: 4"}
+      ]
+    },
+    {
+      "id": "night",
+      "name": "Nightly job",
+      "options": [
+        {"id":"serverless","name":"Serverless jobs","cost":2,"code":"environment_key: tested_libraries"},
+        {"id":"jobs","name":"Classic jobs compute","cost":3,"code":"job_cluster_key: new_for_every_run"},
+        {"id":"shared","name":"Share the all-purpose","cost":1,"code":"existing_cluster_id: shared"}
+      ]
+    },
+    {
+      "id": "mill",
+      "name": "Old mill program",
+      "options": [
+        {"id":"serverless","name":"Serverless jobs","cost":2,"code":"environment_key: default"},
+        {"id":"jobs","name":"Classic jobs compute","cost":3,"code":"job_cluster_key: mill"},
+        {"id":"sql","name":"SQL warehouse","cost":2,"code":"warehouse_id: reports"}
+      ]
+    },
+    {
+      "id": "stop",
+      "name": "When nobody works",
+      "options": [
+        {"id":"idle","name":"Stop after 10 minutes","code":"auto_stop_mins: 10"},
+        {"id":"never","name":"Never stop","cost":5,"code":"auto_stop_mins: 0"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Monday",
+      "events": [
+        {
+          "time": "02:00",
+          "name": "The nightly job runs",
+          "route": ["hall","night"],
+          "rows": "N1 N2",
+          "outcomes": [
+            {"when":{"night":"shared"},"text":"It runs beside a clerk's forgotten notebook. This time that did no harm."},
+            {"text":"It gets its own workers with its own libraries, and lets them go when it is done."}
+          ]
+        },
+        {
+          "time": "08:00",
+          "name": "Ten clerks ask for their first report",
+          "route": ["hall","reports"],
+          "rows": "R1 R2 R3",
+          "outcomes": [
+            {
+              "when": {"reports":"pro"},
+              "text": "The first clerk waits four minutes.",
+              "problem": "A pro SQL warehouse has to start machines in your own cloud account first. That takes minutes, not seconds.",
+              "rows": "R1? R2? R3?"
+            },
+            {
+              "when": {"reports":"shared"},
+              "text": "The first clerk waits five minutes.",
+              "problem": "All-purpose compute has to start its machines first. It is made for people who write notebooks, not for many short SQL questions.",
+              "rows": "R1? R2? R3?"
+            },
+            {"text":"The first answer is there after four seconds."}
+          ]
+        },
+        {
+          "time": "14:00",
+          "name": "The old mill program starts",
+          "route": ["hall","mill"],
+          "rows": "M1 M2",
+          "outcomes": [
+            {
+              "when": {"mill":"serverless"},
+              "text": "The program stops at its first RDD call.",
+              "problem": "Serverless compute does not support the RDD API, so the old program can't run there.",
+              "rows": "M1x M2x"
+            },
+            {
+              "when": {"mill":"sql"},
+              "text": "A warehouse can't run the program.",
+              "problem": "A SQL warehouse only runs SQL. The mill's program is not SQL.",
+              "rows": "M1x M2x"
+            },
+            {"text":"Classic compute runs it as it is."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Festival week",
+      "events": [
+        {
+          "time": "02:00",
+          "name": "The nightly job runs again",
+          "route": ["hall","night"],
+          "rows": "N1 N2",
+          "outcomes": [
+            {
+              "when": {"night":"shared"},
+              "text": "A library is not the one that was tested.",
+              "problem": "A clerk installed another version of a library on the shared compute in the evening, and the job broke. Shared compute doesn't protect a job from people.",
+              "rows": "N1! N2!"
+            },
+            {"text":"Same libraries, same result."}
+          ]
+        },
+        {
+          "time": "08:00",
+          "name": "Three hundred clerks open their reports",
+          "route": ["hall","reports"],
+          "rows": "R1 R2 R3 R4 R5 R6",
+          "outcomes": [
+            {
+              "when": {"scale":"one"},
+              "text": "Most clerks wait in a queue.",
+              "problem": "One cluster only answers a limited number of questions at the same time. The others wait in the queue, however short they are.",
+              "rows": "R1 R2 R3? R4? R5? R6?"
+            },
+            {"text":"The warehouse adds clusters in the rush, and lets them go afterwards."}
+          ]
+        },
+        {
+          "time": "20:00",
+          "name": "The kingdom sleeps for two days",
+          "route": ["hall"],
+          "outcomes": [
+            {
+              "when": {"stop":"never"},
+              "text": "The lights stay on.",
+              "problem": "Workers that never stop cost money for two days in which nobody asked for anything."
+            },
+            {"text":"After ten quiet minutes the warehouse stops, and so does the bill."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "The clerks want seconds, and the mill wants an old API. Compare both with the table in the hiring hall.",
+    "Shared compute saves a credit, until somebody changes it. More people at the same time need more clusters.",
+    "Serverless warehouse with 1 to 4 clusters, serverless jobs at night, classic jobs compute for the mill, and stop after 10 minutes."
+  ],
+  "codeTitle": "What you hired",
+  "code": "reports:\n  {reports}\n  {scale}\n  {stop}\n\nnightly_job:\n  {night}\n\nold_mill:\n  {mill}",
+  "prediction": {
+    "question": "You keep the serverless warehouse, but with one cluster instead of 1 to 4. What happens to the three hundred clerks?",
+    "options": ["Their questions fail.","Most of them wait in a queue.","Nothing, because serverless has no limits."],
+    "answer": 1,
+    "explanation": "The size of a warehouse helps with one heavy question. More clusters help with many questions at the same time. Without them, the questions queue.",
+    "choices": {"reports":"serverless","scale":"one","night":"serverless","mill":"jobs","stop":"idle"}
+  },
+  "recap": {
+    "text": [
+      "Serverless is the first choice for most work: it starts in seconds and you don't pay for idle machines. SQL warehouses are for SQL and dashboards.",
+      "Use classic jobs compute when a job needs something that serverless lacks, such as the RDD API. It is created for one run and gone afterwards.",
+      "All-purpose compute is for people working together in notebooks. It costs more per hour than jobs compute, and people can change it under a running job."
+    ],
+    "code": "# Many questions at once: more clusters (scale out)\n# One heavy question: a bigger size (scale up)\nwarehouse:\n  size: Small\n  min_num_clusters: 1\n  max_num_clusters: 4\n  auto_stop_mins: 10",
+    "docs": [
+      {"name":"Choose compute","url":"https://docs.databricks.com/aws/en/compute/choose-compute"},
+      {"name":"SQL warehouse types","url":"https://docs.databricks.com/aws/en/compute/sql-warehouse/warehouse-types"}
+    ]
+  }
+}

@@ -1,9 +1,9 @@
-// The winding path of a region: where its levels are on the island, and the road between them.
+// The winding roads on the maps: where the levels of a region are on its island, and the road between them.
 import type { Tile } from './iso';
 
-/** The seven levels and the boss, from the front of the island to the back. */
-export const LEVEL_STOPS: Tile[] = [
-  { col: 3.5, row: 8.5 },
+/** Room for seven levels and a boss, from the front of the island to the back. */
+const LEVEL_STOPS: Tile[] = [
+  { col: 3.95, row: 8.95 },
   { col: 5.5, row: 7.2 },
   { col: 6.75, row: 5.15 },
   { col: 8.45, row: 3.65 },
@@ -13,12 +13,19 @@ export const LEVEL_STOPS: Tile[] = [
   { col: 0.7, row: 5.7 },
 ];
 
-/** Where the road turns back, between levels 4 and 5. */
+/** Where the road turns back, between the fourth stop and the fifth. */
 const TURN: Tile = { col: 8, row: 1.3 };
 
+/** Where the levels of a region stand. A region with fewer levels skips some of the stops, but always uses both ends. */
+export function levelStops(count: number): Tile[] {
+  return Array.from({ length: count }, (_, i) => LEVEL_STOPS[Math.round((i * (LEVEL_STOPS.length - 1)) / Math.max(1, count - 1))]);
+}
+
 /** The road as an SVG path in tiles. It bends smoothly through every stop (a Catmull-Rom curve). */
-export function roadPath(): string {
-  const points = [...LEVEL_STOPS.slice(0, 4), TURN, ...LEVEL_STOPS.slice(4)];
+export function roadPath(stops: Tile[]): string {
+  const isBeforeTurn = (stop: Tile) => LEVEL_STOPS.indexOf(stop) < 4;
+  const turn = LEVEL_STOPS.includes(stops[0]) ? stops.findIndex((stop, i) => i > 0 && isBeforeTurn(stops[i - 1]) && !isBeforeTurn(stop)) : -1;
+  const points = turn < 0 ? stops : stops.toSpliced(turn, 0, TURN);
   const at = (i: number) => points[Math.min(Math.max(i, 0), points.length - 1)];
   const bend = (from: Tile, to: Tile, point: Tile, side: 1 | -1) =>
     `${point.col + (side * (to.col - from.col)) / 6} ${point.row + (side * (to.row - from.row)) / 6}`;

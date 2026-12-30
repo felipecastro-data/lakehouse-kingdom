@@ -1,0 +1,248 @@
+{
+  "engine": "case",
+  "id": "volcano-01",
+  "region": "Volcano",
+  "building": "tower",
+  "title": "Slower than usual?",
+  "briefing": {
+    "story": "The nightly job took 52 minutes. Is that much? The keeper of the volcano says it was 51 yesterday, so all is well. The run history tells another story.",
+    "learn": "Compare a run with its history, tell a trend from a single bad night, and set a warning that means something.",
+    "tips": [
+      "The run history shows every run of a job as a bar, and below it every task. The height of a bar is its duration.",
+      "One slow night has another cause than a job that gets slower every week."
+    ]
+  },
+  "intro": "Read the run history like a doctor reads a chart. Then decide what to treat, and when to raise the alarm.",
+  "goals": [
+    "A slow change is noticed, not only a sudden one.",
+    "The cause is treated, not the sign.",
+    "A warning comes before the deadline of 90 minutes, and not on normal nights."
+  ],
+  "budget": 4,
+  "places": [
+    {
+      "id": "history",
+      "name": "Run history",
+      "art": "tower_word",
+      "at": "C",
+      "clue": {
+        "title": "Minutes per task",
+        "table": [
+          ["Night","load","join","report"],
+          ["5 weeks ago","10","20","5"],
+          ["4 weeks ago","11","24","5"],
+          ["3 weeks ago","58","28","5"],
+          ["2 weeks ago","10","31","5"],
+          ["Yesterday","10","36","5"],
+          ["Today","10","37","5"]
+        ]
+      }
+    },
+    {
+      "id": "load",
+      "name": "Task: load",
+      "art": "mine",
+      "at": "W",
+      "clue": {"title":"Three weeks ago","text":"The road was under water for one night. Since then everything has been as before."}
+    },
+    {
+      "id": "join",
+      "name": "Task: join",
+      "art": "join",
+      "at": "SW",
+      "clue": {"title":"What it does","text":"I join every order since the beginning with the customers, every night. There are more orders each week."}
+    },
+    {
+      "id": "keeper",
+      "name": "The keeper",
+      "art": "home",
+      "at": "NE",
+      "clue": {
+        "title": "The keeper",
+        "text": "A normal run takes between 35 and 45 minutes. The numbers have to be ready 90 minutes after the start. If you call me every night, I'll take the bell down."
+      }
+    },
+    {
+      "id": "king",
+      "name": "The king",
+      "art": "castle",
+      "at": "SE",
+      "clue": {"title":"The king","text":"In spring I will ask whether the job was faster last year."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "compare",
+      "name": "Compare a run with",
+      "options": [
+        {"id":"yesterday","name":"The run before","code":"baseline = the previous run"},
+        {"id":"median","name":"The median of 30 runs","code":"baseline = percentile(duration, 0.5) over 30 runs"},
+        {"id":"best","name":"The fastest run ever","code":"baseline = min(duration)"}
+      ]
+    },
+    {
+      "id": "task",
+      "name": "Work on",
+      "options": [
+        {"id":"load","name":"load","code":"task: load"},
+        {"id":"join","name":"join","code":"task: join"},
+        {"id":"report","name":"report","code":"task: report"}
+      ]
+    },
+    {
+      "id": "fix",
+      "name": "Treat it by",
+      "options": [
+        {"id":"workers","name":"Twice the workers","cost":4,"code":"num_workers: 8  # was 4"},
+        {"id":"new","name":"Reading only new orders","cost":2,"code":"read only the orders that are new since the last run"},
+        {"id":"restart","name":"Running it once more","cost":1,"code":"databricks jobs run-now"}
+      ]
+    },
+    {
+      "id": "warn",
+      "name": "Warn when a run takes",
+      "options": [
+        {"id":"forty","name":"40 minutes","code":"health: run duration > 40 min"},
+        {"id":"sixty","name":"60 minutes","code":"health: run duration > 60 min"},
+        {"id":"late","name":"120 minutes","code":"health: run duration > 120 min"}
+      ]
+    },
+    {
+      "id": "keep",
+      "name": "Old runs",
+      "options": [
+        {"id":"ui","name":"Stay in the run history","code":"# nothing to do"},
+        {"id":"table","name":"Are copied to a table","cost":1,"code":"INSERT INTO ops.run_history SELECT ...  # every week"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Today",
+      "events": [
+        {
+          "time": "07:00",
+          "name": "The keeper looks at last night's 52 minutes",
+          "route": ["history","keeper"],
+          "rows": "52",
+          "outcomes": [
+            {
+              "when": {"compare":"yesterday"},
+              "text": "\"51 yesterday, 52 today. All is well.\"",
+              "problem": "A job that gets a minute slower each night looks normal every day. Only a longer history shows that it was 35 five weeks ago.",
+              "rows": "52?"
+            },
+            {
+              "when": {"compare":"best"},
+              "text": "\"Slower than ever! Again!\"",
+              "problem": "Almost every run is slower than the fastest one, so this comparison raises an alarm every day. Compare with what is usual.",
+              "rows": "52?"
+            },
+            {"text":"\"Usual is 41. This is a quarter more, and it is growing.\""}
+          ]
+        },
+        {
+          "time": "09:00",
+          "name": "One task is treated",
+          "route": ["history","join"],
+          "outcomes": [
+            {
+              "when": {"task":"load"},
+              "text": "load was as fast as always.",
+              "problem": "load had one bad night three weeks ago, and has been normal since. That is an accident, not a trend."
+            },
+            {
+              "when": {"task":"report"},
+              "text": "report takes 5 minutes, like every night.",
+              "problem": "The task that grows is the one to look at. report hasn't changed in five weeks."
+            },
+            {"text":"join has grown from 20 to 37 minutes. This is the right one."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Two months later",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "There are twice as many orders",
+          "route": ["join","history"],
+          "rows": "J1 J2",
+          "outcomes": [
+            {
+              "when": {"fix":"workers"},
+              "text": "join is as slow as before the treatment.",
+              "problem": "More workers made it faster for a few weeks. But the task still reads everything since the beginning, and that keeps growing.",
+              "rows": "J1? J2?"
+            },
+            {
+              "when": {"fix":"restart"},
+              "text": "join takes 80 minutes.",
+              "problem": "Running it again changes nothing about how much it reads.",
+              "rows": "J1? J2?"
+            },
+            {"text":"join takes 6 minutes, because one night has as many orders as before."}
+          ]
+        },
+        {
+          "time": "02:00",
+          "name": "The network is slow, and a run takes 75 minutes",
+          "route": ["history","keeper"],
+          "rows": "75",
+          "outcomes": [
+            {
+              "when": {"warn":"forty"},
+              "text": "The keeper took the bell down weeks ago.",
+              "problem": "Normal runs take up to 45 minutes, so the bell rang on many good nights. Nobody listens to it any more.",
+              "rows": "75x"
+            },
+            {
+              "when": {"warn":"late"},
+              "text": "No warning. The deadline passes at 90 minutes.",
+              "problem": "A warning after the deadline helps nobody. It has to lie between the slowest normal run and the deadline.",
+              "rows": "75x"
+            },
+            {"text":"The bell rings after 60 minutes, and there is half an hour left."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "The king asks about last spring",
+          "route": ["king","history"],
+          "outcomes": [
+            {
+              "when": {"keep":"ui"},
+              "text": "The runs of last spring are gone.",
+              "problem": "The run history keeps 60 days. Whoever wants to compare with last year has to store it somewhere else."
+            },
+            {"text":"The table has every run since then."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Read the table by column. Which task changes a little every week, and which one only once?",
+    "The warning must be longer than a normal night and shorter than the deadline. The run history forgets after 60 days.",
+    "Compare with the median, work on join, read only new orders, warn at 60 minutes, and copy old runs to a table."
+  ],
+  "codeTitle": "The doctor's notes",
+  "code": "# what is usual\n{compare}\n\n# what to treat, and how\n{task}\n{fix}\n\n# the bell\n{warn}\n\n# the chart\n{keep}",
+  "prediction": {
+    "question": "You double the workers instead of reading only new orders. What does the run history show two months later?",
+    "options": ["A step down, and then the same slow climb.","A step down that stays.","No change at all."],
+    "answer": 0,
+    "explanation": "More workers make the same work faster once. The work itself still grows every night, so the climb goes on from a lower place.",
+    "choices": {"compare":"median","task":"join","fix":"workers","warn":"sixty","keep":"table"}
+  },
+  "recap": {
+    "text": [
+      "In the matrix view of a job's runs you see the total duration and every task, side by side. Look for the task whose bar grows.",
+      "A trend (a little slower every time) points to growing data or a full read. A single high bar points to an accident.",
+      "Set an expected duration for a warning, and a timeout for the end. Runs are kept for 60 days."
+    ],
+    "code": "SELECT date_trunc(\"week\", period_start_time) AS week,\n  percentile(run_duration_seconds, 0.5) / 60 AS median_minutes\nFROM system.lakeflow.job_run_timeline\nWHERE job_id = 42\nGROUP BY ALL\nORDER BY week;",
+    "docs": [{"name":"Monitor jobs","url":"https://docs.databricks.com/aws/en/jobs/monitor"}]
+  }
+}

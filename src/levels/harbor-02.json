@@ -1,0 +1,211 @@
+{
+  "engine": "case",
+  "id": "harbor-02",
+  "region": "Harbor",
+  "building": "crates",
+  "title": "The clerk's list",
+  "briefing": {
+    "story": "A ship brings a few order files every morning, and a clerk loads them into the table with SQL. The clerk is forgetful and sometimes runs the same command twice.",
+    "learn": "Load files from cloud storage with COPY INTO, so that running it again does no harm.",
+    "tips": [
+      "COPY INTO keeps a list of the files it has loaded, and skips them the next time.",
+      "The options in the command decide which files it takes and how it reads them."
+    ]
+  },
+  "intro": "Write the clerk's command. It has to survive a forgetful clerk and a new kind of file.",
+  "goals": ["Every order is in the table once.","Every amount is under the right column name.","A new column in the files becomes a new column in the table."],
+  "budget": 5,
+  "places": [
+    {
+      "id": "ship",
+      "name": "Order ship",
+      "art": "ship",
+      "at": "W",
+      "clue": {
+        "title": "What the ship brings",
+        "text": "Every morning a few CSV files. The first line of each has the column names. The captain also leaves a letter, readme.txt, in the same folder."
+      }
+    },
+    {
+      "id": "pier",
+      "name": "Landing pier",
+      "art": "pier",
+      "at": "SW",
+      "clue": {
+        "title": "The folder",
+        "table": [
+          ["File","First line"],
+          ["mon-1.csv","order_id,ore,price"],
+          ["mon-2.csv","order_id,ore,price"],
+          ["readme.txt","Dear clerk,"],
+          ["tue-1.csv","order_id,ore,price,moisture"]
+        ]
+      }
+    },
+    {
+      "id": "clerk",
+      "name": "The clerk",
+      "art": "home",
+      "at": "C",
+      "clue": {
+        "title": "The clerk",
+        "text": "I run it at seven. When I can't remember whether I did, I run it again. If a captain finds a mistake in a file, should they send it again under its old name, or under a new one?"
+      }
+    },
+    {"id":"table","name":"Orders table","art":"store","at":"SE"}
+  ],
+  "controls": [
+    {
+      "id": "command",
+      "name": "Load with",
+      "options": [
+        {"id":"insert","name":"INSERT INTO","cost":1,"code":"INSERT INTO bronze.orders\nSELECT * FROM read_files('/Volumes/crown/harbor/orders')"},
+        {"id":"copy","name":"COPY INTO","cost":1,"code":"COPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'"},
+        {
+          "id": "force",
+          "name": "COPY INTO, force",
+          "cost": 1,
+          "code": "-- COPY_OPTIONS also has 'force' = 'true'\nCOPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'"
+        }
+      ]
+    },
+    {
+      "id": "files",
+      "name": "Which files",
+      "options": [{"id":"all","name":"Everything in the folder","code":"-- no PATTERN"},{"id":"csv","name":"Only *.csv","code":"PATTERN = '*.csv'"}]
+    },
+    {
+      "id": "header",
+      "name": "First line is",
+      "options": [
+        {"id":"data","name":"A row of data","code":"FORMAT_OPTIONS ('header' = 'false')"},
+        {"id":"names","name":"The column names","code":"FORMAT_OPTIONS ('header' = 'true')"}
+      ]
+    },
+    {
+      "id": "merge",
+      "name": "New columns",
+      "options": [
+        {"id":"no","name":"Not allowed","code":"COPY_OPTIONS ('mergeSchema' = 'false')"},
+        {"id":"yes","name":"Add them to the table","code":"COPY_OPTIONS ('mergeSchema' = 'true')"}
+      ]
+    },
+    {
+      "id": "fix",
+      "name": "A corrected file comes",
+      "options": [
+        {"id":"same","name":"Under its old name","code":"-- corrections: tue-1.csv again"},
+        {"id":"new","name":"Under a new name","cost":1,"code":"-- corrections: tue-1-fixed.csv, then MERGE into silver"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Monday",
+      "events": [
+        {
+          "time": "07:00",
+          "name": "The clerk loads two files",
+          "route": ["pier","clerk","table"],
+          "rows": "1 2 3",
+          "outcomes": [
+            {
+              "when": {"files":"all"},
+              "text": "The captain's letter is in the table.",
+              "problem": "The command read every file in the folder, also readme.txt. PATTERN limits it to the files you mean.",
+              "rows": "1 2 3 Dear!"
+            },
+            {
+              "when": {"header":"data"},
+              "text": "\"order_id\" is an order now.",
+              "problem": "The first line of each file has the column names. Without the header option it is read as a row of data.",
+              "rows": "id! 1 2 3"
+            },
+            {"text":"Three orders, with the right columns."}
+          ]
+        },
+        {
+          "time": "07:20",
+          "name": "The clerk forgets it, and runs the command again",
+          "route": ["clerk","table"],
+          "outcomes": [
+            {
+              "when": {"command":"insert"},
+              "text": "Every order is there twice.",
+              "problem": "INSERT INTO doesn't remember which files it has read, so it loaded them again.",
+              "rows": "1? 2? 3?"
+            },
+            {
+              "when": {"command":"force"},
+              "text": "Every order is there twice.",
+              "problem": "The force option switches off the list of loaded files, so the same files are loaded again.",
+              "rows": "1? 2? 3?"
+            },
+            {"text":"Both files are on the list, so nothing happens."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tuesday",
+      "events": [
+        {
+          "time": "07:00",
+          "name": "The files have a new column, moisture",
+          "route": ["pier","clerk","table"],
+          "rows": "4 5 6",
+          "outcomes": [
+            {
+              "when": {"merge":"no"},
+              "text": "The load is refused.",
+              "problem": "The table has no column \"moisture\", and mergeSchema is false by default. Nothing is loaded until somebody changes the table.",
+              "rows": "4x 5x 6x"
+            },
+            {"text":"The table gets a column \"moisture\". It is empty for Monday's orders."}
+          ]
+        },
+        {
+          "time": "12:00",
+          "name": "The captain corrects the price of order 5",
+          "route": ["ship","pier","clerk","table"],
+          "rows": "5",
+          "outcomes": [
+            {
+              "when": {"fix":"same"},
+              "text": "Order 5 still has the wrong price.",
+              "problem": "COPY INTO skips a file that it has loaded before, even when the file has changed since then.",
+              "rows": "5x"
+            },
+            {"text":"A new name means a new file. It is loaded, and the correction replaces the old row in silver."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "The clerk runs it twice. Which command remembers what it has loaded?",
+    "force makes COPY INTO forget its list. Look at the first lines of the files at the pier, too.",
+    "COPY INTO without force, only *.csv, the first line has names, add new columns, and corrections under a new name."
+  ],
+  "codeTitle": "The clerk's command in SQL",
+  "code": "{command}\nFILEFORMAT = CSV\n{files}\n{header}\n{merge};\n\n{fix}",
+  "prediction": {
+    "question": "Captains now send a corrected file under its old name, and the command stays the same. What happens to order 5?",
+    "options": ["It is there twice, with both prices.","It gets the new price.","It keeps the wrong price."],
+    "answer": 2,
+    "explanation": "The name of the file is on the list of loaded files. COPY INTO doesn't look inside to see whether it changed.",
+    "choices": {"command":"copy","files":"csv","header":"names","merge":"yes","fix":"same"}
+  },
+  "recap": {
+    "text": [
+      "COPY INTO loads files from cloud storage into a table and remembers which ones it has loaded. Running it again is safe: that is called idempotent.",
+      "It skips a loaded file even when the file has changed. The force option loads everything again, and brings duplicates.",
+      "It fits a few thousand files that arrive now and then, and people who work in SQL. For more files, or a schema that changes often, use Auto Loader."
+    ],
+    "code": "COPY INTO crown.bronze.orders\nFROM '/Volumes/crown/harbor/orders'\nFILEFORMAT = CSV\nPATTERN = '*.csv'\nFORMAT_OPTIONS ('header' = 'true', 'mergeSchema' = 'true')\nCOPY_OPTIONS ('mergeSchema' = 'true');",
+    "docs": [
+      {"name":"COPY INTO","url":"https://docs.databricks.com/aws/en/sql/language-manual/delta-copy-into"},
+      {"name":"Load data with COPY INTO","url":"https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/copy-into/"}
+    ]
+  }
+}

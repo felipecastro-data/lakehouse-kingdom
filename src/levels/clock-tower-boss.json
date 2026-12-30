@@ -1,0 +1,259 @@
+{
+  "engine": "case",
+  "id": "clock-tower-boss",
+  "region": "Clock Tower",
+  "building": "clock",
+  "title": "The night shift",
+  "briefing": {
+    "story": "Tonight the tower runs the whole kingdom: load the harbor, refine the ore, inspect it, publish the totals and tell the watch. At three o'clock something will break. The king wants his numbers at seven.",
+    "learn": "Combine triggers, dependencies, conditions, retries and repair into one job that survives a bad night.",
+    "tips": [
+      "This is the boss of the Clock Tower. It uses all four levels before it.",
+      "Think about what happens after a failure: who is told, what is skipped, and what runs again."
+    ]
+  },
+  "intro": "A quiet night first, and then the bad one. Set up the job for both.",
+  "goals": [
+    "The king never sees numbers that failed the inspection.",
+    "The watch only gets a message when something is wrong.",
+    "After a failure, only what is needed runs again."
+  ],
+  "budget": 7,
+  "places": [
+    {
+      "id": "harbor",
+      "name": "Harbor",
+      "art": "ship",
+      "at": "W",
+      "clue": {"title":"The harbor","text":"The last ship lands somewhere between midnight and three. Its files come in a group."}
+    },
+    {
+      "id": "refine",
+      "name": "Task: refine",
+      "art": "forge",
+      "at": "SW",
+      "clue": {
+        "title": "Refine",
+        "text": "It takes two hours. Sometimes the network drops for a minute, and I have to begin again. I use MERGE, so a second try does no harm."
+      }
+    },
+    {
+      "id": "inspect",
+      "name": "Task: inspect",
+      "art": "tower_word",
+      "at": "C",
+      "clue": {
+        "title": "The inspector",
+        "text": "I count the broken rows, and pass the number on as broken_rows. I don't fail when I find some. Somebody else has to decide what that means."
+      }
+    },
+    {
+      "id": "publish",
+      "name": "Task: publish",
+      "art": "castle",
+      "at": "NE",
+      "clue": {"title":"The king","text":"Yesterday's numbers are better than wrong ones."}
+    },
+    {
+      "id": "watch",
+      "name": "Task: tell the watch",
+      "art": "tower",
+      "at": "SE",
+      "clue": {"title":"The watch","text":"Wake me when something failed. If you wake me every night, I will stop listening."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "start",
+      "name": "The job starts",
+      "options": [
+        {"id":"clock","name":"Scheduled, 01:00","cost":1,"code":"schedule: 01:00 UTC"},
+        {"id":"file","name":"File arrival, wait 10 min.","cost":1,"code":"file_arrival: { wait_after_last_change_seconds: 600 }"}
+      ]
+    },
+    {
+      "id": "retry",
+      "name": "Refine fails",
+      "options": [{"id":"none","name":"No retry","code":"max_retries: 0"},{"id":"two","name":"Retry twice","cost":1,"code":"max_retries: 2"}]
+    },
+    {
+      "id": "gate",
+      "name": "Publish",
+      "options": [
+        {"id":"after","name":"After inspect","code":"depends_on: [inspect]"},
+        {"id":"ifelse","name":"If broken_rows == 0","cost":1,"code":"condition_task: broken_rows == 0, then publish"},
+        {"id":"beside","name":"Together with inspect","code":"depends_on: [refine]"}
+      ]
+    },
+    {
+      "id": "watch",
+      "name": "Tell the watch, run if",
+      "options": [
+        {"id":"success","name":"All succeeded","code":"run_if: ALL_SUCCESS"},
+        {"id":"done","name":"All done","code":"run_if: ALL_DONE"},
+        {"id":"failed","name":"At least one failed","code":"run_if: AT_LEAST_ONE_FAILED"}
+      ]
+    },
+    {
+      "id": "again",
+      "name": "In the morning",
+      "options": [
+        {"id":"whole","name":"Run the whole job again","cost":4,"code":"databricks jobs run-now"},
+        {"id":"repair","name":"Repair the run","cost":1,"code":"databricks jobs repair-run"},
+        {"id":"wait","name":"Wait for tonight","code":"# nothing"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "A quiet night",
+      "events": [
+        {
+          "time": "00:40",
+          "name": "The last ship lands",
+          "route": ["harbor","refine"],
+          "rows": "1 2 3",
+          "outcomes": [
+            {"when":{"start":"clock"},"text":"The job starts at one, and all files are there."},
+            {"text":"Ten minutes after the last file, the job starts."}
+          ]
+        },
+        {
+          "time": "03:00",
+          "name": "No broken rows tonight",
+          "route": ["refine","inspect","publish"],
+          "rows": "1 2 3",
+          "outcomes": [{"text":"The totals are published."}]
+        },
+        {
+          "time": "03:30",
+          "name": "Everything went well",
+          "route": ["inspect","watch"],
+          "outcomes": [
+            {
+              "when": {"watch":"success|done"},
+              "text": "The watch is woken up for nothing.",
+              "problem": "\"All succeeded\" and \"All done\" also run after a good night. The watch should only hear about failures."
+            },
+            {"text":"The task is excluded, and the watch sleeps."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The bad night",
+      "events": [
+        {
+          "time": "02:20",
+          "name": "The last ship is late",
+          "route": ["harbor","refine"],
+          "rows": "4 5 6",
+          "outcomes": [
+            {
+              "when": {"start":"clock"},
+              "text": "The job started at one, without the last ship.",
+              "problem": "A fixed hour doesn't know that a ship is late. The files that came at 02:20 wait for tomorrow.",
+              "rows": "4 5x 6x"
+            },
+            {"text":"The job starts ten minutes after the last file."}
+          ]
+        },
+        {
+          "time": "03:00",
+          "name": "The network drops for a minute",
+          "route": ["refine","inspect"],
+          "rows": "4 5 6",
+          "outcomes": [
+            {
+              "when": {"retry":"none"},
+              "text": "Refine fails, and nothing after it runs.",
+              "problem": "One lost minute costs the whole night. A retry would have started refine again, and MERGE makes that safe.",
+              "rows": "4x 5x 6x"
+            },
+            {"text":"The second try works."}
+          ]
+        },
+        {
+          "time": "05:10",
+          "name": "The inspector finds two broken rows",
+          "route": ["inspect","publish"],
+          "rows": "5! 6!",
+          "outcomes": [
+            {
+              "when": {"gate":"after"},
+              "text": "The king gets wrong numbers.",
+              "problem": "The inspector doesn't fail, it only counts. A task that merely comes after it runs in any case. An If/else task has to look at the number."
+            },
+            {
+              "when": {"gate":"beside"},
+              "text": "The king got the numbers before they were inspected.",
+              "problem": "Publish and inspect both start after refine, at the same time. Nobody waited for the result."
+            },
+            {"text":"2 is not 0, so publish is skipped. The king keeps yesterday's numbers.","rows":""}
+          ]
+        },
+        {
+          "time": "05:15",
+          "name": "The disk of the archive is full, and a task fails",
+          "route": ["inspect","watch"],
+          "outcomes": [
+            {
+              "when": {"watch":"success"},
+              "text": "Nobody is told.",
+              "problem": "\"All succeeded\" is not met when a task fails, so the message is skipped exactly when it matters."
+            },
+            {"text":"The watch gets a message."}
+          ]
+        },
+        {
+          "time": "06:00",
+          "name": "The watch has fixed the disk",
+          "route": ["watch","publish"],
+          "rows": "7",
+          "outcomes": [
+            {
+              "when": {"again":"whole"},
+              "text": "The new run is ready at nine.",
+              "problem": "It starts from the beginning, with two hours of refining that had already worked. The king wanted his numbers at seven.",
+              "rows": "7?"
+            },
+            {
+              "when": {"again":"wait"},
+              "text": "The king has no numbers today.",
+              "problem": "The failed task is only tried again when the job starts the next time.",
+              "rows": "7x"
+            },
+            {"text":"Repair runs only the failed task and what comes after it. Twenty minutes later it is done."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "The inspector never fails. Which kind of task can look at a number and choose a way?",
+    "The watch wants to hear about failures, and only about them. In the morning, only the failed part should run.",
+    "File arrival, retry twice, publish if broken_rows is 0, tell the watch if at least one failed, and repair the run."
+  ],
+  "codeTitle": "The night in YAML",
+  "code": "trigger:\n  {start}\n\ntasks:\n  refine:\n    {retry}\n  inspect:\n    depends_on: [refine]\n  publish:\n    {gate}\n  tell_the_watch:\n    {watch}\n\n# at six in the morning\n{again}",
+  "prediction": {
+    "question": "You connect publish directly to inspect, without If/else. The inspector finds two broken rows. What does the king see?",
+    "options": ["Yesterday's numbers.","No numbers, because the job stops.","Wrong numbers."],
+    "answer": 2,
+    "explanation": "Finding broken rows is not a failure for the job. The inspect task succeeds, so the next one runs. Either let the inspector fail, or branch on the number it found.",
+    "choices": {"start":"file","retry":"two","gate":"after","watch":"failed","again":"repair"}
+  },
+  "recap": {
+    "text": [
+      "A dependency says \"after\", not \"only if it is good\". To act on a result, branch with If/else on a task value, or let the task fail.",
+      "Use Run if \"At least one failed\" for a task that handles failures, and notifications on the job for a simple message.",
+      "Repair a failed run instead of starting a new one: tasks that succeeded are not run again."
+    ],
+    "code": "# in the inspect notebook\ndbutils.jobs.taskValues.set(\"broken_rows\", broken)\n\n# in the job\n- task_key: is_clean\n  condition_task:\n    op: EQUAL_TO\n    left: \"{{tasks.inspect.values.broken_rows}}\"\n    right: \"0\"\n- task_key: publish\n  depends_on:\n    - { task_key: is_clean, outcome: \"true\" }",
+    "docs": [
+      {"name":"If/else","url":"https://docs.databricks.com/aws/en/jobs/if-else"},
+      {"name":"Run if conditions","url":"https://docs.databricks.com/aws/en/jobs/run-if"},
+      {"name":"Repair a failed run","url":"https://docs.databricks.com/aws/en/jobs/repair-job-failures"}
+    ]
+  }
+}

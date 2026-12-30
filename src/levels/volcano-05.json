@@ -1,0 +1,260 @@
+{
+  "engine": "case",
+  "id": "volcano-05",
+  "region": "Volcano",
+  "building": "mine",
+  "title": "It won't even start",
+  "briefing": {
+    "story": "Four crews are standing in front of the volcano. One gets no machines, one's tools don't fit together, and two have blown up. Each has a letter with an error message, and each wants \"a bigger machine\".",
+    "learn": "Diagnose cluster startup failures, library conflicts and out-of-memory errors from their messages.",
+    "tips": [
+      "Read the message before you treat anything. It usually says where it happened: at the start, in an import, on the driver or on an executor.",
+      "The driver leads, and holds what you collect. The executors do the work on the partitions."
+    ]
+  },
+  "intro": "Four letters, four different illnesses. Only spend money where it helps.",
+  "goals": ["Every crew can work today.","A new version of a tool never breaks another crew.","It still works when there is twice as much data."],
+  "budget": 4,
+  "places": [
+    {
+      "id": "start",
+      "name": "Crew 1: no start",
+      "art": "barracks",
+      "at": "NW",
+      "clue": {
+        "title": "Event log",
+        "code": "CLUSTER TERMINATED\nAWS_INSUFFICIENT_INSTANCE_\nCAPACITY_FAILURE\nThe cloud provider has no\nr6id.32xlarge left in zone 1a."
+      }
+    },
+    {
+      "id": "tools",
+      "name": "Crew 2: tools",
+      "art": "forge",
+      "at": "W",
+      "clue": {"title":"Notebook output","code":"ImportError: smelter 2.0\nneeds alloy>=3, found alloy 1.8"}
+    },
+    {
+      "id": "driver",
+      "name": "Crew 3: driver",
+      "art": "tower",
+      "at": "NE",
+      "clue": {
+        "title": "Driver log",
+        "code": "orders = df.toPandas()\n\nThe spark driver has stopped\nunexpectedly: java.lang.\nOutOfMemoryError\n(result: 40 GB, driver: 16 GB)"
+      }
+    },
+    {
+      "id": "exec",
+      "name": "Crew 4: executors",
+      "art": "forge_strict",
+      "at": "SE",
+      "clue": {
+        "title": "Stage page",
+        "code": "BroadcastHashJoin  hint=broadcast\n  build side: customers, 9 GB\nExecutorLostFailure: container\nexceeded memory limits\n(executor memory: 8 GB)"
+      }
+    },
+    {
+      "id": "hall",
+      "name": "Shared compute",
+      "art": "market",
+      "at": "C",
+      "clue": {"title":"Who works here","text":"Six crews share this compute. Crew 5 needs alloy 1.8 for its old program, and won't change it."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "start",
+      "name": "Crew 1 gets",
+      "options": [
+        {"id":"again","name":"The same again, every 5 min.","code":"node_type_id: r6id.32xlarge   # retry until it works"},
+        {"id":"other","name":"Another type, any zone","code":"node_type_id: r6id.8xlarge  # more of them\n  zone_id: auto"},
+        {"id":"big","name":"A bigger machine","cost":3,"code":"node_type_id: r6id.metal"}
+      ]
+    },
+    {
+      "id": "tools",
+      "name": "Crew 2 installs alloy 3",
+      "options": [
+        {"id":"shared","name":"On the shared compute","code":"# Compute > Libraries > alloy (latest)"},
+        {"id":"newest","name":"%pip, newest version","code":"%pip install alloy smelter"},
+        {"id":"pinned","name":"%pip, fixed versions","code":"%pip install alloy==3.1 smelter==2.0"}
+      ]
+    },
+    {
+      "id": "driver",
+      "name": "Crew 3",
+      "options": [
+        {"id":"big","name":"A driver with 64 GB","cost":2,"code":"driver_node_type_id: 64 GB\norders = df.toPandas()"},
+        {"id":"table","name":"Keeps the work in Spark","code":"df.groupBy(\"town\").sum(\"price\").write.saveAsTable(...)"},
+        {"id":"workers","name":"Gets more workers","cost":3,"code":"num_workers: 16\norders = df.toPandas()"}
+      ]
+    },
+    {
+      "id": "exec",
+      "name": "Crew 4",
+      "options": [
+        {"id":"memory","name":"Workers with 32 GB","cost":3,"code":"node_type_id: 32 GB per executor\norders.join(broadcast(customers), \"id\")"},
+        {"id":"hint","name":"Removes the hint","code":"orders.join(customers, \"id\")"},
+        {"id":"more","name":"Gets more workers","cost":3,"code":"num_workers: 16\norders.join(broadcast(customers), \"id\")"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Today",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "Crew 1 asks for machines",
+          "route": ["start","hall"],
+          "rows": "C1",
+          "outcomes": [
+            {
+              "when": {"start":"again"},
+              "text": "Still none at noon.",
+              "problem": "The cloud has no machines of this type in this zone. Asking again doesn't make more. Ask for a common type, and let the zone be chosen for you.",
+              "rows": "C1x"
+            },
+            {
+              "when": {"start":"big"},
+              "text": "There are even fewer of those.",
+              "problem": "The biggest machines are the rarest. The message is about capacity in the cloud, not about your work.",
+              "rows": "C1x"
+            },
+            {"text":"Twelve common machines start in zone 1b."}
+          ]
+        },
+        {
+          "time": "09:00",
+          "name": "Crew 2 installs its tools",
+          "route": ["tools","hall"],
+          "rows": "C2",
+          "outcomes": [
+            {
+              "when": {"tools":"shared"},
+              "text": "Crew 2 works, and crew 5 doesn't.",
+              "problem": "A library on the compute is for everybody who uses it. Crew 5 needs the old version. %pip installs for one notebook only.",
+              "rows": "C2 C5!"
+            },
+            {"text":"Only this notebook has alloy 3."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "Crew 3 loads its orders",
+          "route": ["driver","hall"],
+          "rows": "C3",
+          "outcomes": [
+            {
+              "when": {"driver":"workers"},
+              "text": "The driver blows up again.",
+              "problem": "toPandas brings all rows to the driver. Workers can't help with that, however many there are.",
+              "rows": "C3x"
+            },
+            {"text":"The work is done."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "Crew 4 joins its customers",
+          "route": ["exec","hall"],
+          "rows": "C4",
+          "outcomes": [
+            {
+              "when": {"exec":"more"},
+              "text": "Now 16 executors blow up.",
+              "problem": "A broadcast gives a full copy to every executor. More of them don't make the copy smaller.",
+              "rows": "C4x"
+            },
+            {"text":"The join works."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Three months later",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "alloy 4 has come out",
+          "route": ["tools","hall"],
+          "rows": "C2",
+          "outcomes": [
+            {
+              "when": {"tools":"newest"},
+              "text": "\"smelter 2.0 needs alloy<4\".",
+              "problem": "%pip without a version takes the newest one each time the notebook starts. Yesterday's notebook is another one today.",
+              "rows": "C2!"
+            },
+            {
+              "when": {"tools":"shared"},
+              "text": "Now nobody can work.",
+              "problem": "The shared compute got alloy 4 at its last restart, and with it all six crews.",
+              "rows": "C2! C5!"
+            },
+            {"text":"Fixed versions. Nothing has changed."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "There are twice as many orders",
+          "route": ["driver","hall"],
+          "rows": "C3",
+          "outcomes": [
+            {
+              "when": {"driver":"big"},
+              "text": "80 GB don't fit in 64.",
+              "problem": "A bigger driver moves the limit a little. As long as all rows go to one machine, the data will grow past it.",
+              "rows": "C3x"
+            },
+            {"when":{"driver":"workers"},"text":"The driver blows up again.","problem":"All rows still go to the one driver.","rows":"C3x"},
+            {"text":"Spark adds up on all workers, and writes a table."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "There are four times as many customers",
+          "route": ["exec","hall"],
+          "rows": "C4",
+          "outcomes": [
+            {
+              "when": {"exec":"memory"},
+              "text": "36 GB don't fit in 32.",
+              "problem": "The hint forces a broadcast, whatever the size. Without it, Spark sees that the table is too big and shuffles both sides.",
+              "rows": "C4x"
+            },
+            {"when":{"exec":"more"},"text":"All executors blow up.","problem":"Every one of them still gets the full copy.","rows":"C4x"},
+            {"text":"Spark chose a sort merge join by itself."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "In which place did it happen? Start, import, driver, executor. More workers help in none of the four.",
+    "Money moves a limit, but the data grows. Who else uses the library on the shared compute?",
+    "Another type in any zone, %pip with fixed versions, keep the work in Spark, and remove the hint."
+  ],
+  "codeTitle": "What the crews change",
+  "code": "# crew 1\n{start}\n\n# crew 2\n{tools}\n\n# crew 3\n{driver}\n\n# crew 4\n{exec}",
+  "prediction": {
+    "question": "Crew 3 buys a driver with 64 GB and keeps toPandas(). There are twice as many orders now. What happens?",
+    "options": ["It works, because the workers help.","The driver runs out of memory again.","It is only slower."],
+    "answer": 1,
+    "explanation": "40 GB fitted, 80 GB don't. toPandas and collect bring every row to one machine. Do the work in Spark, and only collect small results.",
+    "choices": {"start":"other","tools":"pinned","driver":"big","exec":"hint"}
+  },
+  "recap": {
+    "text": [
+      "Doesn't start: read the termination reason in the event log. No capacity: another type or zone, or a pool. Quota: ask the cloud provider for more. Init script failed: read its log. Serverless avoids most of this.",
+      "Library conflict: install with %pip in the notebook, with fixed versions. The library of a notebook wins over the one on the compute.",
+      "Driver out of memory: collect, toPandas or a large broadcast. Executor out of memory: partitions that are too big, skew, a forced broadcast or heavy UDFs."
+    ],
+    "code": "%pip install alloy==3.1 smelter==2.0\ndbutils.library.restartPython()\n\n# bring only small results to the driver\ntop = (df.groupBy(\"town\").sum(\"price\")\n         .orderBy(\"sum(price)\", ascending=False)\n         .limit(20).toPandas())",
+    "docs": [
+      {"name":"Cluster error codes","url":"https://docs.databricks.com/aws/en/compute/troubleshooting/cluster-error-codes"},
+      {"name":"Notebook-scoped libraries","url":"https://docs.databricks.com/aws/en/libraries/notebooks-python-libraries"},
+      {"name":"Spark memory issues","url":"https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/spark-memory-issues"}
+    ]
+  }
+}

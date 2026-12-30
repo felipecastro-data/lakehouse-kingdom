@@ -1,9 +1,10 @@
-"""Renders the Marketplace art to 2D, always with the same camera angle and light.
+"""Renders the art to 2D, always with the same camera angle and light.
 
-    blender -b -P art/render.py -- <pack folder>/Assets/gltf [board] [sprites]
+    blender -b -P art/render.py -- <pack folder>/Assets/gltf [sprites] [marketplace] [harbor] [world] ...
 
-The models are the KayKit Medieval Hexagon Pack (see CREDITS.md). The crystals and the ground are made here.
-Writes src/assets/marketplace-board.webp, marketplace-sprites.webp and marketplace-sprites.json.
+Without names it renders everything. A name from THEMES renders the board of that region, and "world" the map of the island.
+The models are the KayKit Medieval Hexagon Pack (see CREDITS.md). The crystals, the ground, the ship, the pier and the volcano are made here.
+Writes src/assets/<region>-board.webp, sprites.webp and sprites.json.
 """
 import json
 import math
@@ -17,7 +18,7 @@ import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
-PACK, PARTS = ARGS[0], ARGS[1:] or ["board", "sprites"]
+PACK, PARTS = ARGS[0], ARGS[1:]
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "assets")
 TEMP = tempfile.mkdtemp()
 
@@ -45,10 +46,28 @@ SPRITES = {
     "distinct": [("buildings/green/building_lumbermill_green", 0, 0, 0.8)],
     "plot": [("buildings/neutral/building_dirt", 0, 0, 0.5), ("buildings/neutral/building_stage_A", 0, 0, 0.5)],
     "cloud": [("decoration/nature/cloud_big", 0, 0, 0.62)],
+    "castle": [("buildings/blue/building_castle_blue", 0, 0, 0.62)],
+    "keep": [("buildings/yellow/building_castle_yellow", 0, 0, 0.62)],
+    "clock": [("buildings/yellow/building_church_yellow", 0, 0, 0.8)],
+    "tavern": [("buildings/red/building_tavern_red", 0, 0, 0.72)],
+    "home": [("buildings/green/building_home_B_green", 0, 0, 0.8)],
+    "home_red": [("buildings/red/building_home_A_red", 0, 0, 0.85)],
+    "barracks": [("buildings/red/building_barracks_red", 0, 0, 0.78)],
+    "archery": [("buildings/green/building_archeryrange_green", 0, 0, 0.72)],
+    "windmill": [("buildings/blue/building_windmill_blue", 0, 0, 0.8)],
+    "vault": [("buildings/yellow/building_tower_B_yellow", 0, 0, 0.64)],
+    "scaffold": [("buildings/neutral/building_dirt", 0, 0, 0.6), ("buildings/neutral/building_stage_B", 0, 0, 0.6)],
+    "almost": [("buildings/neutral/building_dirt", 0, 0, 0.6), ("buildings/neutral/building_stage_C", 0, 0, 0.6)],
+    "ruin": [("buildings/neutral/building_dirt", 0, 0, 0.6), ("buildings/neutral/building_destroyed", 0, 0, 0.6)],
+    "tent": [("decoration/props/tent", 0, 0, 1.5), ("decoration/props/flag_blue", 0.42, 0.2, 1.3)],
+    "crates": [("decoration/props/crate_A_big", -0.18, 0.12, 1.5), ("decoration/props/crate_B_big", 0.2, 0.1, 1.5), ("decoration/props/crate_open", 0.05, -0.25, 1.5), ("decoration/props/barrel", -0.32, -0.22, 1.5)],
+    "ship": "ship",
+    "pier": "pier",
+    "volcano": "volcano",
 }
 
 # Column, row, scale and turn. The road crosses the middle of the board, so all of this stays near the back and front corners.
-SCENERY = [
+MARKETPLACE = [
     ("decoration/nature/mountain_A_grass_trees", 0.3, 0.3, 0.95, 0),
     ("decoration/nature/hills_A_trees", 2.1, 0.1, 0.9, 60),
     ("decoration/nature/mountain_B", 0.1, 2.3, 0.75, 0),
@@ -71,6 +90,58 @@ SCENERY = [
     ("decoration/nature/rock_single_D", 8.2, 8.7, 1.1, 0),
     ("decoration/props/resource_lumber", 7.9, 6.8, 0.8, 0),
     ("decoration/nature/rock_single_E", 7.2, 8.1, 1.1, 0),
+]
+
+
+def nature(tree, big, rock, extra=()):
+    """Scenery around the nine places of a case board, which stand at columns and rows 1.5, 4.5 and 7.5."""
+    return [
+        (big, 0.1, 0.1, 0.85, 0),
+        (f"decoration/nature/{tree}_medium", 3.0, 0.0, 0.7, 0),
+        (f"decoration/nature/{tree}_small", 0.0, 3.0, 0.75, 40),
+        (f"decoration/nature/{tree}_large", 6.1, 0.1, 0.66, 0),
+        (f"decoration/nature/{tree}_medium", 0.0, 6.1, 0.66, 20),
+        (rock, 3.0, 3.1, 1.0, 0),
+        (rock, 6.1, 5.9, 0.9, 70),
+        (f"decoration/nature/{tree}_small", 9.0, 9.0, 0.75, 0),
+        (f"decoration/nature/{tree}_medium", 9.0, 6.0, 0.62, 90),
+        (f"decoration/nature/{tree}_small", 6.0, 9.0, 0.7, 10),
+        (rock, 9.0, 3.1, 0.9, 30),
+        (rock, 3.0, 9.0, 0.9, 200),
+        *extra,
+    ]
+
+
+# The turf, the earth under it, the four colors of the checker, the tufts, and what stands on it.
+THEMES = {
+    "marketplace": (0x6A9F43, 0x9A623F, (0x7DB353, 0x79AF50, 0x70A648, 0x6CA245), 0x568636, MARKETPLACE),
+    "town-keep": (0x5F9A4B, 0x9A623F, (0x74B45C, 0x70B058, 0x68A851, 0x64A44D), 0x4C8036, nature("trees_A", "decoration/nature/hills_A_trees", "decoration/nature/rock_single_C", [("buildings/blue/building_well_blue", 6.0, 3.0, 0.55, 0), ("decoration/props/flag_blue", 3.1, 5.9, 1.4, 0)])),
+    "harbor": (0xD9BE82, 0xA87B4E, (0xE8D29C, 0xE4CD96, 0xDCC48B, 0xD8C087), 0x9CA654, nature("trees_B", "decoration/nature/mountain_B", "decoration/nature/rock_single_D", [("decoration/props/barrel", 6.1, 3.0, 1.4, 0), ("decoration/props/crate_A_big", 2.9, 6.1, 1.3, 20), ("decoration/props/bucket_water", 3.2, 6.4, 1.4, 0)])),
+    "clock-tower": (0xB98B3C, 0x8C5A38, (0xCFA04A, 0xCB9B46, 0xC2923F, 0xBE8E3C), 0x9A5F2A, nature("trees_B", "decoration/nature/hills_B", "decoration/nature/rock_single_E", [("buildings/neutral/building_grain", 6.0, 3.0, 0.45, 0), ("decoration/props/wheelbarrow", 2.9, 6.1, 1.3, 30)])),
+    "shipyard": (0x8FA58A, 0x7C5B40, (0xA5BA9C, 0xA1B698, 0x98AD8F, 0x94A98B), 0x6C8468, nature("trees_A", "decoration/nature/mountain_C", "decoration/nature/rock_single_B", [("decoration/props/resource_lumber", 6.0, 3.0, 1.0, 0), ("decoration/props/pallet", 2.9, 6.1, 1.3, 20), ("decoration/props/resource_stone", 6.1, 6.6, 0.9, 0)])),
+    "volcano": (0x5A5156, 0x4A3B3B, (0x6E6468, 0x6A6064, 0x62585D, 0x5E5459), 0xC4552D, [(name.replace("trees_B_small", "trees_B_cut").replace("trees_B_medium", "trees_B_cut").replace("trees_B_large", "trees_B_cut"), *spot) for name, *spot in nature("trees_B", "decoration/nature/mountain_A", "decoration/nature/rock_single_A", [("decoration/nature/rock_single_D", 6.0, 3.0, 1.3, 0), ("decoration/nature/rock_single_E", 2.9, 6.1, 1.3, 20)])]),
+    "treasury": (0xB5A67E, 0x86765A, (0xCDBF97, 0xC9BB92, 0xC1B28A, 0xBDAE86), 0x7E9A56, nature("trees_A", "decoration/nature/hills_C", "decoration/nature/rock_single_C", [("decoration/props/sack", 6.0, 3.0, 1.6, 0), ("decoration/props/crate_long_A", 2.9, 6.1, 1.3, 20), ("decoration/props/flag_yellow", 6.1, 6.5, 1.4, 0)])),
+}
+
+# The map of the island: every tile takes the colors of the nearest region. The spots are REGION_STOPS in src/path.ts.
+WORLD = {"town-keep": (4.5, 4.7), "harbor": (3.2, 8.2), "marketplace": (6.3, 7.6), "clock-tower": (8.4, 5), "shipyard": (8.2, 1.6), "volcano": (5, 0.9), "treasury": (1.2, 3)}
+WORLD_SCENERY = [
+    ("decoration/nature/mountain_A_grass_trees", 0.2, 0.2, 0.8, 0),
+    ("decoration/nature/mountain_B", 2.6, 0.2, 0.7, 0),
+    ("decoration/nature/trees_A_medium", 0.0, 5.0, 0.7, 0),
+    ("decoration/nature/hills_A_trees", 2.0, 5.6, 0.62, 0),
+    ("decoration/nature/trees_A_large", 0.6, 7.0, 0.62, 0),
+    ("decoration/nature/trees_B_small", 0.8, 9.0, 0.7, 0),
+    ("decoration/nature/trees_A_small", 8.6, 8.7, 0.8, 0),
+    ("decoration/nature/trees_B_medium", 4.8, 9.0, 0.62, 0),
+    ("decoration/nature/trees_B_cut", 7.0, 0.1, 0.7, 0),
+    ("decoration/nature/rock_single_A", 3.6, 2.4, 1.2, 0),
+    ("decoration/nature/rock_single_D", 6.6, 2.2, 1.2, 0),
+    ("decoration/nature/trees_B_small", 6.6, 4.3, 0.7, 0),
+    ("decoration/nature/trees_A_small", 3.0, 3.6, 0.62, 0),
+    ("buildings/yellow/building_home_A_yellow", 8.0, 7.2, 0.55, 0),
+    ("buildings/yellow/building_windmill_yellow", 7.6, 8.4, 0.55, 0),
+    ("decoration/props/resource_lumber", 9.0, 2.9, 0.8, 0),
 ]
 
 
@@ -106,9 +177,10 @@ def main():
     scene.camera.rotation_euler = CAMERA
     scene.collection.objects.link(scene.camera)
 
-    if "board" in PARTS:
-        render_board()
-    if "sprites" in PARTS:
+    for name in [*THEMES, "world"]:
+        if not PARTS or name in PARTS:
+            render_board(name)
+    if not PARTS or "sprites" in PARTS:
         render_sprites()
 
 
@@ -177,17 +249,81 @@ def block(low, high, paint, bevel):
     return made
 
 
-def render_board():
+def ship(x=0, y=0, scale=0.8):
+    """A small trading ship: a hull that narrows at both ends, a mast and a sail."""
+    wood, dark, cloth, stripe = material("hull", 0x9A6238), material("keel", 0x6B4226), material("sail", 0xF4ECD8), material("stripe", 0x3E78B2)
+    outline = [(-0.62, 0), (-0.5, 0.2), (0.25, 0.24), (0.7, 0), (0.25, -0.24), (-0.5, -0.2)]
+    low, high = [(px * 0.78, py * 0.6, 0.02) for px, py in outline], [(px, py, 0.3) for px, py in outline]
+    sides = [(i, (i + 1) % 6, 6 + (i + 1) % 6, 6 + i) for i in range(6)]
+    made = [
+        mesh("hull", low + high, [(5, 4, 3, 2, 1, 0), *sides], [dark]),
+        mesh("deck", [(px * 0.93, py * 0.9, 0.26) for px, py in outline], [(5, 4, 3, 2, 1, 0)], [wood]),
+        block((-0.02, -0.02, 0.2), (0.03, 0.03, 1.25), wood, 0.005),
+        block((0.0, -0.36, 0.52), (0.05, 0.36, 1.12), cloth, 0.02),
+        block((-0.005, -0.365, 0.74), (0.055, 0.365, 0.9), stripe, 0.02),
+    ]
+    for item in made:
+        item.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(20), 4, "Z") @ Matrix.Scale(scale, 4)
+    return made
+
+
+def pier(x=0, y=0, scale=0.85):
+    """A wooden pier with posts, and the goods that wait on it."""
+    plank, post = material("plank", 0xB98A58), material("post", 0x7A5232)
+    made = [block((-0.5, -0.42 + i * 0.17, 0.14), (0.5, -0.27 + i * 0.17, 0.2), plank, 0.01) for i in range(5)]
+    made += [block((px - 0.05, py - 0.05, 0), (px + 0.05, py + 0.05, 0.42), post, 0.01) for px in (-0.48, 0.48) for py in (-0.4, 0.4)]
+    for item in made:
+        item.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Scale(scale, 4)
+    goods = place("decoration/props/crate_A_big", x - 0.12, y + 0.1, 1.2) + place("decoration/props/barrel", x + 0.2, y - 0.08, 1.2)
+    for item in goods:
+        if item.parent is None:
+            item.matrix_world = Matrix.Translation((0, 0, 0.17)) @ item.matrix_world
+    return made + goods
+
+
+def volcano(x=0, y=0, scale=0.8):
+    """A cone of dark rock with a glowing crater and streams of lava."""
+    chance = random.Random(2)
+    count, rings = 12, ((0.72, 0), (0.52, 0.34), (0.34, 0.7), (0.23, 0.95))
+    points = []
+    for radius, height in rings:
+        for i in range(count):
+            turn, reach = 2 * math.pi * i / count, radius * chance.uniform(0.9, 1.1)
+            points.append((math.cos(turn) * reach, math.sin(turn) * reach, height * chance.uniform(0.95, 1.03)))
+    faces, paints = [], []
+    for ring in range(len(rings) - 1):
+        for i in range(count):
+            faces.append((ring * count + i, ring * count + (i + 1) % count, (ring + 1) * count + (i + 1) % count, (ring + 1) * count + i))
+            # The camera looks from the lower right and front, so the streams run down that side.
+            paints.append(1 if (i in (10, 7) and ring > 0) or i == 11 and ring == 2 else 0)
+    crater = len(points)
+    points.append((0, 0, 0.84))
+    top = (len(rings) - 1) * count
+    faces += [(top + i, top + (i + 1) % count, crater) for i in range(count)]
+    paints += [1] * count
+    made = mesh("volcano", points, faces, [material("basalt", 0x5D4F52), material("lava", 0xFF6A24, 0.6, 1.2)], paints)
+    made.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Scale(scale, 4)
+    return [made]
+
+
+OWN_MODELS = {"ship": ship, "pier": pier, "volcano": volcano}
+
+
+def render_board(theme):
     """The ground with its scenery. Column runs along x and row along -y, so tile (0, 0) is at the back."""
     chance = random.Random(4)
     edge = GRID - 0.5
+    turf, earth, checker, tuft, scenery = THEMES["marketplace" if theme == "world" else theme]
+    if theme == "world":
+        scenery = WORLD_SCENERY
     made = [
-        block((-0.5, -edge, -0.2), (edge, 0.5, 0), material("turf", 0x6A9F43), 0.07),
-        block((-0.46, -edge + 0.04, -0.62), (edge - 0.04, 0.46, -0.12), material("earth", 0x9A623F), 0.05),
+        block((-0.5, -edge, -0.2), (edge, 0.5, 0), material("turf", turf), 0.07),
+        block((-0.46, -edge + 0.04, -0.62), (edge - 0.04, 0.46, -0.12), material("earth", earth), 0.05),
         block((-0.4, -edge + 0.1, -0.95), (edge - 0.1, 0.4, -0.55), material("stone", 0x7C838F), 0.05),
     ]
-    # A quiet checker of slightly different greens shows the tiles.
-    greens = [material(f"grass{i}", color) for i, color in enumerate((0x7DB353, 0x79AF50, 0x70A648, 0x6CA245))]
+    # A quiet checker of slightly different shades shows the tiles.
+    grounds = list(THEMES) if theme == "world" else [theme]
+    greens = [material(f"{ground}{i}", color) for ground in grounds for i, color in enumerate(THEMES[ground][2])]
     points, faces, paints = [], [], []
     for row in range(GRID):
         for col in range(GRID):
@@ -196,7 +332,8 @@ def render_board():
             # The outer tiles stop just before the rounded edge of the turf.
             points += [(min(max(x, -0.43), edge - 0.07), -min(max(y, -0.43), edge - 0.07), 0.004) for x, y in corners]
             faces.append((first, first + 1, first + 2, first + 3))
-            paints.append((row + col) % 2 * 2 + chance.randrange(2))
+            nearest = min(range(len(grounds)), key=lambda i: math.dist((col, row), WORLD[grounds[i]]))
+            paints.append(nearest * 4 + (row + col) % 2 * 2 + chance.randrange(2))
     made.append(mesh("grass", points, faces, greens, paints))
 
     # Tufts and flowers.
@@ -207,14 +344,14 @@ def render_board():
         tufts += [(x - size, y, 0), (x + size, y, 0), (x, y + size, 0), (x, y, size * (1.6 if flower else 2.6))]
         tuft_faces += [(first, first + 1, first + 3), (first + 1, first + 2, first + 3), (first + 2, first, first + 3)]
         tuft_paints += [chance.choice((1, 2)) if flower else 0] * 3
-    made.append(mesh("tufts", tufts, tuft_faces, [material("tuft", 0x568636), material("daisy", 0xFFF6DC), material("poppy", 0xF2B84B)], tuft_paints))
+    made.append(mesh("tufts", tufts, tuft_faces, [material("tuft", tuft), material("daisy", 0xFFF6DC), material("poppy", 0xF2B84B)], tuft_paints))
 
-    for name, col, row, scale, turn in SCENERY:
+    for name, col, row, scale, turn in scenery:
         made += place(name, col, -row, scale, turn)
     path = os.path.join(TEMP, "board.png")
     # Tile (0, 0) is 160 world units from the top, which leaves room for the mountains behind it.
     shoot(path, 1320, 900, (660, 160), 2)
-    save(read(path), os.path.join(OUT, "marketplace-board.webp"), 88)
+    save(read(path), os.path.join(OUT, f"{theme}-board.webp"), 88)
     remove(made)
 
 
@@ -225,7 +362,7 @@ def render_sprites():
     ground.is_shadow_catcher = True
     for name, parts in SPRITES.items():
         ground.hide_render = name == "cloud"
-        made = [item for part in parts for item in place(*part)]
+        made = OWN_MODELS[parts]() if isinstance(parts, str) else [item for part in parts for item in place(*part)]
         path = os.path.join(TEMP, name + ".png")
         shoot(path, 300, 300, (150, 215), 2.5)
         shots[name] = (read(path), 2.5, (150, 215))
@@ -283,6 +420,7 @@ def save(pixels, path, quality):
     image.filepath_raw, image.file_format = path, "WEBP"
     image.save(quality=quality)
     print("WROTE", path, width, height, os.path.getsize(path))
+    return {"w": width, "h": height}
 
 
 def pack(shots):
@@ -315,9 +453,9 @@ def pack(shots):
     sheet = np.zeros((y + shelf, width, 4), dtype=np.float32)
     for pixels, x, y in spots:
         sheet[y : y + pixels.shape[0], x : x + pixels.shape[1]] = pixels
-    save(sheet, os.path.join(OUT, "marketplace-sprites.webp"), 92)
-    with open(os.path.join(OUT, "marketplace-sprites.json"), "w") as file:
-        json.dump({"frames": frames, "meta": {"scale": "1"}}, file, indent=1)
+    size = save(sheet, os.path.join(OUT, "sprites.webp"), 92)
+    with open(os.path.join(OUT, "sprites.json"), "w") as file:
+        json.dump({"frames": frames, "meta": {"scale": "1", "size": size}}, file, indent=1)
         file.write("\n")
 
 

@@ -1,0 +1,251 @@
+{
+  "engine": "case",
+  "id": "harbor-boss",
+  "region": "Harbor",
+  "building": "pier",
+  "title": "The storm fleet",
+  "briefing": {
+    "story": "A storm is coming, and the whole fleet unloads at once: files with new columns, a database that changes all day and a message bus that never sleeps. After the storm comes the hard part, when everything starts again.",
+    "learn": "Keep three ingestion paths running through changes, failures and restarts, without losing or repeating a row.",
+    "tips": [
+      "This is the boss of the Harbor. It uses all seven levels before it.",
+      "The storm comes on the second day. Everything that remembers, retries or waits will matter then."
+    ]
+  },
+  "intro": "The sky is still blue. Set up the harbor so that it survives the night.",
+  "goals": ["Every row arrives once, also after a restart.","The tide board is never more than ten seconds behind.","No person has to get up in the night."],
+  "budget": 15,
+  "places": [
+    {
+      "id": "files",
+      "name": "Storm wagons",
+      "art": "mine",
+      "at": "W",
+      "clue": {"title":"The wagons","text":"We drop JSON files. In a storm we add a field \"damage\" to every crate."}
+    },
+    {
+      "id": "db",
+      "name": "Guild database",
+      "art": "mine_south",
+      "at": "NW",
+      "clue": {"title":"The guild","text":"Orders are changed and cancelled all day. Our change log is emptied every six hours, storm or not."}
+    },
+    {
+      "id": "bus",
+      "name": "Tide sensors",
+      "art": "clock",
+      "at": "NE",
+      "clue": {"title":"The sensors","text":"Kafka messages, all the time. The bus keeps them for three days, so you can read them again."}
+    },
+    {
+      "id": "harbor",
+      "name": "Harbor hall",
+      "art": "castle",
+      "at": "C",
+      "clue": {"title":"The night watch","text":"In a storm the machines restart, sometimes twice. I can't repair anything at night. Please don't call me."}
+    },
+    {"id":"table","name":"Bronze tables","art":"store","at":"SE"}
+  ],
+  "controls": [
+    {
+      "id": "files",
+      "name": "Storm wagons",
+      "options": [
+        {"id":"copy","name":"COPY INTO, mergeSchema off","cost":1,"code":"wagons:  COPY INTO, mergeSchema = false"},
+        {"id":"rescue","name":"Auto Loader, rescue","cost":2,"code":"wagons:  Auto Loader, schemaEvolutionMode = rescue"},
+        {"id":"add","name":"Auto Loader, addNewColumns","cost":2,"code":"wagons:  Auto Loader, schemaEvolutionMode = addNewColumns"}
+      ]
+    },
+    {
+      "id": "db",
+      "name": "Guild database",
+      "options": [
+        {"id":"always","name":"CDC connector, gateway always on","cost":5,"code":"guild:   CDC connector, gateway continuous"},
+        {"id":"nightly","name":"CDC connector, gateway at night","cost":4,"code":"guild:   CDC connector, gateway nightly"},
+        {"id":"jdbc","name":"JDBC, newer order_id only","cost":2,"code":"guild:   JDBC, WHERE order_id > last"}
+      ]
+    },
+    {
+      "id": "bus",
+      "name": "Tide sensors",
+      "options": [
+        {"id":"stream","name":"Streaming, without a pause","cost":5,"code":"sensors: trigger(processingTime = \"5 seconds\")"},
+        {"id":"now","name":"Every hour, availableNow","cost":2,"code":"sensors: trigger(availableNow = True), hourly"}
+      ]
+    },
+    {
+      "id": "retry",
+      "name": "When a job stops",
+      "options": [
+        {"id":"none","name":"Send a message","code":"max_retries: 0, email_notifications: watch"},
+        {"id":"retry","name":"Start it again, 3 times","cost":1,"code":"max_retries: 3"}
+      ]
+    },
+    {
+      "id": "mark",
+      "name": "Checkpoints",
+      "options": [
+        {"id":"temp","name":"On the machine's own disk","code":"checkpoint: /tmp/<stream>"},
+        {"id":"volume","name":"In a volume, one per stream","cost":1,"code":"checkpoint: /Volumes/crown/harbor/checkpoints/<stream>"},
+        {"id":"one","name":"In a volume, one for all","cost":1,"code":"checkpoint: /Volumes/crown/harbor/checkpoints/all"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Before the storm",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "The wagons bring files",
+          "route": ["files","harbor","table"],
+          "rows": "F1 F2",
+          "outcomes": [{"text":"Both files are loaded."}]
+        },
+        {
+          "time": "11:00",
+          "name": "Order 5 is cancelled",
+          "route": ["db","harbor","table"],
+          "rows": "5",
+          "outcomes": [
+            {
+              "when": {"db":"jdbc"},
+              "text": "Order 5 is still active in the kingdom.",
+              "problem": "A query for newer numbers never sees that an old order was changed or cancelled. The change log does.",
+              "rows": "5?"
+            },
+            {"when":{"db":"nightly"},"text":"The gateway will bring the cancellation tonight."},
+            {"text":"The cancellation arrives a minute later."}
+          ]
+        },
+        {
+          "time": "12:00",
+          "name": "The tide rises",
+          "route": ["bus","harbor","table"],
+          "rows": "T1 T2",
+          "outcomes": [
+            {
+              "when": {"bus":"now"},
+              "text": "The tide board is up to an hour behind.",
+              "problem": "availableNow reads what is waiting and stops. Between two runs nobody reads the bus.",
+              "rows": "T1? T2?"
+            },
+            {
+              "when": {"mark":"one"},
+              "text": "The second stream doesn't start.",
+              "problem": "Each stream needs its own checkpoint. Two streams in one folder break each other.",
+              "rows": "T1x T2x"
+            },
+            {"text":"The board shows it after five seconds."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The storm",
+      "events": [
+        {
+          "time": "21:00",
+          "name": "The guild's change log is emptied",
+          "route": ["db","harbor","table"],
+          "rows": "6 7",
+          "outcomes": [
+            {
+              "when": {"db":"nightly"},
+              "text": "The changes of the afternoon are lost.",
+              "problem": "The log was emptied at six and at midnight, and the gateway only runs at two. It has to run all the time.",
+              "rows": "6x 7x"
+            },
+            {
+              "when": {"db":"jdbc"},
+              "text": "Nobody notices that order 6 was cancelled.",
+              "problem": "Reading only new numbers misses every change to an old row.",
+              "rows": "6? 7"
+            },
+            {"text":"The gateway had already read them."}
+          ]
+        },
+        {
+          "time": "23:00",
+          "name": "The wagons add \"damage\"",
+          "route": ["files","harbor","table"],
+          "rows": "F3 F4",
+          "outcomes": [
+            {
+              "when": {"files":"copy"},
+              "text": "The files are refused.",
+              "problem": "The table has no column \"damage\", and COPY INTO may not add one here. Nothing more is loaded until somebody allows it.",
+              "rows": "F3x F4x"
+            },
+            {
+              "when": {"files":"rescue"},
+              "text": "\"damage\" is hidden in _rescued_data.",
+              "problem": "Nothing is lost, but the damage doesn't become a column, and nobody sees it during the storm.",
+              "rows": "F3? F4?"
+            },
+            {
+              "when": {"files":"add","retry":"none"},
+              "text": "The stream stops, and the watch gets a message at 23:01.",
+              "problem": "addNewColumns stops the stream once for a new column. Only a restart reads on, and nobody is there to press the button.",
+              "rows": "F3x F4x"
+            },
+            {"text":"The stream stops, starts again, and \"damage\" is a column."}
+          ]
+        },
+        {
+          "time": "02:00",
+          "name": "Lightning: all machines restart",
+          "route": ["harbor","table"],
+          "rows": "T8 T9",
+          "outcomes": [
+            {
+              "when": {"retry":"none"},
+              "text": "The streams stay down until the morning.",
+              "problem": "A job without retries stays stopped after a failure. A message doesn't start it again.",
+              "rows": "T8x T9x"
+            },
+            {
+              "when": {"mark":"temp"},
+              "text": "The whole bus is read again.",
+              "problem": "The checkpoint was on the disk of a machine that is gone. The new one starts at the beginning, and three days of messages arrive a second time.",
+              "rows": "T8 T8? T9 T9?"
+            },
+            {
+              "when": {"mark":"one"},
+              "text": "The streams don't find their own place.",
+              "problem": "With one checkpoint for all, no stream can say what it had read.",
+              "rows": "T8! T9!"
+            },
+            {"text":"Every stream reads its checkpoint in the volume and continues at the next message."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Three things have to happen without a person: a new column, a restart and an emptied log.",
+    "addNewColumns needs a restart, and a restart needs a checkpoint that is still there.",
+    "Auto Loader with addNewColumns, the gateway always on, streaming without a pause, 3 retries, and one checkpoint per stream in a volume."
+  ],
+  "codeTitle": "The harbor's settings",
+  "code": "{files}\n{db}\n{bus}\n\n# every job\n{retry}\n{mark}",
+  "prediction": {
+    "question": "You put the checkpoints on the machine's own disk. What happens after the lightning at two?",
+    "options": ["The streams continue where they stopped.","The messages of the last three days arrive again.","The messages during the restart are lost."],
+    "answer": 1,
+    "explanation": "The disk is gone together with the machine. Without its bookmark the stream starts at the oldest message that the bus still has.",
+    "choices": {"files":"add","db":"always","bus":"stream","retry":"retry","mark":"temp"}
+  },
+  "recap": {
+    "text": [
+      "A path that survives the night needs three things: something that remembers (a checkpoint in lasting storage), something that starts it again (retries), and a source that still has the data.",
+      "New columns: addNewColumns with retries. Changes in a database: read the log all the time. Messages: a stream with its own checkpoint.",
+      "Incremental loads lose rows or repeat rows when their memory is wrong. Whenever you see duplicates after a restart, look at the checkpoint first."
+    ],
+    "code": "(spark.readStream.format(\"kafka\")\n  .option(\"kafka.bootstrap.servers\", \"tide:9092\")\n  .option(\"subscribe\", \"tide\")\n  .load()\n  .writeStream\n  .option(\"checkpointLocation\",\n          \"/Volumes/crown/harbor/checkpoints/tide\")\n  .trigger(processingTime=\"5 seconds\")\n  .toTable(\"crown.bronze.tide\"))",
+    "docs": [
+      {"name":"Auto Loader in production","url":"https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/production"},
+      {"name":"Streaming ingestion","url":"https://docs.databricks.com/aws/en/ingestion/streaming"}
+    ]
+  }
+}

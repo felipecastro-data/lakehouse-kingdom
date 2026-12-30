@@ -1,0 +1,252 @@
+{
+  "engine": "case",
+  "id": "shipyard-boss",
+  "region": "Shipyard",
+  "building": "distinct",
+  "title": "The royal launch",
+  "briefing": {
+    "story": "The king's flagship is launched before the whole court. In the middle of it, an urgent repair comes in, and a carpenter leaves. The shipyard has to deliver twice, and neither launch may go wrong.",
+    "learn": "Join Git, bundles, targets and the CLI into one path from an idea to production.",
+    "tips": [
+      "This is the boss of the Shipyard. It uses all four levels before it.",
+      "An urgent repair is the best test of a process: people take shortcuts when they are in a hurry."
+    ]
+  },
+  "intro": "Design the whole path from Ada's bench to the harbor, before the court arrives.",
+  "goals": [
+    "Every change in prod was read by somebody and has run in test.",
+    "Prod, test and dev stay apart.",
+    "An urgent repair is quick, and is still there after the next launch."
+  ],
+  "budget": 8,
+  "places": [
+    {
+      "id": "bench",
+      "name": "Ada's bench",
+      "art": "home",
+      "at": "W",
+      "clue": {"title":"Ada","text":"I am working on a big change for the summer. It is on a branch, and it is far from ready."}
+    },
+    {
+      "id": "git",
+      "name": "Git provider",
+      "art": "store",
+      "at": "SW",
+      "clue": {
+        "title": "The repository",
+        "text": "main is what prod should be. I can start a script whenever a pull request is opened, and another one when it is merged."
+      }
+    },
+    {
+      "id": "test",
+      "name": "Test dock",
+      "art": "scaffold",
+      "at": "C",
+      "clue": {"title":"The test dock","text":"My rows are in ore_test. When something writes to ore_prod from here, the king sees it."}
+    },
+    {
+      "id": "prod",
+      "name": "Flagship",
+      "art": "ship",
+      "at": "SE",
+      "clue": {"title":"The flagship","text":"Whoever deployed me last owns me, unless the plan says who I run as."}
+    },
+    {"id":"court","name":"The court","art":"castle","at":"NE"}
+  ],
+  "controls": [
+    {
+      "id": "repair",
+      "name": "The urgent repair starts from",
+      "options": [
+        {"id":"main","name":"A new branch from main","cost":1,"code":"git switch -c repair/price main"},
+        {"id":"ada","name":"Ada's summer branch","code":"git switch ada/summer"},
+        {"id":"prod","name":"The job in prod, by hand","code":"# edit the job in the workspace"}
+      ]
+    },
+    {
+      "id": "check",
+      "name": "On every pull request",
+      "options": [
+        {"id":"read","name":"A review","cost":1,"code":"# review"},
+        {
+          "id": "ci",
+          "name": "A review, validate and a run in test",
+          "cost": 2,
+          "code": "# review\ndatabricks bundle validate -t test\ndatabricks bundle deploy -t test\ndatabricks bundle run -t test ore"
+        },
+        {"id":"none","name":"Nothing, it is urgent","code":"# merge at once"}
+      ]
+    },
+    {
+      "id": "deploy",
+      "name": "Prod is deployed by",
+      "options": [
+        {"id":"laptop","name":"Whoever is there","code":"databricks bundle deploy -t prod   # from a laptop"},
+        {"id":"ci","name":"CI, when main changes","cost":1,"code":"databricks bundle deploy -t prod   # CI, on push to main"},
+        {"id":"branch","name":"CI, for every branch","cost":1,"code":"databricks bundle deploy -t prod --force   # CI, on every push"}
+      ]
+    },
+    {
+      "id": "catalog",
+      "name": "The catalog is",
+      "options": [
+        {"id":"default","name":"ore_prod, unless a target changes it","code":"catalog: { default: ore_prod }"},
+        {"id":"target","name":"ore_dev, set in test and prod","code":"catalog: { default: ore_dev }\n# test: ore_test, prod: ore_prod"}
+      ]
+    },
+    {
+      "id": "runas",
+      "name": "Prod runs as",
+      "options": [
+        {"id":"last","name":"Whoever deployed it","code":"# no run_as"},
+        {"id":"sp","name":"A service principal","cost":1,"code":"run_as: { service_principal_name: ore-prod }"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "The launch",
+      "events": [
+        {
+          "time": "10:00",
+          "name": "The flagship is launched",
+          "route": ["git","test","prod","court"],
+          "rows": "V1",
+          "outcomes": [
+            {
+              "when": {"deploy":"branch"},
+              "text": "Ada's summer branch is in prod.",
+              "problem": "CI deployed every branch, and --force switched off the check for main. Only what was merged into main may go to prod.",
+              "rows": "V1!"
+            },
+            {"text":"The court applauds."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "Ada tries the bundle in dev",
+          "route": ["bench","test"],
+          "rows": "D1",
+          "outcomes": [
+            {
+              "when": {"catalog":"default"},
+              "text": "Ada's rows are in ore_prod.",
+              "problem": "Dev doesn't set the catalog, so it got the default, and the default is prod. Make the harmless value the default.",
+              "rows": "D1!"
+            },
+            {"text":"Ada's rows are in ore_dev."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The urgent repair",
+      "events": [
+        {
+          "time": "13:00",
+          "name": "A price is wrong. The repair can't wait",
+          "route": ["bench","git","test"],
+          "rows": "R1",
+          "outcomes": [
+            {
+              "when": {"repair":"ada"},
+              "text": "Half of Ada's summer work comes along.",
+              "problem": "The branch had many other changes on it. A repair starts from main, so that it contains the repair and nothing else.",
+              "rows": "R1!"
+            },
+            {
+              "when": {"repair":"prod"},
+              "text": "The price is right, and Git knows nothing about it.",
+              "problem": "The next launch brings the mistake back, because the files still have it. Repairs go through the files too.",
+              "rows": "R1x"
+            },
+            {"text":"A small branch, with one changed line."}
+          ]
+        },
+        {
+          "time": "13:20",
+          "name": "The repair has a mistake of its own",
+          "route": ["git","test","prod"],
+          "rows": "R2",
+          "outcomes": [
+            {
+              "when": {"check":"none"},
+              "text": "The second mistake is in prod now.",
+              "problem": "Urgent changes need the check most, because they are written in a hurry. The machine's check takes 20 minutes.",
+              "rows": "R2!"
+            },
+            {
+              "when": {"check":"read"},
+              "text": "The reader didn't see it, and it is in prod.",
+              "problem": "People find odd ideas, and machines find broken queries. Only a run in test would have shown this one.",
+              "rows": "R2!"
+            },
+            {"text":"The run in test fails. Ada corrects it, and the second try passes."}
+          ]
+        },
+        {
+          "time": "14:00",
+          "name": "The repair is launched, from Bo's laptop or by CI",
+          "route": ["test","prod","court"],
+          "rows": "R3",
+          "outcomes": [
+            {
+              "when": {"deploy":"laptop"},
+              "text": "Bo had not pulled, and launched last week's version.",
+              "problem": "A laptop has whatever is on it. CI always takes main, as it was merged.",
+              "rows": "R3!"
+            },
+            {
+              "when": {"deploy":"branch"},
+              "text": "Three branches race to prod, and the last one wins.",
+              "problem": "Every push of every branch is deployed. Prod must follow one branch only.",
+              "rows": "R3!"
+            },
+            {"text":"CI takes main and launches it."}
+          ]
+        },
+        {
+          "time": "18:00",
+          "name": "The carpenter who launched it leaves",
+          "route": ["prod","court"],
+          "rows": "N1",
+          "outcomes": [
+            {
+              "when": {"runas":"last"},
+              "text": "The night run stops.",
+              "problem": "Without run_as the job runs as the one who deployed it. A service principal stays when people go.",
+              "rows": "N1x"
+            },
+            {"text":"The night run goes on as the service principal."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "A repair should contain one change. Which branch looks exactly like prod?",
+    "What finds a broken query: a person reading, or a run in test?",
+    "A branch from main, review plus validate and run in test, CI when main changes, ore_dev as the default, and a service principal."
+  ],
+  "codeTitle": "From the bench to the harbor",
+  "code": "# the repair\n{repair}\n\n# on every pull request\n{check}\n\n# launch\n{deploy}\n\n# databricks.yml\n{catalog}\n{runas}",
+  "prediction": {
+    "question": "It is urgent, so you only let a person review the pull request, without a run in test. The repair has a broken query. What happens?",
+    "options": ["validate finds it at the deployment.","The deployment works, and the job fails in prod.","CI refuses to deploy what has not run."],
+    "answer": 1,
+    "explanation": "A deployment checks the files, not the queries inside them. Without a run in test, the first run is the one in prod.",
+    "choices": {"repair":"main","check":"read","deploy":"ci","catalog":"target","runas":"sp"}
+  },
+  "recap": {
+    "text": [
+      "The path: a branch from main, a pull request with a review, validate, deploy and run in test, a merge, and a deployment to prod by CI.",
+      "An urgent repair takes the same path. It is short because the change is small, not because steps are left out.",
+      "Protect prod by its settings: mode: production, a fixed branch, a service principal, and defaults that are harmless."
+    ],
+    "code": "on: pull_request\n  databricks bundle validate -t test\n  databricks bundle deploy   -t test\n  databricks bundle run      -t test ore\n\non: push to main\n  databricks bundle deploy   -t prod",
+    "docs": [
+      {"name":"Bundles","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/"},
+      {"name":"Deployment modes","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes"}
+    ]
+  }
+}

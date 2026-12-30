@@ -1,10 +1,12 @@
 // The level on screen: it keeps what the player has built and where the playback is, and draws the page around the board.
 import type { BoardScene } from './BoardScene';
+import { createCaseBoard } from './case-board';
 import { type Scene, counterRoads, goldOf, hasCounters } from './gold';
 import { isMuted, play, setMuted } from './sound';
-import { roadStops, tileToWorld } from './iso';
+import { type Tile, roadStops, tileToWorld } from './iso';
 import { isMedallion } from './medallion';
-import { LEVEL_STOPS, roadPath } from './path';
+import { type AnyLevel, REGIONS, type Region, isCase } from './levels';
+import { levelStops, roadPath } from './path';
 import { type Crystal, type Look, crystalsAt, lastMoment } from './playback';
 import { hasRules, ruleOf } from './quality';
 import { type Progress, STARS, type Stars, loadFromBrowser, readProgress, saveToBrowser, writeProgress } from './progress';
@@ -30,7 +32,8 @@ import {
   trace,
 } from './simulation';
 import { CORES_PER_WORKER, type Tuning, busyCores, memoryPerTask, minutesOf, size } from './tuning';
-import sprites from './assets/marketplace-sprites.json';
+import sprites from './assets/sprites.json';
+import { type Art, PATH_VIEW, drawArt, element, h, inPath, keepFocus, lower, placeLabels } from './page';
 
 const STEPS_PER_SECOND = 0.4;
 const SPEEDS = [1, 2, 4];
@@ -39,21 +42,28 @@ const CLICK_DISTANCE = 5;
 /** How close to a plot a station must be dropped, in world units. */
 const SNAP_DISTANCE = 130;
 
-type Art = keyof typeof sprites.frames;
+/** The pictures of the maps: the island, and the board of every region. */
+const MAPS = import.meta.glob<string>('./assets/*-board.webp', { eager: true, query: '?url', import: 'default' });
+const ALL_LEVELS = REGIONS.flatMap(({ levels }) => levels);
+/** The town grows with the player's stars. */
+const AGES: { name: string; from: number; building: Art }[] = [
+  { name: 'Gold Age', from: 80, building: 'keep' },
+  { name: 'Silver Age', from: 35, building: 'castle' },
+  { name: 'Bronze Age', from: 0, building: 'town' },
+];
 
-/** The part of the board image that the path shows, in world units. `x` and `y` are where tile (0, 0) is in it. */
-const PATH_VIEW = { width: 1320, height: 850, x: 660, y: 160 };
-
-const element = (id: string) => document.getElementById(id)!;
-
-export function startGame(levels: Level[], scene: BoardScene): void {
-  let level = levels[0];
+export function startGame(scene: BoardScene): void {
+  /** The level on screen. `level` is the last builder level, which everything about roads and stations uses. */
+  let current: AnyLevel = ALL_LEVELS[0];
+  let level = ALL_LEVELS.find((candidate): candidate is Level => !isCase(candidate))!;
+  /** The region that the menu shows, or undefined for the map of the island. */
+  let shownRegion: Region | undefined;
   let roundIndex = 0;
   let round = level.rounds[0];
-  const levelIds = levels.map(({ id }) => id);
+  const levelIds = ALL_LEVELS.map(({ id }) => id);
   const saved = loadFromBrowser(levelIds);
   /** What the player earned on each level. */
-  const earned = levels.map(({ id }): Stars => saved?.stars[id] ?? { correct: false, budget: false, predicted: false });
+  const earned = new Map(levelIds.map((id): [string, Stars] => [id, saved?.stars[id] ?? { correct: false, budget: false, predicted: false }]));
   setMuted(saved?.muted ?? false);
   let hintsShown = 0;
   /** The player has chosen a level, so the menu can lead back to it. */
@@ -82,7 +92,21 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   /** Every set of settings tried in this tuning round, with its minutes per shipment. Undefined means it did not run, or stopped. */
   let attempts: { desk: string; minutes: (string | undefined)[] }[] = [];
 
+  const caseBoard = createCaseBoard(scene, {
+    drawTop: drawTopBar,
+    toggleSound,
+    stars: () => starsOf(current),
+    earn: (star) => {
+      if (starsOf(current)[star]) return;
+      starsOf(current)[star] = true;
+      save();
+    },
+    openRecap,
+    askPrediction,
+  });
+
   scene.onFrame = (delta) => {
+    if (isCase(current)) return caseBoard.frame(delta);
     if (playing) {
       const end = lastMoment(run);
       moment = Math.min(end, moment + (delta / 1000) * stepsPerSecond() * speed);
@@ -96,10 +120,10 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     }
     drawMoment();
   };
-  scene.onView = placeLabels;
+  scene.onView = () => placeLabels(scene);
   scene.onHappening = play;
   scene.onCrystalClick = (row) => {
-    if (round.road) return; // a block holds millions of rows, so there is no single one to follow
+    if (isCase(current) || round.road) return; // a block holds millions of rows, so there is no single one to follow
     if (hasCounters(round)) {
       const crystal = crystalsNow().find((other) => other.row.id === row);
       if (crystal) inspect(crystal.source ?? round.inputs.length + crystal.road);
@@ -122,78 +146,106 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   element('export').addEventListener('click', exportProgress);
   element('import').addEventListener('click', () => element('import-file').click());
   element('import-file').addEventListener('change', importProgress);
-  for (const layer of document.querySelectorAll('#path-road path')) layer.setAttribute('d', roadPath());
-  openLevel(level);
+  element('to-island').addEventListener('click', () => showMap(undefined));
+  openLevel(current);
   openMenu();
 
   // --- Menu and instructions ---
 
   function openMenu(): void {
-    if (playing) goTo(moment);
+    pause();
     const menu = element('menu') as HTMLDialogElement;
-    const next = nextLevel() ?? levels[0];
+    const next = nextLevel(ALL_LEVELS) ?? ALL_LEVELS[0];
     element('menu-play').replaceChildren(
       started
         ? h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => menu.close() }, 'Back to the board')
-        : h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => startLevel(next) }, `${next === levels[0] ? 'Start' : 'Continue'} with ${shortName(next)}`),
+        : h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => startLevel(next) }, `${next === ALL_LEVELS[0] ? 'Start' : 'Continue'} with ${shortName(next)}`),
     );
-    drawPath();
+    showMap(started ? regionOf(current) : undefined);
     menu.showModal();
   }
 
-  function startLevel(next: Level): void {
+  function pause(): void {
+    if (isCase(current)) caseBoard.pause();
+    else if (playing) goTo(moment);
+  }
+
+  function startLevel(next: AnyLevel): void {
     started = true;
     (element('menu') as HTMLDialogElement).close();
     openLevel(next);
     openBriefing();
   }
 
+  function regionOf(of: AnyLevel): Region {
+    return REGIONS.find(({ levels }) => levels.includes(of))!;
+  }
+
+  function starsOf(of: AnyLevel): Stars {
+    return earned.get(of.id)!;
+  }
+
+  function countStars(levels: AnyLevel[]): number {
+    return levels.reduce((sum, of) => sum + STARS.filter(({ key }) => starsOf(of)[key]).length, 0);
+  }
+
   /** The boss closes the path, so it has no number. */
-  function isBoss(of: Level): boolean {
-    return levels.indexOf(of) === LEVEL_STOPS.length - 1;
+  function isBoss(of: AnyLevel): boolean {
+    return regionOf(of).levels.at(-1) === of;
   }
 
-  function shortName(of: Level): string {
-    return isBoss(of) ? 'the boss' : `level ${levels.indexOf(of) + 1}`;
+  function shortName(of: AnyLevel): string {
+    const { name, levels } = regionOf(of);
+    const place = name.replace('The ', '');
+    return isBoss(of) ? `the ${place} boss` : `${place} ${levels.indexOf(of) + 1}`;
   }
 
-  function fullName(of: Level): string {
-    return isBoss(of) ? of.title : `Level ${levels.indexOf(of) + 1}: ${of.title}`;
+  function fullName(of: AnyLevel): string {
+    return isBoss(of) ? of.title : `${shortName(of)}: ${of.title}`;
   }
 
   /** The first level that has not been won yet. */
-  function nextLevel(): Level | undefined {
-    return levels.find((_, i) => !earned[i].correct);
+  function nextLevel(levels: AnyLevel[]): AnyLevel | undefined {
+    return levels.find((of) => !starsOf(of).correct);
   }
 
-  /** The region's winding path, with a building for every level. */
-  function drawPath(): void {
-    const next = nextLevel();
+  /** Shows the winding path of a region, or the map of the island with every region. */
+  function showMap(region: Region | undefined): void {
+    shownRegion = region;
+    const next = nextLevel(region?.levels ?? ALL_LEVELS);
+    const all = countStars(ALL_LEVELS);
+    const age = AGES.find(({ from }) => all >= from)!;
+    element('path').style.backgroundImage = `url("${MAPS[`./assets/${region?.id ?? 'world'}-board.webp`]}")`;
+    const stops = region ? levelStops(region.levels.length) : REGIONS.map(({ at }) => at);
+    for (const layer of document.querySelectorAll('#path-road path')) layer.setAttribute('d', roadPath(stops));
+    element('to-island').hidden = !region;
+    element('map-title').textContent = region?.name ?? 'The island';
+    element('map-exam').textContent = region ? `Exam: ${region.exam}.` : `${age.name}: ${all} of ${ALL_LEVELS.length * STARS.length} stars.`;
+    element('map-about').textContent = region?.about ?? 'Seven regions, one for each section of the exam. Follow the floating crystal, or open any region you want to practice. The town grows with your stars.';
     element('path-levels').replaceChildren(
-      ...levels.map((level, i) => {
-        const { x, y } = tileToWorld(LEVEL_STOPS[i]);
-        const building = level.building as Art;
-        const place = `left: ${(x + PATH_VIEW.x) / PATH_VIEW.width * 100}%; top: ${(y + PATH_VIEW.y) / PATH_VIEW.height * 100}%; --depth: ${Math.round(y)}; --rise: ${inPath(sprites.frames[building].height)}`;
-        return h(
-          'li',
-          { style: place, class: level === next ? 'next' : '' },
-          h(
-            'button',
-            { 'data-key': `level-${i}`, onclick: () => startLevel(level) },
-            drawArt(building),
-            ...(level === next ? [drawArt('gem')] : []),
-            h('span', { class: 'name' }, h('span', { class: 'number' }, isBoss(level) ? '' : String(i + 1)), level.title),
-            drawStars(level),
-          ),
-        );
-      }),
+      ...(region
+        ? region.levels.map((of, i) => mapStop(stops[i], of.building as Art, isBoss(of) ? '' : String(i + 1), of.title, `level-${i}`, of === next, drawStars(of), () => startLevel(of)))
+        : REGIONS.map((of, i) =>
+            mapStop(of.at, of.id === 'town-keep' ? age.building : (of.building as Art), String(i + 1), of.name, `region-${of.id}`, next !== undefined && of === regionOf(next), h('span', { class: 'stars count' }, `★ ${countStars(of.levels)} of ${of.levels.length * STARS.length}`), () => showMap(of)),
+          )),
+    );
+  }
+
+  /** A building on a map that can be clicked. A crystal floats over the one to play next. */
+  function mapStop(at: Tile, building: Art, number: string, name: string, key: string, isNext: boolean, stars: HTMLElement, open: () => void): HTMLElement {
+    const { x, y } = tileToWorld(at);
+    const place = `left: ${(x + PATH_VIEW.x) / PATH_VIEW.width * 100}%; top: ${(y + PATH_VIEW.y) / PATH_VIEW.height * 100}%; --depth: ${Math.round(y)}; --rise: ${inPath(sprites.frames[building].height)}`;
+    return h(
+      'li',
+      { style: place, class: isNext ? 'next' : '' },
+      h('button', { 'data-key': key, onclick: open }, drawArt(building), ...(isNext ? [drawArt('gem')] : []), h('span', { class: 'name' }, h('span', { class: 'number' }, number), name), stars),
     );
   }
 
   // --- Saved progress ---
 
   function progress(): Progress {
-    return { muted: isMuted(), stars: Object.fromEntries(levelIds.map((id, i) => [id, earned[i]])) };
+    return { muted: isMuted(), stars: Object.fromEntries(earned) };
   }
 
   function save(): void {
@@ -214,11 +266,12 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     const loaded = readProgress(await file.text(), levelIds);
     input.value = ''; // so the same file can be chosen again
     if (loaded) {
-      for (const [i, id] of levelIds.entries()) {
-        for (const { key } of STARS) earned[i][key] ||= loaded.stars[id][key];
+      for (const [id, stars] of earned) {
+        for (const { key } of STARS) stars[key] ||= loaded.stars[id][key];
       }
-      drawPath();
-      drawTop();
+      showMap(shownRegion);
+      if (isCase(current)) caseBoard.redraw();
+      else drawTop();
     }
     element('menu-message').textContent = loaded ? 'Stars loaded and added to yours.' : 'That file is not a save of this game, so nothing changed.';
     if (loaded) save();
@@ -230,10 +283,10 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
   /** What the level is about and what is new in it. */
   function openBriefing(): void {
-    if (playing) goTo(moment);
-    const { story, learn, tips } = level.briefing;
+    pause();
+    const { story, learn, tips } = current.briefing;
     const dialog = openDialog(
-      fullName(level),
+      fullName(current),
       h('p', {}, story),
       h('p', {}, h('strong', {}, 'You will learn to '), lower(learn)),
       h('h3', {}, 'New in this level'),
@@ -247,7 +300,10 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     );
   }
 
-  function openLevel(next: Level): void {
+  function openLevel(next: AnyLevel): void {
+    current = next;
+    scene.setRegion(regionOf(next).id);
+    if (isCase(next)) return caseBoard.open(next);
     level = next;
     hintsShown = 0;
     answered = false;
@@ -502,12 +558,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
   function drawTop(): void {
     const cost = costOf(level, build);
-    element('top').replaceChildren(
-      h('h1', {}, 'Lakehouse Kingdom'),
-      h('button', { 'data-key': 'menu', onclick: openMenu }, 'Level path'),
-      h('button', { 'data-key': 'instructions', onclick: openBriefing }, 'Instructions'),
-      h('p', { class: 'title' }, fullName(level)),
-      drawStars(level),
+    drawTopBar(
       h('p', { class: 'chip' }, `Round ${roundIndex + 1} of ${level.rounds.length}: ${round.name}`),
       h('p', { class: 'chip' }, predicted === undefined ? `${hasCounters(round) ? 'Day' : 'Shipment'}: ${round.shipments[shipment].name}` : 'Prediction'),
       h(
@@ -518,8 +569,24 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     );
   }
 
-  function drawStars(of: Level): HTMLElement {
-    const stars = earned[levels.indexOf(of)];
+  function drawTopBar(...chips: HTMLElement[]): void {
+    element('top').replaceChildren(
+      h('h1', {}, 'Lakehouse Kingdom'),
+      h('button', { 'data-key': 'menu', onclick: openMenu }, 'Map'),
+      h('button', { 'data-key': 'instructions', onclick: openBriefing }, 'Instructions'),
+      h('p', { class: 'title' }, fullName(current)),
+      drawStars(current),
+      ...chips,
+    );
+  }
+
+  function toggleSound(): void {
+    setMuted(!isMuted());
+    save();
+  }
+
+  function drawStars(of: AnyLevel): HTMLElement {
+    const stars = starsOf(of);
     return h(
       'span',
       { class: 'stars', role: 'img', 'aria-label': `Stars: ${STARS.filter(({ key }) => stars[key]).length} of 3` },
@@ -544,7 +611,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
           return stop(round.inputs.length + plot, `${station.name}${object ? `: ${object}` : ''}`, !object ? 'gate unset' : failed ? 'gate refused' : 'gate');
         }),
       );
-      return placeLabels();
+      return placeLabels(scene);
     }
     element('labels').replaceChildren(
       stop(0, round.inputs[0].name, 'end'),
@@ -574,16 +641,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       }),
       stop(onRoad(build).length + 1, `${storeName(level)} store`, 'end'),
     );
-    placeLabels();
-  }
-
-  function placeLabels(): void {
-    const zoom = scene.pageZoom();
-    for (const label of document.querySelectorAll<HTMLElement>('.stop')) {
-      const { x, y } = scene.stopOnPage(Number(label.dataset.stop));
-      label.style.translate = `${x}px ${y}px`;
-      label.style.setProperty('--zoom', String(zoom));
-    }
+    placeLabels(scene);
   }
 
   function inspect(stop: number): void {
@@ -595,6 +653,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   /** The settings of every gate and station, always in sight, so the board never changes size. */
   function drawGates(): void {
     const waiting = round.stations.filter((id) => !isPlaced(id));
+    element('gates').classList.remove('case');
     element('gates').classList.toggle('counters', hasCounters(round));
     element('gates').classList.toggle('rules', hasRules(round));
     element('gates').classList.toggle('boss', isMedallion(round));
@@ -679,13 +738,14 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     }) as HTMLInputElement;
     slider.valueAsNumber = moment;
     element('run').replaceChildren(
-      h('button', { class: 'primary', 'data-key': 'run', disabled: !ready(), title: ready() ? '' : 'Choose every setting first', onclick: playOrPause }, label),
+      h('button', { class: 'primary', 'data-key': 'run', disabled: !ready(), onclick: playOrPause }, label),
+      ...(ready() ? [] : [h('span', { class: 'hint' }, 'Choose every setting first')]),
       h('button', { 'data-key': 'back', disabled: moment === 0 && !playing, onclick: () => goTo(Math.ceil(moment) - 1) }, 'Step back'),
       h('button', { 'data-key': 'step', disabled: moment === end || !ready(), onclick: () => goTo(Math.floor(moment) + 1) }, 'Step'),
       slider,
       h('button', { 'data-key': 'jump', disabled: !finished || !run.issues.length || run.refusedAt !== undefined, onclick: () => goToIssue(run.issues[0]) }, 'Go to problem'),
       h('button', { 'data-key': 'speed', 'aria-label': `Speed ${speed} times`, onclick: () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; drawPage(); } }, `${speed}×`),
-      h('button', { 'data-key': 'sound', 'aria-pressed': String(!isMuted()), onclick: () => { setMuted(!isMuted()); save(); drawPage(); } }, isMuted() ? 'Sound off' : 'Sound on'),
+      h('button', { 'data-key': 'sound', 'aria-pressed': String(!isMuted()), onclick: () => { toggleSound(); drawPage(); } }, isMuted() ? 'Sound off' : 'Sound on'),
       h('button', { 'data-key': 'undo', disabled: !history.length || predicted !== undefined, onclick: undo }, 'Undo'),
       h('button', { 'data-key': 'reset', disabled: !history.length || predicted !== undefined, onclick: () => change([...round.start]) }, 'Start over'),
     );
@@ -696,9 +756,9 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     element('goal').replaceChildren(
       h('h2', {}, hasCounters(round) ? 'What the customers need' : `What ${lower(storeName(level))} needs`),
       h('ul', {}, ...round.goals.map((goal) => h('li', {}, goal))),
-      ...(round.road || hasCounters(round) || hasRules(round) ? [] : [table(
+      ...(round.road || hasCounters(round) || hasRules(round) ? [] : [h('p', { class: 'hint' }, isMedallion(round) ? `${round.shipments[shipment].name}:` : 'For example, the first rows:'), table(
         types,
-        round.shipments[0].expected.slice(0, 2).map((values) => ({
+        round.shipments[shipment].expected.slice(0, isMedallion(round) ? undefined : 2).map((values) => ({
           cells: values.map((value, i) => show(value, round.store[i].type)),
         })),
       )]),
@@ -709,7 +769,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   function drawHints(): HTMLElement[] {
     const { hints } = round;
     if (!hints) return [];
-    const costsStar = hintsShown === 0 && !answered && !earned[levels.indexOf(level)].predicted;
+    const costsStar = hintsShown === 0 && !answered && !starsOf(level).predicted;
     return [
       h('ol', { class: 'hints' }, ...hints.slice(0, hintsShown).map((hint) => h('li', {}, hint))),
       ...(hintsShown < hints.length
@@ -1072,6 +1132,8 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
     if (run.issues.length) {
       const problems = Map.groupBy(run.issues, ({ message }) => message);
+      const isRepair = roundIndex === 0 && !isLastRound;
+      const allPlaced = round.stations.every(isPlaced);
       banner.className = 'lost';
       banner.replaceChildren(
         h('h2', {}, run.refusedAt !== undefined ? 'Spark refused this pipeline' : run.stopped ? 'The run stopped' : round.road ? `${name}'s shipment is late` : hasCounters(round) ? `${name}, not every answer is right` : `${name}'s shipment is not right yet`),
@@ -1092,6 +1154,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
             ),
           ),
         ),
+        ...(isRepair ? [h('p', {}, h('strong', {}, 'Your turn: '), work() !== 'pipeline' || round.stations.length === 0 ? 'change the settings below the board, and run it again.' : allPlaced ? 'drag one building on the road onto the other to swap them, and run it again.' : 'drag a station onto the road or onto a building, point at a building and press × to remove it, and run it again.')] : []),
       );
       return;
     }
@@ -1113,7 +1176,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
   function drawWin(banner: HTMLElement): void {
     const cost = costOf(level, build);
-    const stars = earned[levels.indexOf(level)];
+    const stars = starsOf(level);
     const inBudget = cost <= (round.budget ?? Infinity);
     if (!stars.correct || (inBudget && !stars.budget)) {
       stars.correct = true;
@@ -1126,7 +1189,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       h('h2', {}, 'Level complete'),
       ...(run.stopped ? [h('p', {}, `The update stopped at ${run.steps.at(-1)!.outcomes.find(({ status }) => status === 'error')!.before.name}, and ${lower(storeName(level))} kept what it had. This time that is the right result.`)] : []),
       h('p', {}, `Your ${work()} survived ${round.shipments.length > 2 ? 'all three' : 'both'} ${hasCounters(round) ? 'days' : 'shipments'} for ${cost} credits, ${inBudget ? 'within the budget' : `over the budget of ${round.budget}. ${round.road ? 'Use fewer or smaller workers' : hasCounters(round) ? 'Find a counter that pays for the same work again and again' : hasRules(round) ? 'Find a rule that stores more than anyone asked for' : isMedallion(round) ? 'The score board asks all day. Find what pays for the same work every time' : 'Remove what it does not need'} to earn the second star`}.`),
-      h('button', { class: 'primary', 'data-key': 'predict', onclick: openPrediction }, answered || stars.predicted ? 'Predict again' : hintsShown ? 'Predict what one change does' : 'Predict for the third star'),
+      h('button', { class: 'primary', 'data-key': 'predict', onclick: () => askPrediction(showPrediction) }, answered || stars.predicted ? 'Predict again' : hintsShown ? 'Predict what one change does' : 'Predict for the third star'),
       ' ',
       h('button', { 'data-key': 'recap', onclick: openRecap }, 'Skip to the recap'),
     );
@@ -1141,12 +1204,12 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     return dialog;
   }
 
-  function openPrediction(): void {
-    const { question, options } = level.prediction;
+  function askPrediction(onAnswer: (answer: number) => void): void {
+    const { question, options } = current.prediction;
     const dialog = openDialog(
       'What would happen?',
       h('p', {}, question),
-      h('div', { class: 'options' }, ...options.map((option, i) => h('button', { onclick: () => { dialog.close(); showPrediction(i); } }, option))),
+      h('div', { class: 'options' }, ...options.map((option, i) => h('button', { onclick: () => { dialog.close(); onAnswer(i); } }, option))),
       h('p', { class: 'hint' }, 'Answer first. Then the board runs the change, so you can see it.'),
     );
   }
@@ -1154,7 +1217,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   /** Runs the changed pipeline on the last shipment, which shows the answer. */
   function showPrediction(answer: number): void {
     if (answer === level.prediction.answer && !hintsShown && !answered) {
-      earned[levels.indexOf(level)].predicted = true;
+      starsOf(level).predicted = true;
       save();
     }
     answered = true;
@@ -1165,13 +1228,14 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   }
 
   function openRecap(): void {
-    if (predicted !== undefined) {
+    if (isCase(current)) caseBoard.endPrediction();
+    else if (predicted !== undefined) {
       predicted = undefined;
       showBuild(ownBuild, 0);
     }
-    const { text, code, docs } = level.recap;
-    const stars = earned[levels.indexOf(level)];
-    const next = levels[levels.indexOf(level) + 1];
+    const { text, code, docs } = current.recap;
+    const stars = starsOf(current);
+    const next = ALL_LEVELS[ALL_LEVELS.indexOf(current) + 1];
     const dialog = openDialog(
       'What to remember',
       h('ul', { class: 'earned' }, ...STARS.map(({ key, name }) => h('li', { class: stars[key] ? 'on' : '' }, `${stars[key] ? '★' : '☆'} ${name}`))),
@@ -1181,9 +1245,9 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       h(
         'div',
         { class: 'actions' },
-        ...(next ? [h('button', { class: 'primary', onclick: () => { dialog.close(); openLevel(next); openBriefing(); } }, `Go to ${shortName(next)}`)] : []),
-        h('button', { onclick: () => { dialog.close(); openLevel(level); } }, 'Play again'),
-        h('button', { onclick: () => { dialog.close(); openMenu(); } }, 'Level path'),
+        ...(next ? [h('button', { class: 'primary', autofocus: true, onclick: () => { dialog.close(); openLevel(next); openBriefing(); } }, `Go to ${shortName(next)}`)] : []),
+        h('button', { onclick: () => { dialog.close(); openLevel(current); } }, 'Play again'),
+        h('button', { autofocus: !next, onclick: () => { dialog.close(); openMenu(); } }, 'Map'),
         h('button', { onclick: () => dialog.close() }, 'Back to the board'),
       ),
     );
@@ -1234,53 +1298,8 @@ function table(types: Types, rows: TableRow[], onRow?: (id: string) => void): HT
   );
 }
 
-/** A length on the board as a CSS length that grows with the path. */
-function inPath(units: number): string {
-  return `${((units / PATH_VIEW.width) * 100).toFixed(3)}cqi`;
-}
-
-/** One picture from the sheet of sprites, standing where its parent says. */
-function drawArt(art: Art): HTMLElement {
-  const { frame, spriteSourceSize, sourceSize, density, anchor } = sprites.frames[art];
-  const sheet = 2048;
-  return h('i', {
-    class: `art ${art}`,
-    style: [
-      `width: ${inPath(frame.w / density)}`,
-      `aspect-ratio: ${frame.w} / ${frame.h}`,
-      `margin-left: ${inPath((spriteSourceSize.x - anchor.x * sourceSize.w) / density)}`,
-      `margin-top: ${inPath((spriteSourceSize.y - anchor.y * sourceSize.h) / density)}`,
-      `background-size: ${(sheet / frame.w) * 100}% auto`,
-      `background-position: ${(frame.x / (sheet - frame.w)) * 100}% ${(frame.y / (sheet - frame.h)) * 100}%`,
-    ].join('; '),
-  });
-}
-
 /** Lets a long column name wrap after an underscore. */
 function breakable(column: string): (Node | string)[] {
   return column.split(/(?<=_)/).flatMap((part, i) => (i ? [h('wbr', {}), part] : [part]));
 }
 
-/** For the middle of a sentence. */
-function lower(name: string): string {
-  return name[0].toLowerCase() + name.slice(1);
-}
-
-/** Creates an element. Functions become event listeners, booleans switch an attribute on or off. */
-function h(tag: string, attributes: Record<string, string | boolean | (() => void)>, ...children: (Node | string)[]): HTMLElement {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    if (typeof value === 'function') node.addEventListener(name.slice(2), value);
-    else if (typeof value === 'boolean') node.toggleAttribute(name, value);
-    else if (value) node.setAttribute(name, value);
-  }
-  node.append(...children);
-  return node;
-}
-
-/** Redrawing replaces buttons, so give the keyboard focus back to the same one. */
-function keepFocus(draw: () => void): void {
-  const key = document.activeElement?.getAttribute('data-key');
-  draw();
-  if (key) document.querySelector<HTMLElement>(`[data-key="${key}"]`)?.focus();
-}

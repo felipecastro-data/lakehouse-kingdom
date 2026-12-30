@@ -1,0 +1,271 @@
+{
+  "engine": "case",
+  "id": "treasury-02",
+  "region": "Treasury",
+  "building": "barracks",
+  "title": "The ring of keys",
+  "briefing": {
+    "story": "The clerks need the gold tables, the nightly machine needs to write them, and one apprentice must never see the wages. The old key master gave a key to each person, for each door. Nobody knows any more who has what.",
+    "learn": "Give and take privileges with GRANT and REVOKE, at the right level, to the right principal, and know where DENY works.",
+    "tips": [
+      "A catalog holds schemas, and a schema holds tables. A privilege on the outer one reaches everything inside.",
+      "To read a table, you must also be allowed to pass the doors in front of it."
+    ]
+  },
+  "intro": "Hand out the keys anew. Few keys, no more than needed, and it has to work when people come and go.",
+  "goals": [
+    "Clerks can read every table in gold, also new ones.",
+    "The apprentice, a clerk for now, can't see the wages.",
+    "When someone comes or goes, nobody has to touch the tables."
+  ],
+  "budget": 4,
+  "places": [
+    {
+      "id": "gold",
+      "name": "Schema gold",
+      "art": "store",
+      "at": "C",
+      "clue": {
+        "title": "What is inside",
+        "table": [["Table","For"],["gold.orders","clerks"],["gold.towns","clerks"],["hr.wages","the paymaster"]],
+        "text": "All of it is in the catalog crown. A new table joins gold every month."
+      }
+    },
+    {
+      "id": "clerks",
+      "name": "The clerks",
+      "art": "tavern",
+      "at": "W",
+      "clue": {"title":"The clerks","text":"We are twelve today. Next month two leave and three come. Our group in the account is called \"clerks\"."}
+    },
+    {
+      "id": "apprentice",
+      "name": "The apprentice",
+      "art": "home",
+      "at": "NW",
+      "clue": {
+        "title": "The apprentice",
+        "text": "I am in the group \"clerks\". Last year I also got an own key to the wages, for a day. I think I still have it."
+      }
+    },
+    {
+      "id": "machine",
+      "name": "Nightly machine",
+      "art": "forge",
+      "at": "SE",
+      "clue": {"title":"The nightly machine","text":"I write gold.orders at two in the morning. At the moment I log in as Ada."}
+    },
+    {
+      "id": "law",
+      "name": "Unity Catalog",
+      "art": "vault",
+      "at": "NE",
+      "clue": {
+        "title": "The rules of the house",
+        "text": "Privileges add up: whoever has one from anywhere, has it. REVOKE only takes back what was given to that same name. The statement DENY is from the old hive_metastore, and doesn't work here."
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "who",
+      "name": "Give the keys to",
+      "options": [
+        {"id":"person","name":"Every person","cost":2,"code":"-- principal: `ada`, `bo`, `cy`, ..."},
+        {"id":"group","name":"The group clerks","code":"-- principal: `clerks`"}
+      ]
+    },
+    {
+      "id": "what",
+      "name": "Which keys",
+      "options": [
+        {"id":"select","name":"SELECT","code":"GRANT SELECT ..."},
+        {
+          "id": "chain",
+          "name": "USE CATALOG, USE SCHEMA, SELECT",
+          "cost": 1,
+          "code": "GRANT USE CATALOG ON CATALOG crown ...\nGRANT USE SCHEMA, SELECT ..."
+        },
+        {"id":"all","name":"ALL PRIVILEGES","code":"GRANT ALL PRIVILEGES ..."}
+      ]
+    },
+    {
+      "id": "where",
+      "name": "SELECT is given on",
+      "options": [
+        {"id":"tables","name":"Every table in gold","cost":1,"code":"... ON TABLE crown.gold.orders, one by one"},
+        {"id":"schema","name":"The schema gold","code":"... ON SCHEMA crown.gold"},
+        {"id":"catalog","name":"The catalog crown","code":"... ON CATALOG crown"}
+      ]
+    },
+    {
+      "id": "wages",
+      "name": "Apprentice and wages",
+      "options": [
+        {"id":"deny","name":"DENY SELECT","code":"DENY SELECT ON TABLE crown.hr.wages TO `apprentice`;"},
+        {"id":"group","name":"REVOKE from clerks","code":"REVOKE SELECT ON TABLE crown.hr.wages FROM `clerks`;"},
+        {"id":"person","name":"REVOKE from the apprentice","code":"REVOKE SELECT ON TABLE crown.hr.wages FROM `apprentice`;"}
+      ]
+    },
+    {
+      "id": "machine",
+      "name": "The machine logs in as",
+      "options": [
+        {"id":"ada","name":"Ada","code":"GRANT MODIFY ON TABLE crown.gold.orders TO `ada`;"},
+        {"id":"sp","name":"A service principal","cost":1,"code":"GRANT USE CATALOG, USE SCHEMA, SELECT, MODIFY ... TO `gold-writer`;"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Today",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "A clerk reads gold.orders",
+          "route": ["clerks","gold"],
+          "rows": "C1 C2",
+          "outcomes": [
+            {
+              "when": {"what":"select"},
+              "text": "\"User does not have USE CATALOG on catalog crown\".",
+              "problem": "SELECT is the key to the table. The doors in front of it, the catalog and the schema, need USE CATALOG and USE SCHEMA.",
+              "rows": "C1x C2x"
+            },
+            {
+              "when": {"what":"all"},
+              "text": "The clerk reads the table, and could change it too.",
+              "problem": "ALL PRIVILEGES also allows changing data and creating tables. Give what the work needs, and no more.",
+              "rows": "C1! C2!"
+            },
+            {"text":"The clerk passes the catalog and the schema, and reads."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "The apprentice tries the wages",
+          "route": ["apprentice","gold","law"],
+          "rows": "W1",
+          "outcomes": [
+            {
+              "when": {"wages":"deny"},
+              "text": "The statement fails, and the apprentice reads the wages.",
+              "problem": "DENY only works on the old hive_metastore. Unity Catalog refuses it. (Its DENY policies are something else: a Beta feature that forbids managing access.)",
+              "rows": "W1!"
+            },
+            {
+              "when": {"wages":"group"},
+              "text": "The apprentice reads the wages.",
+              "problem": "The key was given to the apprentice, not to the group. REVOKE from the group takes back something that the group never had.",
+              "rows": "W1!"
+            },
+            {
+              "when": {"where":"catalog"},
+              "text": "The apprentice reads the wages.",
+              "problem": "SELECT on the catalog reaches all schemas, hr too. The own key is gone, and the group's key opens the same door.",
+              "rows": "W1!"
+            },
+            {"text":"\"User does not have SELECT on table hr.wages\"."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Next month",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "Three clerks come, and two leave",
+          "route": ["clerks","gold"],
+          "rows": "C3 C4 C5",
+          "outcomes": [
+            {
+              "when": {"who":"person"},
+              "text": "The new ones can't work, and the old ones still can.",
+              "problem": "Keys for persons have to be given and taken one by one. With a group, you only change who is in it.",
+              "rows": "C3x C4x C5x"
+            },
+            {"text":"They were added to the group, and nothing else was needed."}
+          ]
+        },
+        {
+          "time": "09:00",
+          "name": "A new table, gold.guilds",
+          "route": ["clerks","gold"],
+          "rows": "C6",
+          "outcomes": [
+            {
+              "when": {"where":"tables"},
+              "text": "Nobody can read it.",
+              "problem": "The keys were given table by table, and nobody thought of the new one. A privilege on the schema reaches tables that come later.",
+              "rows": "C6x"
+            },
+            {"text":"The key to the schema opens it."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "A new table with bonuses, hr.bonuses",
+          "route": ["apprentice","gold","law"],
+          "rows": "W2",
+          "outcomes": [
+            {
+              "when": {"where":"catalog"},
+              "text": "All clerks read the bonuses.",
+              "problem": "SELECT on the catalog also reaches what is created later, in every schema. The key has to be taken back where it was given.",
+              "rows": "W2!"
+            },
+            {"text":"The clerks have no key to the schema hr."}
+          ]
+        },
+        {
+          "time": "02:00",
+          "name": "Ada has left the castle",
+          "route": ["machine","gold"],
+          "rows": "N1",
+          "outcomes": [
+            {
+              "when": {"machine":"ada"},
+              "text": "The nightly machine can't log in.",
+              "problem": "It used the name of a person. Programs get a service principal, with its own privileges.",
+              "rows": "N1x"
+            },
+            {"text":"The machine writes gold.orders under its own name."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "How many doors are in front of a table? And who will be in the group next month?",
+    "The apprentice got the key in person. REVOKE has to name the same principal that got it.",
+    "The group, USE CATALOG + USE SCHEMA + SELECT, on the schema gold, REVOKE from the apprentice, and a service principal."
+  ],
+  "codeTitle": "The keys in SQL",
+  "code": "{who}\n{what}\n{where}\n\n-- wages\n{wages}\n\n-- nightly machine\n{machine}",
+  "prediction": {
+    "question": "You give the clerks SELECT on the whole catalog instead of the schema gold. Next month, three clerks and one table are new. What else can the clerks read now?",
+    "options": [
+      "Only the tables in gold, as before.",
+      "Every table in the catalog, also the new one with bonuses.",
+      "The wages, but no table that is created later."
+    ],
+    "answer": 1,
+    "explanation": "Privileges flow down, also to what is created later. A REVOKE on hr.bonuses would change nothing, because the key was given on the catalog.",
+    "choices": {"who":"group","what":"chain","where":"catalog","wages":"person","machine":"sp"}
+  },
+  "recap": {
+    "text": [
+      "Reading a table takes three things: USE CATALOG, USE SCHEMA and SELECT. A privilege on a catalog or schema reaches everything inside, also later tables.",
+      "Give privileges to groups, and to service principals for programs. The same can be done in Catalog Explorer, on the Permissions tab.",
+      "REVOKE only removes what was given to that principal on that object. Whoever has it from another group or a higher level keeps it.",
+      "The exam guide mentions DENY. The SQL statement only works on hive_metastore. In Unity Catalog you simply don't grant."
+    ],
+    "code": "GRANT USE CATALOG ON CATALOG crown TO `clerks`;\nGRANT USE SCHEMA, SELECT ON SCHEMA crown.gold TO `clerks`;\n\nREVOKE SELECT ON TABLE crown.hr.wages FROM `apprentice`;\n\nSHOW GRANTS ON TABLE crown.hr.wages;",
+    "docs": [
+      {"name":"Manage privileges","url":"https://docs.databricks.com/aws/en/data-governance/unity-catalog/manage-privileges/"},
+      {"name":"GRANT","url":"https://docs.databricks.com/aws/en/sql/language-manual/security-grant"},
+      {"name":"DENY","url":"https://docs.databricks.com/aws/en/sql/language-manual/security-deny"}
+    ]
+  }
+}

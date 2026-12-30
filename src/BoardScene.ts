@@ -20,11 +20,13 @@ import type { GoldObject } from './gold';
 import type { Crystal, Look } from './playback';
 import type { Action } from './quality';
 import type { Input, Op, Row } from './simulation';
-import boardUrl from './assets/marketplace-board.webp';
-import spritesData from './assets/marketplace-sprites.json';
-import spritesUrl from './assets/marketplace-sprites.webp';
+import spritesData from './assets/sprites.json';
+import spritesUrl from './assets/sprites.webp';
 
 type Art = keyof typeof spritesData.frames;
+
+/** The board of every region, by file name. Only the ones that the player visits are loaded. */
+const BOARDS = import.meta.glob<string>('./assets/*-board.webp', { eager: true, query: '?url', import: 'default' });
 
 /** The board image: pixels per world unit, and where tile (0, 0) is in it. Both are set in art/render.py. */
 const BOARD_IMAGE = { density: 2, x: 660, y: 160 };
@@ -100,6 +102,8 @@ export class BoardScene extends Phaser.Scene {
   /** In a round with counters, the building of every table. */
   private sources: { art: Art; at: Tile }[] = [];
   private scenery: Phaser.GameObjects.GameObject[] = [];
+  private ground!: Phaser.GameObjects.Image;
+  private region = '';
   private buildings: Building[] = [];
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
   private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -116,7 +120,6 @@ export class BoardScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.image('board', boardUrl);
     this.load.atlas('art', spritesUrl, spritesData);
   }
 
@@ -215,6 +218,31 @@ export class BoardScene extends Phaser.Scene {
     this.sources = sources.map((at, i) => ({ art: inputs[i].art, at }));
     this.layRoads(roads, this.sources);
     this.show({ center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 25 }, scale: 1 });
+  }
+
+  /** Draws a case: its places, and the roads between them. */
+  setPlaces(places: { art: Art; at: Tile }[], roads: Tile[][]): void {
+    this.plots = [];
+    this.stops = places.map(({ at }) => at);
+    this.sources = places;
+    this.layRoads(roads, places);
+    this.show({ center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 25 }, scale: 1.1 });
+  }
+
+  /** How far the building at a place of a case rises above the ground, in world units. */
+  heightAt(place: number): number {
+    return spritesData.frames[this.sources[place].art].height;
+  }
+
+  /** Shows the ground of a region, and loads it on the first visit. */
+  setRegion(region: string): void {
+    if (region === this.region) return;
+    this.region = region;
+    const key = `board-${region}`;
+    const show = () => this.region === region && this.ground.setTexture(key).setVisible(true);
+    if (this.textures.exists(key)) return void show();
+    this.load.once(`filecomplete-image-${key}`, show);
+    this.load.image(key, BOARDS[`./assets/${region}-board.webp`]).start();
   }
 
   /** Clears the board, and draws new roads with the buildings that never change. */
@@ -444,7 +472,7 @@ export class BoardScene extends Phaser.Scene {
     const { density, x, y } = BOARD_IMAGE;
     // Light on the water around the island.
     this.add.image(BOARD_CENTER.x, BOARD_CENTER.y + 40, 'glow').setTint(0x3f9fc4).setAlpha(0.55).setScale(34, 20).setDepth(-1100);
-    this.add.image(-x, -y, 'board').setOrigin(0).setScale(1 / density).setDepth(-1000);
+    this.ground = this.add.image(-x, -y, 'glow').setOrigin(0).setScale(1 / density).setDepth(-1000).setVisible(false);
     if (this.calm) return;
 
     // Clouds drift over the back of the island.

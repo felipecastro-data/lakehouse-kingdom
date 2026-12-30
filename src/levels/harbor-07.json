@@ -1,0 +1,239 @@
+{
+  "engine": "case",
+  "id": "harbor-07",
+  "region": "Harbor",
+  "building": "crates",
+  "title": "Letters without a form",
+  "briefing": {
+    "story": "Captains report in letters. Each letter is JSON with a few fields that are always there and many that only one ship uses. They also send drawings of their cargo.",
+    "learn": "Store JSON with a changing shape, and files that are not tables, so that both can be queried and governed.",
+    "tips": [
+      "A JSON text can be kept as text, as a struct with fixed fields, or as VARIANT.",
+      "A volume is a folder in Unity Catalog, for files that are not tables."
+    ]
+  },
+  "intro": "Letters and drawings are piling up. Decide how to keep them, so that people can still find things in a year.",
+  "goals": [
+    "Nothing that a captain writes gets lost.",
+    "A question about a million letters is answered in seconds.",
+    "One bad letter doesn't stop the load.",
+    "Only the harbor guild can open the drawings."
+  ],
+  "budget": 5,
+  "places": [
+    {
+      "id": "ship",
+      "name": "Reporting ships",
+      "art": "ship",
+      "at": "W",
+      "clue": {
+        "title": "Two letters",
+        "code": "{\"ship\": \"Heron\", \"weight\": 120,\n \"crew\": {\"captain\": \"Ada\", \"size\": 9}}\n\n{\"ship\": \"Gull\", \"weight\": 95,\n \"ice\": {\"thickness_cm\": 4}}"
+      }
+    },
+    {
+      "id": "torn",
+      "name": "Wet letters",
+      "art": "crates",
+      "at": "SW",
+      "clue": {
+        "title": "A letter from the storm",
+        "text": "Now and then a letter gets wet, and its end is missing:",
+        "code": "{\"ship\": \"Tern\", \"weight\": 1"
+      }
+    },
+    {
+      "id": "desk",
+      "name": "Reading desk",
+      "art": "home",
+      "at": "C",
+      "clue": {
+        "title": "The readers",
+        "text": "We ask about weight all day, over a million letters. Every ship invents new fields, and next month we will ask about ice."
+      }
+    },
+    {
+      "id": "archive",
+      "name": "Archive",
+      "art": "vault",
+      "at": "SE",
+      "clue": {
+        "title": "The archivist",
+        "text": "The drawings are PDF files. The harbor guild may open them, and nobody else. I want to give that permission in the same place as for tables."
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "type",
+      "name": "Keep a letter as",
+      "options": [
+        {"id":"string","name":"JSON text","cost":1,"code":"letter STRING"},
+        {"id":"struct","name":"Struct with fixed fields","cost":2,"code":"letter STRUCT<ship: STRING, weight: INT>"},
+        {"id":"variant","name":"VARIANT","cost":2,"code":"letter VARIANT"}
+      ]
+    },
+    {
+      "id": "parse",
+      "name": "Read a letter with",
+      "options": [{"id":"strict","name":"parse_json","code":"parse_json(line)"},{"id":"try","name":"try_parse_json","code":"try_parse_json(line)"}]
+    },
+    {
+      "id": "keep",
+      "name": "The text as it came",
+      "options": [
+        {"id":"no","name":"Throw it away","code":"-- the raw line is not kept"},
+        {"id":"yes","name":"Keep it in a column too","cost":1,"code":"line AS raw_line"}
+      ]
+    },
+    {
+      "id": "weight",
+      "name": "Ask for the weight",
+      "options": [{"id":"plain","name":"letter:weight","code":"letter:weight"},{"id":"cast","name":"letter:weight::INT","code":"letter:weight::INT"}]
+    },
+    {
+      "id": "files",
+      "name": "Drawings go to",
+      "options": [
+        {"id":"bucket","name":"A cloud folder with a link","code":"-- s3://harbor-drawings/ (link shared by letter)"},
+        {"id":"volume","name":"A volume","cost":1,"code":"CREATE VOLUME crown.harbor.drawings;"},
+        {"id":"text","name":"A STRING column","cost":1,"code":"drawing STRING  -- the PDF as text"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Today",
+      "events": [
+        {
+          "time": "08:00",
+          "name": "Heron and Gull report",
+          "route": ["ship","desk"],
+          "rows": "He Gu",
+          "outcomes": [{"when":{"type":"struct"},"text":"Ship and weight fit the struct."},{"text":"Both letters are stored."}]
+        },
+        {
+          "time": "10:00",
+          "name": "Which ships are heavier than 100?",
+          "route": ["desk"],
+          "outcomes": [
+            {
+              "when": {"weight":"plain"},
+              "text": "\"95\" comes out heavier than \"120\".",
+              "problem": "letter:weight gives a value with no fixed type. Compared as text, \"95\" is larger than \"120\". Say which type you want: ::INT."
+            },
+            {"when":{"type":"struct"},"text":"The struct already knows that the weight is a number."},
+            {"text":"Heron, with 120."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "A drawing arrives",
+          "route": ["ship","desk","archive"],
+          "rows": "D1",
+          "outcomes": [
+            {
+              "when": {"files":"text"},
+              "text": "The PDF can't be opened any more.",
+              "problem": "A PDF is binary. Pressed into a text column it breaks. Files that are not tables belong in a volume.",
+              "rows": "D1!"
+            },
+            {"text":"The drawing is stored."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Next month",
+      "events": [
+        {
+          "time": "07:00",
+          "name": "A wet letter arrives among a thousand good ones",
+          "route": ["torn","desk"],
+          "rows": "Te 901 902",
+          "outcomes": [
+            {
+              "when": {"parse":"strict"},
+              "text": "One bad letter stops all of them.",
+              "problem": "parse_json raises an error when the text is not valid JSON, and the whole load fails.",
+              "rows": "Te! 901x 902x"
+            },
+            {
+              "when": {"keep":"no"},
+              "text": "Tern's letter is NULL, and nobody knows what it said.",
+              "problem": "try_parse_json gives NULL for a broken text. If the text itself is not kept, there is nothing left to repair.",
+              "rows": "Te! 901 902"
+            },
+            {"text":"The good letters are stored. Tern's letter is NULL, and its text waits to be repaired."}
+          ]
+        },
+        {
+          "time": "09:00",
+          "name": "How thick was the ice for Gull?",
+          "route": ["desk"],
+          "rows": "Gu",
+          "outcomes": [
+            {
+              "when": {"type":"struct"},
+              "text": "There is no ice in the table.",
+              "problem": "A struct only keeps the fields it was made for. Everything else in the letters was dropped, without an error.",
+              "rows": "Gu!"
+            },
+            {
+              "when": {"type":"string"},
+              "text": "The answer takes nine minutes.",
+              "problem": "For every question, the whole text of a million letters has to be parsed again. VARIANT stores the letter in a form that is quick to search.",
+              "rows": "Gu?"
+            },
+            {"text":"4 cm, after two seconds. Nobody had to plan that field."}
+          ]
+        },
+        {
+          "time": "14:00",
+          "name": "A stranger tries to open the drawings",
+          "route": ["archive"],
+          "outcomes": [
+            {
+              "when": {"files":"bucket"},
+              "text": "The stranger has the link, and opens them.",
+              "problem": "Unity Catalog doesn't know about a link to a cloud folder, so its permissions don't apply."
+            },
+            {
+              "when": {"files":"text"},
+              "text": "There is nothing to protect.",
+              "problem": "The drawings were already broken when they were stored as text."
+            },
+            {"text":"Only the harbor guild has READ VOLUME."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Every ship invents new fields. Which of the three ways keeps fields that nobody planned?",
+    "A broken letter becomes NULL with try_parse_json. What do you need to repair it later?",
+    "VARIANT, try_parse_json, keep the text too, ask with ::INT, and put the drawings in a volume."
+  ],
+  "codeTitle": "Letters in SQL",
+  "code": "CREATE TABLE crown.harbor.letters (\n  {type},\n  raw_line STRING);\n\nINSERT INTO crown.harbor.letters\nSELECT {parse}, {keep}\nFROM new_letters;\n\nSELECT letter:ship FROM crown.harbor.letters\nWHERE {weight} > 100;\n\n-- drawings\n{files}",
+  "prediction": {
+    "question": "You keep the letters as plain JSON text instead of VARIANT. What happens to the question about the ice?",
+    "options": ["It gets the right answer, but slowly.","The ice is missing, because nobody planned that field.","It fails, because text has no fields."],
+    "answer": 0,
+    "explanation": "JSON text keeps everything, and letter:ice works on it too. But every question parses the whole text of every row again.",
+    "choices": {"type":"string","parse":"try","keep":"yes","weight":"cast","files":"volume"}
+  },
+  "recap": {
+    "text": [
+      "VARIANT keeps JSON of any shape and is much quicker to read than JSON text. A struct is quickest and strictest, for data whose shape is well known.",
+      "Reach into the data with a colon and a path, and give the value a type: letter:crew.size::INT. Field names in VARIANT are case sensitive.",
+      "Files that are not tables (PDF, images, sound) go in a volume. Unity Catalog governs it like a table, with READ VOLUME and WRITE VOLUME.",
+      "Managed connectors also bring in documents, for example from SharePoint or Google Drive."
+    ],
+    "code": "SELECT\n  letter:ship::STRING AS ship,\n  letter:ice.thickness_cm::INT AS ice_cm\nFROM crown.harbor.letters;\n\nGRANT READ VOLUME ON VOLUME crown.harbor.drawings TO `harbor_guild`;\nLIST '/Volumes/crown/harbor/drawings/';",
+    "docs": [
+      {"name":"Semi-structured data","url":"https://docs.databricks.com/aws/en/semi-structured/"},
+      {"name":"Volumes","url":"https://docs.databricks.com/aws/en/volumes/"}
+    ]
+  }
+}

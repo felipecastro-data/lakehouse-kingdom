@@ -171,8 +171,8 @@ CREATE MATERIALIZED VIEW gold.town_sales
 TRIGGER ON UPDATE AS
 SELECT town, count(DISTINCT order_id) AS orders, count(ore) AS crates
 FROM silver.orders
-LEFT JOIN bronze.customers USING (customer)
-LATERAL VIEW OUTER explode(ores) AS ore
+LEFT JOIN bronze.customers USING (customer),
+  LATERAL explode_outer(ores) AS t(ore)
 GROUP BY town;
 ```
 

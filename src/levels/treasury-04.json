@@ -1,0 +1,216 @@
+{
+  "engine": "case",
+  "id": "treasury-04",
+  "region": "Treasury",
+  "building": "archery",
+  "title": "One law for all shelves",
+  "briefing": {
+    "story": "The masks work so well that every table shall have them. There are 60 tables now, and 10 more each month. Every one has another name for the phone number. Nobody wants to write 200 commands.",
+    "learn": "Protect data everywhere with attribute-based access control: governed tags and policies on a catalog or schema.",
+    "tips": [
+      "A tag is a label on a column or a table, such as pii = phone. Governed tags are defined once, so that everybody spells them the same.",
+      "A policy says what happens to everything that has a tag. It is attached to a catalog, a schema or a table, and works below it."
+    ]
+  },
+  "intro": "Write one law instead of 200 commands. Then see what it does with tables that don't exist yet.",
+  "goals": [
+    "Phone numbers are hidden in every table, also in new ones.",
+    "The doctors still see them, and the healers' machine too.",
+    "A new column is noticed, whatever its name is."
+  ],
+  "budget": 4,
+  "places": [
+    {
+      "id": "shelves",
+      "name": "60 tables",
+      "art": "store",
+      "at": "C",
+      "clue": {
+        "title": "Names of the phone column",
+        "table": [["Table","Column"],["citizens","phone"],["patients","tel_no"],["guilds","contact"],["...","..."]]
+      }
+    },
+    {
+      "id": "new",
+      "name": "New tables",
+      "art": "scaffold",
+      "at": "W",
+      "clue": {
+        "title": "The builder of tables",
+        "text": "I add ten tables a month to the schemas of the catalog crown. Sometimes in a schema that is new as well. I label my columns, if you tell me which labels exist."
+      }
+    },
+    {
+      "id": "doctors",
+      "name": "Healers' house",
+      "art": "home_red",
+      "at": "NE",
+      "clue": {"title":"The healers","text":"The group \"doctors\" has to call people. And our nightly machine, \"healers-job\", sends them messages."}
+    },
+    {
+      "id": "auditor",
+      "name": "The auditor",
+      "art": "tower",
+      "at": "SE",
+      "clue": {
+        "title": "The auditor",
+        "text": "I want to read one rule, and be sure that it holds everywhere. Labels that everybody spells differently are no labels."
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "where",
+      "name": "The mask is set on",
+      "options": [
+        {"id":"table","name":"Each table, by hand","cost":3,"code":"ALTER TABLE ... ALTER COLUMN ... SET MASK  -- 200 times"},
+        {"id":"schema","name":"A policy on the schema gold","cost":1,"code":"ON SCHEMA crown.gold"},
+        {"id":"catalog","name":"A policy on the catalog crown","cost":1,"code":"ON CATALOG crown"}
+      ]
+    },
+    {
+      "id": "match",
+      "name": "It finds the columns by",
+      "options": [
+        {"id":"name","name":"Their name: phone","code":"-- columns called 'phone'"},
+        {"id":"tag","name":"A governed tag","cost":1,"code":"MATCH COLUMNS has_tag_value('pii', 'phone') AS c"},
+        {"id":"free","name":"Any tag that people type","code":"-- tags: phone, Phone, tel, PII-phone ..."}
+      ]
+    },
+    {
+      "id": "tag",
+      "name": "Columns get their tag by",
+      "options": [
+        {"id":"later","name":"A person, once a year","code":"-- SET TAGS: at the yearly check"},
+        {"id":"build","name":"Whoever creates the table","cost":1,"code":"ALTER TABLE ... ALTER COLUMN tel_no SET TAGS ('pii' = 'phone')"}
+      ]
+    },
+    {
+      "id": "except",
+      "name": "It is not for",
+      "options": [
+        {"id":"nobody","name":"No exceptions","code":"TO `account users`"},
+        {"id":"doctors","name":"The doctors","code":"TO `account users` EXCEPT `doctors`"},
+        {"id":"both","name":"Doctors and healers-job","code":"TO `account users` EXCEPT `doctors`, `healers-job`"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "The law is passed",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "A clerk reads the patients, with a column tel_no",
+          "route": ["shelves","auditor"],
+          "rows": "P1 P2",
+          "outcomes": [
+            {
+              "when": {"match":"name"},
+              "text": "The numbers are there to read.",
+              "problem": "The rule looks for a column called phone, and this one is called tel_no. A tag says what a column means, whatever its name is.",
+              "rows": "P1! P2!"
+            },
+            {
+              "when": {"match":"free"},
+              "text": "The numbers are there to read.",
+              "problem": "Somebody typed \"Tel\" as a tag, and the rule asks for \"phone\". Governed tags only allow the values that were agreed on.",
+              "rows": "P1! P2!"
+            },
+            {"text":"**** 12 and **** 87."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "A doctor calls a patient",
+          "route": ["shelves","doctors"],
+          "rows": "D1",
+          "outcomes": [
+            {
+              "when": {"except":"nobody"},
+              "text": "The doctor sees **** 12.",
+              "problem": "A policy holds for everybody it names. Those who need the real value have to be excepted.",
+              "rows": "D1!"
+            },
+            {"text":"The doctor is excepted, and sees the number."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Next month",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "Ten new tables, two of them in a new schema",
+          "route": ["new","shelves","auditor"],
+          "rows": "N1 N2 N3",
+          "outcomes": [
+            {
+              "when": {"where":"table"},
+              "text": "Nobody has set a mask on them.",
+              "problem": "Masks that are set table by table are missing on every new table. A policy on the catalog holds for tables that come later.",
+              "rows": "N1! N2! N3!"
+            },
+            {
+              "when": {"where":"schema"},
+              "text": "The two tables in the new schema are open.",
+              "problem": "A policy works on everything below the place where it is attached. The new schema is beside gold, not below it.",
+              "rows": "N1 N2! N3!"
+            },
+            {
+              "when": {"tag":"later"},
+              "text": "The columns have no tag yet, and are open.",
+              "problem": "The policy finds what is tagged, and only that. The tag has to come with the table, not months later.",
+              "rows": "N1! N2! N3!"
+            },
+            {"text":"All ten are masked from the first minute, and nobody did anything."}
+          ]
+        },
+        {
+          "time": "02:00",
+          "name": "The healers' machine sends messages",
+          "route": ["shelves","doctors"],
+          "rows": "M1",
+          "outcomes": [
+            {
+              "when": {"except":"doctors"},
+              "text": "It sends to **** 12.",
+              "problem": "The job doesn't run as a doctor. It has an identity of its own, and that one has to be excepted too.",
+              "rows": "M1!"
+            },
+            {"when":{"except":"nobody"},"text":"It sends to **** 12.","problem":"The policy holds for machines too.","rows":"M1!"},
+            {"text":"The messages arrive."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "The columns all have other names. What do they have in common, and who can make sure of it?",
+    "New tables come in new schemas too. Where must the policy be, so that they are below it?",
+    "A policy on the catalog, by governed tag, tagged by whoever creates the table, except for the doctors and healers-job."
+  ],
+  "codeTitle": "The law in SQL",
+  "code": "CREATE POLICY hide_phones\n{where}\nCOLUMN MASK crown.rules.hide_phone\n{except}\nFOR TABLES\n{match}\nON COLUMN c;\n\n-- tags\n{tag}",
+  "prediction": {
+    "question": "You attach the policy to the schema gold instead of the catalog. What happens to the two tables in the new schema?",
+    "options": ["They are masked, because their columns have the tag.","They can't be created without a policy.","Their phone numbers can be read."],
+    "answer": 2,
+    "explanation": "The tag alone does nothing. It is the policy that acts on it, and only below the place where it is attached. The new schema is outside.",
+    "choices": {"where":"schema","match":"tag","tag":"build","except":"both"}
+  },
+  "recap": {
+    "text": [
+      "ABAC: tags say what the data is, policies say what follows from it. One policy on a catalog replaces hundreds of masks, and holds for later tables too.",
+      "Governed tags have fixed names and values, and permissions for who may set them.",
+      "A policy can filter rows or mask columns, for some principals and except for others. It uses the same kind of SQL function as before.",
+      "Attach policies as high as you can. Setting masks by hand is fine for a single table with a rule of its own."
+    ],
+    "code": "CREATE POLICY hide_phones\nON CATALOG crown\nCOLUMN MASK crown.rules.hide_phone\nTO `account users` EXCEPT `doctors`, `healers-job`\nFOR TABLES\nMATCH COLUMNS has_tag_value('pii', 'phone') AS c\nON COLUMN c;",
+    "docs": [
+      {"name":"ABAC","url":"https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/"},
+      {"name":"Create policies","url":"https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/policies"}
+    ]
+  }
+}

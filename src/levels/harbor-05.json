@@ -1,0 +1,206 @@
+{
+  "engine": "case",
+  "id": "harbor-05",
+  "region": "Harbor",
+  "building": "windmill",
+  "title": "The old mill's pipe",
+  "briefing": {
+    "story": "The mill keeps its deliveries in a small database with no connector. You read it from a notebook, over JDBC, and a job starts the notebook every night. Read too gently and it takes all night. Read too hard and the mill stops.",
+    "learn": "Read a database in parallel over JDBC without overloading it, and keep its password secret.",
+    "tips": [
+      "JDBC reads with one connection, unless you tell it how to split the table.",
+      "The bounds only say where to cut the table into slices. They don't leave any rows out."
+    ]
+  },
+  "intro": "The mill's table has eight million rows, and the night is short. Split the work, and press Run.",
+  "goals": ["The load is ready before six in the morning.","The mill's database keeps working.","Nobody can read the password."],
+  "budget": 5,
+  "places": [
+    {
+      "id": "db",
+      "name": "Mill database",
+      "art": "windmill",
+      "at": "W",
+      "clue": {
+        "title": "The miller",
+        "text": "My database is small. With more than 20 visitors at once it falls over, and then nobody gets flour. One visitor alone needs nine hours for the whole table."
+      }
+    },
+    {
+      "id": "table",
+      "name": "Mill table",
+      "art": "mine_south",
+      "at": "NW",
+      "clue": {
+        "title": "About the table",
+        "table": [
+          ["Column","Type","Values"],
+          ["delivery_id","INT","1 to 8,000,000, no gaps"],
+          ["town","STRING","12 towns"],
+          ["region_no","INT","1 to 5, and 90% are 3"],
+          ["updated_at","TIMESTAMP","grows with every change"]
+        ]
+      }
+    },
+    {
+      "id": "note",
+      "name": "Notebook",
+      "art": "home",
+      "at": "C",
+      "clue": {"title":"The apprentice","text":"Tomorrow I will copy your notebook to learn from it. I can read everything that is written in it."}
+    },
+    {"id":"bronze","name":"Bronze table","art":"store","at":"SE"}
+  ],
+  "controls": [
+    {
+      "id": "number",
+      "name": "Connections",
+      "options": [
+        {"id":"one","name":"1","cost":1,"code":"numPartitions = 1"},
+        {"id":"eight","name":"8","cost":1,"code":"numPartitions = 8"},
+        {"id":"many","name":"200","cost":1,"code":"numPartitions = 200"}
+      ]
+    },
+    {
+      "id": "column",
+      "name": "Split the table by",
+      "options": [
+        {"id":"id","name":"delivery_id","code":"partitionColumn = \"delivery_id\""},
+        {"id":"town","name":"town","code":"partitionColumn = \"town\""},
+        {"id":"region","name":"region_no","code":"partitionColumn = \"region_no\""}
+      ]
+    },
+    {
+      "id": "bounds",
+      "name": "Cut between",
+      "options": [
+        {"id":"small","name":"1 and 1,000","code":"lowerBound = 1, upperBound = 1000"},
+        {"id":"full","name":"Lowest and highest value","code":"lowerBound = <min>, upperBound = <max>"}
+      ]
+    },
+    {
+      "id": "rows",
+      "name": "Read each night",
+      "options": [
+        {"id":"all","name":"The whole table","cost":4,"code":"dbtable = \"deliveries\""},
+        {"id":"changed","name":"Rows changed since last time","cost":2,"code":"dbtable = \"(SELECT * FROM deliveries WHERE updated_at > :last) t\""}
+      ]
+    },
+    {
+      "id": "password",
+      "name": "Password",
+      "options": [
+        {"id":"text","name":"In the notebook","code":"password = \"flour123\""},
+        {"id":"secret","name":"In a secret scope","cost":1,"code":"password = dbutils.secrets.get(\"mill\", \"password\")"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "First night",
+      "events": [
+        {
+          "time": "02:00",
+          "name": "The notebook connects to the mill",
+          "route": ["note","db"],
+          "outcomes": [
+            {
+              "when": {"column":"town"},
+              "text": "Spark refuses the split.",
+              "problem": "The column to split by must be a number, a date or a timestamp. Spark can't cut names of towns into equal slices.",
+              "stop": true
+            },
+            {
+              "when": {"number":"many"},
+              "text": "The mill's database falls over.",
+              "problem": "200 connections at once are too many for a small database. More slices are not faster when the source can't serve them.",
+              "stop": true
+            },
+            {"when":{"number":"one"},"text":"One visitor starts reading."},
+            {"text":"Eight visitors start reading. The miller doesn't notice."}
+          ]
+        },
+        {
+          "time": "02:01",
+          "name": "Eight million rows are read",
+          "route": ["table","db","note","bronze"],
+          "rows": "1 2 3 4 5 6",
+          "outcomes": [
+            {
+              "when": {"number":"one"},
+              "text": "The load is ready at eleven in the morning.",
+              "problem": "One connection reads the whole table, row after row, and the rest of the cluster waits.",
+              "rows": "1? 2? 3? 4? 5? 6?"
+            },
+            {
+              "when": {"column":"region"},
+              "text": "Seven connections are done, and one works until ten.",
+              "problem": "90% of the rows have region 3, so one slice holds almost everything. Split by a column whose values are spread evenly.",
+              "rows": "1 2 3? 4? 5? 6?"
+            },
+            {
+              "when": {"bounds":"small"},
+              "text": "Seven connections are done, and one works until eleven.",
+              "problem": "The slices were cut between 1 and 1,000. The last slice got all the rows above that. The bounds don't filter, they only decide where to cut.",
+              "rows": "1 2 3? 4? 5? 6?"
+            },
+            {"text":"Eight equal slices are ready after 70 minutes."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Next day",
+      "events": [
+        {
+          "time": "10:00",
+          "name": "The apprentice opens the notebook",
+          "route": ["note"],
+          "outcomes": [
+            {
+              "when": {"password":"text"},
+              "text": "The apprentice knows the password now.",
+              "problem": "Everybody who can read the notebook can read the password, and so can Git. A secret scope keeps it out of the code, and shows [REDACTED] when it is printed."
+            },
+            {"text":"The apprentice sees dbutils.secrets.get, and no password."}
+          ]
+        },
+        {
+          "time": "02:00",
+          "name": "40,000 deliveries have changed",
+          "route": ["table","db","note","bronze"],
+          "rows": "7 8",
+          "outcomes": [{"when":{"rows":"all"},"text":"Eight million rows are read again, to find 40,000."},{"text":"The mill only sends the rows that changed."}]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "The miller tells you how many connections are too many, and how long one alone takes.",
+    "Look for a column that is a number and whose values are spread evenly. The bounds should cover all of it.",
+    "8 connections, split by delivery_id between its lowest and highest value, only changed rows, and the password in a secret scope."
+  ],
+  "codeTitle": "The notebook in PySpark",
+  "code": "{password}\n{number}\n{column}\n{bounds}\n{rows}\n\ndf = (spark.read.format(\"jdbc\")\n  .option(\"url\", \"jdbc:postgresql://mill/flour\")\n  .option(\"dbtable\", dbtable)\n  .option(\"user\", \"reader\")\n  .option(\"password\", password)\n  .option(\"partitionColumn\", partitionColumn)\n  .option(\"lowerBound\", lowerBound)\n  .option(\"upperBound\", upperBound)\n  .option(\"numPartitions\", numPartitions)\n  .load())",
+  "prediction": {
+    "question": "You put the password back into the notebook as text. The load runs as before. What changes the next day?",
+    "options": [
+      "Nothing, because the notebook belongs to you.",
+      "The database refuses the connection.",
+      "Everybody who can open the notebook knows the password."
+    ],
+    "answer": 2,
+    "explanation": "The load doesn't care where the password comes from. People do: notebooks are shared, copied and committed to Git. A secret scope has its own permissions.",
+    "choices": {"number":"eight","column":"id","bounds":"full","rows":"changed","password":"text"}
+  },
+  "recap": {
+    "text": [
+      "JDBC reads with one connection by default. Four options make it parallel: partitionColumn, lowerBound, upperBound and numPartitions.",
+      "The bounds set the size of the slices and never filter rows. Every row outside them goes to the first or the last slice.",
+      "More connections are not always faster, because the source has to serve them. Be careful above 50.",
+      "REST services work the same way in a notebook: read page by page, respect their limits, keep the token in a secret scope, and let a job start it. If a connector exists for the source, use that first."
+    ],
+    "code": "(spark.read.format(\"jdbc\")\n  .option(\"dbtable\", \"deliveries\")\n  .option(\"password\", dbutils.secrets.get(\"mill\", \"password\"))\n  .option(\"partitionColumn\", \"delivery_id\")\n  .option(\"lowerBound\", 1)\n  .option(\"upperBound\", 8000000)\n  .option(\"numPartitions\", 8)\n  .load())",
+    "docs": [{"name":"Query databases using JDBC","url":"https://docs.databricks.com/aws/en/connect/external-systems/jdbc"}]
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "engine": "case",
+  "id": "treasury-03",
+  "region": "Treasury",
+  "building": "tower_all",
+  "title": "Half-blind eyes",
+  "briefing": {
+    "story": "Everybody needs the same table of citizens, and nobody may see all of it. The town clerks may only see their own town, and account numbers are for the bankers.",
+    "learn": "Hide rows with a row filter and values with a column mask, so that one table shows each group what it may see.",
+    "tips": [
+      "A row filter is a function that says yes or no for each row. A column mask is a function that gives back the value or something else.",
+      "The functions can ask who is reading, and which groups that person is in."
+    ]
+  },
+  "intro": "One table, four kinds of readers. Hide what has to be hidden, without making copies.",
+  "goals": [
+    "A town clerk only sees citizens of their own town.",
+    "Only bankers see full account numbers. The others see the last four digits.",
+    "It can't be avoided by asking the table directly.",
+    "It keeps working when people change their job."
+  ],
+  "budget": 4,
+  "places": [
+    {
+      "id": "table",
+      "name": "Citizens",
+      "art": "store",
+      "at": "C",
+      "clue": {"title":"The table","table":[["name","town","account"],["Ada","Ashford","5500 1234"],["Bo","Brim","5500 8812"],["Cy","Ashford","5500 4471"]]}
+    },
+    {
+      "id": "clerk",
+      "name": "Clerk of Ashford",
+      "art": "home",
+      "at": "W",
+      "clue": {
+        "title": "The clerk of Ashford",
+        "text": "I look after Ashford. To be sure that I have the right person, I ask for the last four digits. In summer I move to Brim. Our groups are named after the towns."
+      }
+    },
+    {
+      "id": "banker",
+      "name": "The bankers",
+      "art": "vault",
+      "at": "SE",
+      "clue": {"title":"The bankers","text":"We see all towns and full numbers. Our group is \"bankers\", and it changes every month."}
+    },
+    {
+      "id": "clever",
+      "name": "A clever reader",
+      "art": "tavern",
+      "at": "NE",
+      "clue": {"title":"A clever reader","text":"When somebody gives me a view, I look where it gets its rows from. Often I can read that table as well."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "rows",
+      "name": "Rows",
+      "options": [
+        {"id":"views","name":"A view for each town","cost":2,"code":"CREATE VIEW citizens_ashford AS SELECT * FROM citizens WHERE town = 'Ashford';"},
+        {
+          "id": "copies",
+          "name": "A table for each town",
+          "cost": 3,
+          "code": "CREATE TABLE citizens_ashford AS SELECT * FROM citizens WHERE town = 'Ashford';"
+        },
+        {"id":"filter","name":"A row filter on the table","cost":1,"code":"ALTER TABLE citizens SET ROW FILTER only_own_town ON (town);"}
+      ]
+    },
+    {
+      "id": "test",
+      "name": "A row is shown if",
+      "options": [
+        {"id":"name","name":"The reader is 'ada' or 'bo'","code":"RETURN current_user() = 'ada' OR current_user() = 'bo'"},
+        {
+          "id": "group",
+          "name": "The reader is in the town's group",
+          "code": "RETURN is_account_group_member(town)\n    OR is_account_group_member('bankers')"
+        }
+      ]
+    },
+    {
+      "id": "account",
+      "name": "Account numbers",
+      "options": [
+        {"id":"drop","name":"Remove the column","code":"ALTER TABLE citizens DROP COLUMN account;"},
+        {"id":"mask","name":"A column mask","cost":1,"code":"ALTER TABLE citizens ALTER COLUMN account SET MASK hide_account;"},
+        {"id":"trust","name":"Ask people not to look","code":"COMMENT ON COLUMN citizens.account IS 'secret!';"}
+      ]
+    },
+    {
+      "id": "shows",
+      "name": "Hidden numbers look like",
+      "options": [
+        {"id":"null","name":"NULL","code":"ELSE NULL"},
+        {"id":"four","name":"**** 1234","code":"ELSE concat('**** ', right(account, 4))"},
+        {"id":"hash","name":"A hash","code":"ELSE sha2(account, 256)"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Spring",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "The clerk of Ashford looks for Cy",
+          "route": ["table","clerk"],
+          "rows": "Ada Cy",
+          "outcomes": [
+            {
+              "when": {"account":"trust"},
+              "text": "The clerk sees all account numbers.",
+              "problem": "A comment asks. It doesn't stop anybody.",
+              "rows": "Ada! Cy!"
+            },
+            {
+              "when": {"account":"drop"},
+              "text": "The column is gone, for everybody.",
+              "problem": "The clerk has no digits to check, and the bankers have lost their numbers. A mask leaves the data as it is, and changes what each reader gets.",
+              "rows": "Ada! Cy!"
+            },
+            {
+              "when": {"shows":"null"},
+              "text": "The clerk can't check the person.",
+              "problem": "With NULL, nothing is left to compare. The mask may return a part of the value.",
+              "rows": "Ada! Cy!"
+            },
+            {
+              "when": {"shows":"hash"},
+              "text": "The clerk sees \"9f86d081884c...\".",
+              "problem": "A hash is good for joining without knowing the value. A person can't compare it with the last four digits.",
+              "rows": "Ada! Cy!"
+            },
+            {"text":"Two citizens, with **** 1234 and **** 4471."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "A banker does the same",
+          "route": ["table","banker"],
+          "rows": "Ada Bo Cy",
+          "outcomes": [
+            {
+              "when": {"account":"drop"},
+              "text": "There are no numbers left.",
+              "problem": "What is dropped is dropped for everybody.",
+              "rows": "Ada! Bo! Cy!"
+            },
+            {"text":"All three citizens, with full numbers."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Summer",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "A clever reader asks the table itself",
+          "route": ["table","clever"],
+          "rows": "Bo",
+          "outcomes": [
+            {
+              "when": {"rows":"views"},
+              "text": "The reader sees everybody.",
+              "problem": "The views filter, but the table behind them doesn't. Whoever has SELECT on it walks around the view. A row filter sits on the table itself.",
+              "rows": "Ada? Bo Cy?"
+            },
+            {"when":{"rows":"copies"},"text":"The reader finds a table with an own town only."},
+            {"text":"The filter works for every query, whoever asks."}
+          ]
+        },
+        {
+          "time": "10:00",
+          "name": "The clerk of Ashford has moved to Brim",
+          "route": ["table","clerk"],
+          "rows": "Bo",
+          "outcomes": [
+            {
+              "when": {"test":"name"},
+              "text": "The clerk still sees Ashford, and new clerks see nothing.",
+              "problem": "Names in a function have to be changed with every move. Ask for the group instead, and only its members change.",
+              "rows": "Ada? Cy?"
+            },
+            {"text":"The group has changed, and so has what the clerk sees."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "Cy moves to Brim too",
+          "route": ["table","clerk"],
+          "rows": "Bo Cy",
+          "outcomes": [
+            {
+              "when": {"rows":"copies"},
+              "text": "Cy still lives in Ashford's copy.",
+              "problem": "A copy is as old as its last refresh, and there is one for every town. One table with a filter has one truth.",
+              "rows": "Bo Cy!"
+            },
+            {"text":"The row now says Brim, and the clerk of Brim sees it."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "The clerk wants the last four digits, and the bankers want everything. Which way gives both from one column?",
+    "People change jobs, and clever readers ask the table directly. Where must the filter sit, and what should it ask?",
+    "A row filter on the table, by group, a column mask, and **** with the last four digits."
+  ],
+  "codeTitle": "The table's protection in SQL",
+  "code": "-- rows\nCREATE FUNCTION only_own_town(town STRING)\n  {test};\n{rows}\n\n-- values\nCREATE FUNCTION hide_account(account STRING)\n  RETURN CASE WHEN is_account_group_member('bankers')\n    THEN account\n    {shows} END;\n{account}",
+  "prediction": {
+    "question": "You use a view for each town instead of a row filter. The clever reader has SELECT on the table behind the views. What does the reader see?",
+    "options": ["Everybody.","Only the rows of an own town.","An error: the table is protected by its views."],
+    "answer": 0,
+    "explanation": "A view only filters what goes through it. It works well when readers get the view and not the table. A row filter doesn't need that care.",
+    "choices": {"rows":"views","test":"group","account":"mask","shows":"four"}
+  },
+  "recap": {
+    "text": [
+      "A row filter decides row by row who sees what. A column mask changes a value when it is read. The stored data stays as it is.",
+      "Both are SQL functions. They usually ask is_account_group_member(), so that a change of job is a change of group.",
+      "A table has one row filter, and each column has one mask. They work for every query on the table.",
+      "A dynamic view does something similar for a curated result, but only protects those who can't read the table behind it."
+    ],
+    "code": "CREATE FUNCTION crown.rules.hide_account(account STRING)\nRETURN CASE\n  WHEN is_account_group_member('bankers') THEN account\n  ELSE concat('**** ', right(account, 4)) END;\n\nALTER TABLE crown.gold.citizens\n  ALTER COLUMN account SET MASK crown.rules.hide_account;\n\nALTER TABLE crown.gold.citizens\n  SET ROW FILTER crown.rules.only_own_town ON (town);",
+    "docs": [
+      {"name":"Row filters and column masks","url":"https://docs.databricks.com/aws/en/data-governance/unity-catalog/filters-and-masks/"},
+      {"name":"Apply them to a table","url":"https://docs.databricks.com/aws/en/data-governance/unity-catalog/filters-and-masks/manually-apply"}
+    ]
+  }
+}

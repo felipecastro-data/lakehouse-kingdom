@@ -1,0 +1,109 @@
+{
+  "engine": "case",
+  "id": "town-keep-01",
+  "region": "Town Keep",
+  "building": "home",
+  "title": "The king's ledger",
+  "briefing": {
+    "story": "The king keeps his ledger as a heap of files. People read it while others write it, nobody knows who may open it, and a mistake can't be undone. You choose how it is kept from now on.",
+    "learn": "Tell what Delta Lake does for a table, and what Unity Catalog does for the people around it.",
+    "tips": [
+      "Click a building with a \"?\" to read what it knows. That is how you find out what to choose.",
+      "Below the board are the settings. Every one needs a choice before you can press Run.",
+      "The level opens with the old way of working. Press Run first and see what goes wrong.",
+      "The same settings have to work on every day of the level, not only on the first."
+    ]
+  },
+  "intro": "This is how the ledger is kept today. Press Run and watch what goes wrong.",
+  "goals": [
+    "Readers never see half of a load.",
+    "One place decides who may read the ledger, in every workspace, and remembers who did.",
+    "A mistake found ten days later can still be undone."
+  ],
+  "budget": 5,
+  "places": [
+    {"id": "mine", "name": "Mine office", "art": "mine", "at": "W", "clue": {"title": "How loads arrive", "text": "Every morning at six we write three new pages into the ledger. It takes a while, and the queen always starts reading at the same moment. We don't keep the old notes: after a week they go into the fire."}},
+    {"id": "ledger", "name": "The ledger", "art": "store", "at": "SW", "clue": {"title": "Notes on storage", "text": "A folder of CSV or Parquet files is only files. A Delta table is Parquet files plus a transaction log: the log says which files belong to each version of the table.", "table": [["Delta setting", "Default"], ["history in the log", "30 days"], ["old data files (VACUUM)", "7 days"]]}},
+    {"id": "queen", "name": "Queen's study", "art": "castle", "at": "SE"},
+    {"id": "auditor", "name": "Royal auditor", "art": "tower", "at": "NE", "clue": {"title": "The auditor's demand", "text": "The ledger is open in two workspaces, the Keep and the Harbor office. I want one list of who may read it, the same in both, and I want to see who read it. And I check slowly. When I find a bad load, it is usually ten days old."}}
+  ],
+  "controls": [
+    {"id": "format", "name": "Keep the ledger as", "options": [
+      {"id": "csv", "name": "CSV files", "code": "USING CSV"},
+      {"id": "parquet", "name": "Parquet files", "code": "USING PARQUET"},
+      {"id": "delta", "name": "Delta table", "code": "USING DELTA"}
+    ]},
+    {"id": "guard", "name": "Who may read it", "options": [
+      {"id": "folder", "name": "Rules on the storage folder", "code": "-- access: a policy on the storage bucket"},
+      {"id": "workspace", "name": "A list in each workspace", "code": "-- access: one list in every workspace"},
+      {"id": "uc", "name": "Unity Catalog", "code": "GRANT SELECT ON TABLE crown.books.ledger TO `readers`;"}
+    ]},
+    {"id": "undo", "name": "To undo a mistake", "options": [
+      {"id": "reload", "name": "Load it all again", "cost": 1, "code": "-- undo: load every page again from the notes"},
+      {"id": "restore", "name": "RESTORE an old version", "cost": 1, "code": "RESTORE TABLE crown.books.ledger TO VERSION AS OF 12;"},
+      {"id": "copies", "name": "30 nightly full copies", "cost": 8, "code": "-- undo: put back one of the nightly copies"}
+    ]},
+    {"id": "keep", "name": "Keep old data files", "options": [
+      {"id": "none", "name": "0 days", "code": "'delta.deletedFileRetentionDuration' = '0 days'"},
+      {"id": "week", "name": "7 days", "cost": 1, "code": "'delta.deletedFileRetentionDuration' = '7 days'"},
+      {"id": "month", "name": "30 days", "cost": 3, "code": "'delta.deletedFileRetentionDuration' = '30 days'"}
+    ]}
+  ],
+  "start": {"format": "csv", "guard": "folder", "undo": "reload", "keep": "week"},
+  "days": [
+    {"name": "Monday", "events": [
+      {"time": "06:00", "name": "Three pages are written while the queen reads", "route": ["mine", "ledger", "queen"], "rows": "1 2 3", "outcomes": [
+        {"when": {"format": "delta"}, "text": "The queen reads the last complete version. The new pages show up together, when the load is done."},
+        {"rows": "1 2 3x", "text": "The queen counts two pages of three.", "problem": "A folder has no transactions, so a reader sees every file as soon as it lands. The queen read a load that was only half written."}
+      ]},
+      {"time": "11:00", "name": "The auditor asks who may read the ledger", "route": ["ledger", "auditor"], "outcomes": [
+        {"when": {"guard": "uc"}, "rows": "ok", "text": "One list for both workspaces, and a log of every read."},
+        {"when": {"guard": "workspace"}, "rows": "A B?", "text": "Two lists, and they disagree.", "problem": "Each workspace keeps its own list. A reader who was removed in the Keep can still read in the Harbor office."},
+        {"rows": "A?", "text": "The folder says which machines may open it, not which people.", "problem": "Rules on a storage folder know nothing about tables, people or groups, so nobody can tell the auditor who read the ledger."}
+      ]}
+    ]},
+    {"name": "Ten days later", "events": [
+      {"time": "06:00", "name": "The writer falls ill halfway through a load", "route": ["mine", "ledger"], "rows": "7 8 9", "outcomes": [
+        {"when": {"format": "delta"}, "rows": "", "text": "The load never committed, so the table looks as if it had not started. The next try writes all three pages."},
+        {"rows": "7 7? 8 9", "text": "The load is repeated, and page 7 is there twice.", "problem": "The failed load left a file behind, and nothing marks it as unfinished. After the second try page 7 counts double."}
+      ]},
+      {"time": "15:00", "name": "The auditor finds a bad load from ten days ago", "route": ["auditor", "ledger"], "rows": "", "outcomes": [
+        {"when": {"undo": "copies"}, "rows": "1 2 3", "text": "The copy from that night is put back."},
+        {"when": {"undo": "reload"}, "rows": "1x 2x", "text": "The mine burned those notes.", "problem": "Loading again needs the source, and the mine only keeps its notes for a week."},
+        {"when": {"undo": "restore", "format": "!delta"}, "rows": "1x 2x", "text": "There is no version to go back to.", "problem": "RESTORE needs the transaction log of a Delta table. Plain files have no versions."},
+        {"when": {"undo": "restore", "keep": "none|week"}, "rows": "1x 2x", "text": "The log still lists the version, but its files are gone.", "problem": "VACUUM already deleted the data files of that version. The history alone can't bring rows back."},
+        {"rows": "1 2 3", "text": "The table goes back to the version before the bad load."}
+      ]}
+    ]}
+  ],
+  "hints": [
+    "A reader who sees half a load, and a load that breaks halfway, are the same problem: the files have no transactions.",
+    "RESTORE needs two things: the log entry of the old version, and its data files. The ledger's notes say how long each is kept.",
+    "Use a Delta table, governed by Unity Catalog, with RESTORE and old files kept for 30 days."
+  ],
+  "codeTitle": "The ledger in SQL",
+  "code": "CREATE TABLE crown.books.ledger (page INT, amount DECIMAL(10,2))\n{format}\nTBLPROPERTIES ({keep});\n\n{guard}\n\n{undo}",
+  "prediction": {
+    "question": "You keep old data files for 7 days instead of 30, and change nothing else. What happens when the auditor finds the bad load from ten days ago?",
+    "options": [
+      "RESTORE works, because the log keeps 30 days of history.",
+      "RESTORE fails, because the old data files are gone.",
+      "RESTORE brings back only the pages of the last 7 days."
+    ],
+    "answer": 1,
+    "explanation": "The log and the data files have their own time limits. The log still knows version 12, but VACUUM removed the files it points to.",
+    "choices": {"format": "delta", "guard": "uc", "undo": "restore", "keep": "week"}
+  },
+  "recap": {
+    "text": [
+      "Delta Lake adds a transaction log to Parquet files. That gives you ACID transactions (readers never see half a load) and time travel (every commit is a version you can query or restore).",
+      "Unity Catalog governs the tables of every workspace attached to it, in one place: permissions, audit logs and lineage.",
+      "Time travel is not a backup. It reaches back only as far as the old data files are kept: 7 days by default."
+    ],
+    "code": "DESCRIBE HISTORY crown.books.ledger;\nSELECT * FROM crown.books.ledger VERSION AS OF 12;\nRESTORE TABLE crown.books.ledger TO VERSION AS OF 12;",
+    "docs": [
+      {"name": "Table history and time travel", "url": "https://docs.databricks.com/aws/en/delta/history"},
+      {"name": "What is Unity Catalog?", "url": "https://docs.databricks.com/aws/en/data-governance/unity-catalog/"}
+    ]
+  }
+}

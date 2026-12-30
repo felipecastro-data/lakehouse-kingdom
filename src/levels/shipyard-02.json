@@ -1,0 +1,226 @@
+{
+  "engine": "case",
+  "id": "shipyard-02",
+  "region": "Shipyard",
+  "building": "distinct",
+  "title": "One plan, three slipways",
+  "briefing": {
+    "story": "The same ship is built three times: in dev, in test and in prod. Until now there were three copies of the plan, and they are no longer the same. Now there will be one plan, with a few words that change.",
+    "learn": "Use the variables and targets of a Declarative Automation Bundle, so that one codebase fits dev, test and prod.",
+    "tips": [
+      "A bundle describes jobs and pipelines in YAML files. A target is a place where it is deployed, such as dev or prod.",
+      "A variable has a default, and each target can give it another value.",
+      "Settings of a target win over the ones at the top."
+    ]
+  },
+  "intro": "Write the plan once. The three slipways need different catalogs, sizes and schedules.",
+  "goals": ["The same files are used for dev, test and prod.","Dev never writes in prod's catalog.","Prod is big enough for a full day, and dev stays cheap."],
+  "budget": 7,
+  "places": [
+    {
+      "id": "plan",
+      "name": "The plan",
+      "art": "home",
+      "at": "C",
+      "clue": {
+        "title": "databricks.yml",
+        "code": "bundle:\n  name: ore\nvariables:\n  catalog: ...\n  size: ...\ntargets:\n  dev:  { default: true }\n  test: ...\n  prod: ..."
+      }
+    },
+    {
+      "id": "dev",
+      "name": "Slipway dev",
+      "art": "scaffold",
+      "at": "W",
+      "clue": {
+        "title": "Ada and Bo",
+        "text": "We both deploy to dev, on the same day. We only need a handful of rows, and please no night runs: we forget them, and they cost money."
+      }
+    },
+    {
+      "id": "test",
+      "name": "Slipway test",
+      "art": "almost",
+      "at": "SW",
+      "clue": {"title":"The test","text":"I use the catalog ore_test. Everything else should be as in prod, or the test says nothing."}
+    },
+    {
+      "id": "prod",
+      "name": "Slipway prod",
+      "art": "ship",
+      "at": "SE",
+      "clue": {"title":"The harbor","text":"My catalog is ore_prod. The full day needs a Large warehouse. I run every night at two."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "files",
+      "name": "Files",
+      "options": [
+        {"id":"copies","name":"A copy for each target","cost":3,"code":"# dev.yml, test.yml, prod.yml"},
+        {"id":"one","name":"One bundle, three targets","cost":1,"code":"# one databricks.yml"}
+      ]
+    },
+    {
+      "id": "catalog",
+      "name": "Catalog in the code",
+      "options": [{"id":"fixed","name":"ore_prod","code":"catalog: ore_prod"},{"id":"var","name":"${var.catalog}","code":"catalog: ${var.catalog}"}]
+    },
+    {
+      "id": "default",
+      "name": "Default of the variable",
+      "options": [
+        {"id":"prod","name":"ore_prod","code":"default: ore_prod"},
+        {"id":"dev","name":"ore_dev","code":"default: ore_dev"},
+        {"id":"none","name":"No default","code":"description: no default, so every target must set it"}
+      ]
+    },
+    {
+      "id": "override",
+      "name": "Targets that set the catalog",
+      "options": [
+        {"id":"prod","name":"Only prod","code":"prod: { variables: { catalog: ore_prod } }"},
+        {"id":"both","name":"test and prod","code":"test: { variables: { catalog: ore_test } }\n  prod: { variables: { catalog: ore_prod } }"}
+      ]
+    },
+    {
+      "id": "size",
+      "name": "Warehouse size",
+      "options": [
+        {"id":"small","name":"Small for all","cost":1,"code":"size: Small"},
+        {"id":"large","name":"Large for all","cost":6,"code":"size: Large"},
+        {"id":"var","name":"Small, and Large in test and prod","cost":3,"code":"size: Small  # test, prod: size: Large"}
+      ]
+    },
+    {
+      "id": "mode",
+      "name": "Dev is deployed as",
+      "options": [{"id":"none","name":"Like any other","code":"dev: { }"},{"id":"development","name":"mode: development","code":"dev: { mode: development }"}]
+    }
+  ],
+  "days": [
+    {
+      "name": "First deployment",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "Dev is deployed and run",
+          "route": ["plan","dev"],
+          "rows": "D1 D2",
+          "outcomes": [
+            {
+              "when": {"catalog":"fixed"},
+              "text": "Dev has written into ore_prod.",
+              "problem": "The catalog's name is written into the code, so every target uses it. A variable lets each target choose.",
+              "rows": "D1! D2!"
+            },
+            {
+              "when": {"default":"prod"},
+              "text": "Dev has written into ore_prod.",
+              "problem": "Dev doesn't set the variable, so it gets the default. A default should be the harmless value.",
+              "rows": "D1! D2!"
+            },
+            {
+              "when": {"default":"none"},
+              "text": "The deployment to dev is refused.",
+              "problem": "The variable has no value: there is no default, and dev doesn't set one.",
+              "rows": "D1x D2x"
+            },
+            {"text":"Dev writes to ore_dev."}
+          ]
+        },
+        {
+          "time": "14:00",
+          "name": "Prod is deployed and run",
+          "route": ["plan","prod"],
+          "rows": "P1 P2",
+          "outcomes": [
+            {
+              "when": {"size":"small"},
+              "text": "The run takes until noon.",
+              "problem": "A Small warehouse is right for a handful of rows. A full day needs more, so the size has to depend on the target.",
+              "rows": "P1? P2?"
+            },
+            {"text":"The full day is ready in 40 minutes."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A week later",
+      "events": [
+        {
+          "time": "10:00",
+          "name": "Test is deployed",
+          "route": ["plan","test"],
+          "rows": "T1 T2",
+          "outcomes": [
+            {
+              "when": {"override":"prod"},
+              "text": "The test wrote into ore_dev, over Ada's rows.",
+              "problem": "Test doesn't set the catalog, so it gets the default. Each target that differs from the default needs its own value.",
+              "rows": "T1! T2!"
+            },
+            {"text":"The test writes to ore_test."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "Bo deploys to dev, an hour after Ada",
+          "route": ["plan","dev"],
+          "rows": "B1",
+          "outcomes": [
+            {
+              "when": {"mode":"none"},
+              "text": "Bo's job has replaced Ada's, and it runs at night too.",
+              "problem": "Both deployments have the same names. mode: development puts [dev ada] or [dev bo] before every name, and pauses the schedules.",
+              "rows": "B1!"
+            },
+            {"text":"There is a [dev ada] ore and a [dev bo] ore, and no schedule runs."}
+          ]
+        },
+        {
+          "time": "16:00",
+          "name": "A new column goes to all three",
+          "route": ["plan","prod"],
+          "rows": "P3",
+          "outcomes": [
+            {
+              "when": {"files":"copies"},
+              "text": "Prod didn't get it.",
+              "problem": "Three copies of the plan have to be changed three times. Somebody forgot the third.",
+              "rows": "P3x"
+            },
+            {"text":"One change, deployed three times."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Dev sets nothing itself. Which default does no harm there?",
+    "A target that needs another value than the default has to say so. There are two of them for the catalog.",
+    "One bundle, ${var.catalog} with ore_dev as default, set in test and prod, Large only in test and prod, and mode: development."
+  ],
+  "codeTitle": "databricks.yml",
+  "code": "{files}\nvariables:\n  catalog:\n    {default}\n\nresources:\n  pipelines:\n    ore:\n      {catalog}\n      # warehouse\n      {size}\n\ntargets:\n  {mode}\n  {override}",
+  "prediction": {
+    "question": "You only set the catalog for prod. The default is ore_dev. Where does the test write?",
+    "options": ["ore_test","ore_dev","Nowhere, because the deployment is refused."],
+    "answer": 1,
+    "explanation": "A target that doesn't set a variable gets the default. Nothing fails, so it is easy to miss.",
+    "choices": {"files":"one","catalog":"var","default":"dev","override":"prod","size":"var","mode":"development"}
+  },
+  "recap": {
+    "text": [
+      "One bundle holds the code and the settings. Targets describe what is different in dev, test and prod, and variables carry those differences into the files.",
+      "A value is looked up in this order: --var on the command line, then the environment (BUNDLE_VAR_catalog), then the variables of the target, then the default.",
+      "mode: development puts your name before every resource and pauses schedules and triggers, so that people can share one workspace."
+    ],
+    "code": "variables:\n  catalog:\n    default: ore_dev\n\ntargets:\n  dev:\n    default: true\n    mode: development\n  test:\n    variables: { catalog: ore_test }\n  prod:\n    mode: production\n    variables: { catalog: ore_prod }",
+    "docs": [
+      {"name":"Bundle variables","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/variables"},
+      {"name":"Deployment modes","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes"}
+    ]
+  }
+}

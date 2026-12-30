@@ -187,7 +187,10 @@ export function medallionCode(level: Level, round: Round, build: Build): CodeLin
   if (wrapped) lines.push({ text: '  FROM silver.orders' });
   lines.push(joining.ready ? { text: `${wrapped ? '  ' : ''}${how.toUpperCase()} JOIN ${customers.table} USING (${on})`, plot: joining.plot } : unset(joining, '--'));
   if (wrapped) lines.push({ text: `${wrapped[1]})`, plot: at });
-  if (middle?.op.type === 'explode') lines.push({ text: `LATERAL VIEW ${middle.op.outer ? 'OUTER ' : ''}explode(${middle.op.column}) AS ${middle.op.as}`, plot: middle.plot });
+  if (middle?.op.type === 'explode') {
+    const joined = lines.pop()!;
+    lines.push({ ...joined, text: `${joined.text},` }, { text: `  LATERAL ${middle.op.outer ? 'explode_outer' : 'explode'}(${middle.op.column}) AS t(${middle.op.as})`, plot: middle.plot });
+  }
   lines.push({ text: `GROUP BY ${by};`, plot: desk.plot });
   return lines;
 }

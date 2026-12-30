@@ -1,0 +1,222 @@
+{
+  "engine": "case",
+  "id": "volcano-04",
+  "region": "Volcano",
+  "building": "vault",
+  "title": "The endless shelves",
+  "briefing": {
+    "story": "The archive of orders has grown to four billion rows. A question about one customer walks along every shelf. How should the rows be sorted, and who keeps the shelves tidy?",
+    "learn": "Understand liquid clustering and predictive optimization, and when they replace partitions and maintenance jobs.",
+    "tips": [
+      "Delta knows the lowest and highest value of the columns in each file. When the rows are well sorted, a query can skip most files.",
+      "OPTIMIZE joins small files and sorts rows. VACUUM deletes files that no version needs any more."
+    ]
+  },
+  "intro": "Choose how the shelves are sorted and who looks after them. The questions will change.",
+  "goals": [
+    "A question about one customer reads only a few files.",
+    "It stays that way when people start to ask other questions.",
+    "Nobody has to run maintenance by hand."
+  ],
+  "budget": 3,
+  "places": [
+    {
+      "id": "ask",
+      "name": "Reading room",
+      "art": "tavern",
+      "at": "W",
+      "clue": {
+        "title": "What people ask",
+        "text": "Nine out of ten questions are about one customer. We have four million customers. Lately, some of us have begun to ask about one kind of ore instead."
+      }
+    },
+    {
+      "id": "store",
+      "name": "Archive",
+      "art": "vault",
+      "at": "C",
+      "clue": {
+        "title": "The table",
+        "table": [["orders",""],["Rows","4 billion"],["Customers","4 million"],["Days","1,800"],["New rows","every minute, a few"]]
+      }
+    },
+    {
+      "id": "keeper",
+      "name": "Shelf keeper",
+      "art": "home",
+      "at": "SE",
+      "clue": {
+        "title": "The shelf keeper",
+        "text": "Predictive optimization runs OPTIMIZE, VACUUM and ANALYZE when they are worth it, for managed tables of Unity Catalog. A table outside, with its own location, is yours to look after."
+      }
+    },
+    {
+      "id": "bill",
+      "name": "Storage bill",
+      "art": "market",
+      "at": "NE",
+      "clue": {"title":"The bill","text":"Every change writes new files. The old ones stay, and you pay for them, until VACUUM removes them."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "layout",
+      "name": "Sort the rows by",
+      "options": [
+        {"id":"day","name":"Partitions by day","code":"PARTITIONED BY (day)"},
+        {"id":"customer","name":"Partitions by customer","code":"PARTITIONED BY (customer_id)"},
+        {"id":"fixed","name":"Clustering by customer","code":"CLUSTER BY (customer_id)"},
+        {"id":"auto","name":"Clustering, automatic","code":"CLUSTER BY AUTO"}
+      ]
+    },
+    {
+      "id": "kind",
+      "name": "The table is",
+      "options": [
+        {"id":"external","name":"External, at our own path","code":"LOCATION 's3://crown-archive/orders'"},
+        {"id":"managed","name":"Managed","code":"-- managed: no LOCATION"}
+      ]
+    },
+    {
+      "id": "care",
+      "name": "Maintenance",
+      "options": [
+        {"id":"none","name":"None","code":"-- nothing"},
+        {"id":"job","name":"A job runs OPTIMIZE nightly","cost":3,"code":"OPTIMIZE crown.gold.orders;  -- every night, in a job"},
+        {"id":"predictive","name":"Predictive optimization","cost":2,"code":"ALTER SCHEMA crown.gold ENABLE PREDICTIVE OPTIMIZATION;"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "This year",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "All orders of customer 77",
+          "route": ["ask","store"],
+          "rows": "Q1",
+          "outcomes": [
+            {
+              "when": {"layout":"day"},
+              "text": "The question opens files in all 1,800 partitions.",
+              "problem": "The table is split by day, and the question doesn't name a day. Nothing can be skipped.",
+              "rows": "Q1?"
+            },
+            {
+              "when": {"layout":"customer"},
+              "text": "The table has four million folders with tiny files.",
+              "problem": "A partition for each customer gives far too many small ones. Partitions only suit columns with few values, and much data for each. Clustering has no such limit.",
+              "rows": "Q1?"
+            },
+            {"text":"Customer 77 is in 3 files. The other 40,000 are skipped."}
+          ]
+        },
+        {
+          "time": "18:00",
+          "name": "A few new rows every minute, all day",
+          "route": ["store","keeper"],
+          "rows": "N1 N2 N3",
+          "outcomes": [
+            {
+              "when": {"care":"none"},
+              "text": "1,440 small, unsorted files a day.",
+              "problem": "Clustering is done by OPTIMIZE. Without it, the new rows lie around unsorted in many small files.",
+              "rows": "N1? N2? N3?"
+            },
+            {
+              "when": {"care":"predictive","kind":"external"},
+              "text": "Nobody comes.",
+              "problem": "Predictive optimization only looks after managed tables of Unity Catalog. This one is external.",
+              "rows": "N1? N2? N3?"
+            },
+            {"text":"The small files are joined and sorted."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Next year",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "Now most people ask about one kind of ore",
+          "route": ["ask","store"],
+          "rows": "Q2",
+          "outcomes": [
+            {
+              "when": {"layout":"fixed"},
+              "text": "Every question reads the whole table.",
+              "problem": "The rows are sorted by customer, and the questions name an ore. Somebody would have to notice, and change the key with ALTER TABLE. Automatic clustering learns the keys from the questions.",
+              "rows": "Q2?"
+            },
+            {
+              "when": {"layout":"auto","care":"!predictive"},
+              "text": "The table is not sorted by ore.",
+              "problem": "CLUSTER BY AUTO chooses its keys with predictive optimization. Without that, nobody chooses them.",
+              "rows": "Q2?"
+            },
+            {
+              "when": {"layout":"auto","kind":"external"},
+              "text": "The table is not sorted by ore.",
+              "problem": "Automatic clustering needs a managed table.",
+              "rows": "Q2?"
+            },
+            {
+              "when": {"layout":"day|customer"},
+              "text": "The partitions don't help here either.",
+              "problem": "Changing the partitions means writing four billion rows again. Clustering keys can be changed without that.",
+              "rows": "Q2?"
+            },
+            {"text":"The keys were changed from customer to ore some weeks ago. Only a few files are read."}
+          ]
+        },
+        {
+          "time": "12:00",
+          "name": "The storage bill arrives",
+          "route": ["bill","store"],
+          "outcomes": [
+            {
+              "when": {"care":"job"},
+              "text": "Three quarters of the files are not used by anybody.",
+              "problem": "OPTIMIZE writes new, sorted files and leaves the old ones behind. Without VACUUM they stay on the bill."
+            },
+            {"when":{"care":"none"},"text":"Millions of small and old files.","problem":"Nobody joins small files, and nobody deletes the old ones."},
+            {
+              "when": {"care":"predictive","kind":"external"},
+              "text": "Millions of small and old files.",
+              "problem": "Predictive optimization never came to this table, because it is external."
+            },
+            {"text":"VACUUM ran when it was worth it. The bill is small."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Four million customers: too many for partitions. Which way of sorting has no limit like that?",
+    "Read what the shelf keeper says about tables outside.",
+    "Automatic clustering, a managed table, and predictive optimization."
+  ],
+  "codeTitle": "The archive in SQL",
+  "code": "CREATE TABLE crown.gold.orders (\n  order_id BIGINT, customer_id INT, ore STRING, day DATE)\n{layout}\n{kind};\n\n-- maintenance\n{care}",
+  "prediction": {
+    "question": "You cluster by customer_id yourself, instead of automatically. What happens when people start to ask about ores?",
+    "options": ["The keys follow the questions.","The questions fail, because ore is not a key.","The questions work, but read almost everything."],
+    "answer": 2,
+    "explanation": "Clustering never changes a result, only how many files are read. You could change the key with ALTER TABLE … CLUSTER BY (ore), and OPTIMIZE FULL would sort the old rows too.",
+    "choices": {"layout":"fixed","kind":"managed","care":"predictive"}
+  },
+  "recap": {
+    "text": [
+      "Liquid clustering sorts the rows by keys, so that queries can skip files. It replaces partitions and ZORDER, suits columns with many values, and its keys can be changed without writing the table again.",
+      "New rows are sorted when OPTIMIZE runs. After a change of keys, OPTIMIZE FULL sorts the old ones too.",
+      "Predictive optimization runs OPTIMIZE, VACUUM and ANALYZE for managed tables by itself. CLUSTER BY AUTO needs it, and also chooses the keys."
+    ],
+    "code": "CREATE TABLE crown.gold.orders (...) CLUSTER BY AUTO;\n\n-- choose the keys yourself, and change them later\nALTER TABLE crown.gold.orders CLUSTER BY (ore, day);\nOPTIMIZE crown.gold.orders FULL;\n\nDESCRIBE DETAIL crown.gold.orders;  -- clusteringColumns",
+    "docs": [
+      {"name":"Liquid clustering","url":"https://docs.databricks.com/aws/en/delta/clustering"},
+      {"name":"Predictive optimization","url":"https://docs.databricks.com/aws/en/optimizations/predictive-optimization"}
+    ]
+  }
+}

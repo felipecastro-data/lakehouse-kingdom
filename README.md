@@ -1,14 +1,20 @@
 # Lakehouse Kingdom
 
-**Learn data engineering by building pipelines that break, and finding out why.**
+**Learn data engineering by running things that break, and finding out why.**
 
-A medieval browser game for people studying for the Databricks Certified Data Engineer Associate exam. Ore comes out of the bronze mine as raw rows. You choose the workshops it passes through. The silver store only accepts clean data.
+A medieval browser game for people studying for the Databricks Certified Data Engineer Associate exam. Seven regions, one for each section of the exam, with 40 levels.
+
+![The island with its seven regions](docs/images/island.png)
+
+In the Marketplace, ore comes out of the bronze mine as raw rows. You choose the workshops it passes through. The silver store only accepts clean data.
 
 ![A pipeline runs tomorrow's shipment, and the silver store refuses three orders](docs/images/play.gif)
 
 There are no quizzes to click through. You drag stations onto the road, press Run and watch every row. When a row is lost or damaged, the game shows which one, and which station did it.
 
-> **Status:** early. The Marketplace is playable from start to finish, seven levels and a boss, with a level path, art, animation and sound. The [roadmap](#roadmap) shows what comes next.
+In the other six regions you read the clues at each building, choose the settings, and watch a day go by. A week later the same settings have to work again.
+
+![A bad night at the Clock Tower: the settings that worked on a quiet night fail](docs/images/case.png)
 
 ## Play it
 
@@ -21,7 +27,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173. [How to play](docs/HOW_TO_PLAY.md) explains the rest.
 
 ## How it teaches
 
@@ -29,7 +35,7 @@ Then open http://localhost:5173.
 
 ![Following order 202 through the pipeline, up to the station that turned its price into NULL](docs/images/follow-a-row.png)
 
-**Your first pipeline is already wrong.** The level opens with a workshop that silver keeps refusing. Your first click is Run.
+**Your first pipeline is already wrong.** The Marketplace opens with a workshop that silver keeps refusing. Your first click is Run.
 
 ![The opening pipeline: one order reaches the silver store without a price and is refused](docs/images/round-1-refused.png)
 
@@ -52,6 +58,8 @@ So an automated level checker plays every possible pipeline and lists the ones t
 | Still work tomorrow | 19 (1.7%) |
 | Also fit the credit budget | 3 |
 
+In every level, fewer than 1 in 20 choices win. In the levels with settings, the checker also makes sure that some choices work on the first day only.
+
 The game simulates Spark instead of running it. To check the simulation, all 1,100 pipelines were also run on both shipments in Apache Spark 4.1.4. All 2,200 results matched: the same rows, the same types and the same failed runs.
 
 ## How it is built
@@ -60,7 +68,9 @@ TypeScript, [Vite](https://vite.dev) and [Phaser](https://phaser.io). It is a st
 
 | File | What it does |
 |---|---|
-| [`src/levels/`](src/levels) | Levels as JSON: data, stations, goals and expected output |
+| [`src/levels/`](src/levels) | Levels as JSON: data, stations, clues, settings and what they lead to |
+| [`src/case.ts`](src/case.ts) | Plays a day of events with the chosen settings, and tries every choice |
+| [`src/case-board.ts`](src/case-board.ts) | The page around the board for those levels |
 | [`src/simulation.ts`](src/simulation.ts) | Runs a pipeline, records every step and finds what went wrong where |
 | [`src/tuning.ts`](src/tuning.ts) | Works out how long a run takes with the chosen Spark settings |
 | [`src/gold.ts`](src/gold.ts) | Replays a day of new rows, refreshes and questions for views, materialized views, streaming tables and tables |
@@ -72,7 +82,7 @@ TypeScript, [Vite](https://vite.dev) and [Phaser](https://phaser.io). It is a st
 | [`src/progress.ts`](src/progress.ts) | Saves stars in the browser, or in a file |
 | [`src/sound.ts`](src/sound.ts) | Makes every sound in the browser, without audio files |
 | [`art/render.py`](art/render.py) | Renders the 3D models to 2D images with Blender |
-| [`src/game.ts`](src/game.ts) | The page around the board: building, run controls, data and code |
+| [`src/game.ts`](src/game.ts) | The maps, and the page around the board of the Marketplace |
 
 The simulation knows nothing about the screen. It works out the whole run first, and the board plays the recording back. That is why you can pause, step back or jump to the problem.
 
@@ -81,24 +91,19 @@ npm test        # simulation, playback and the level checker
 npm run build   # type-check and build the static site into dist/
 ```
 
-## Roadmap
+## The island
 
-- [x] Isometric board
-- [x] Marketplace level 1: clean bronze into silver
-- [x] Level 1's art, animation and sound
-- [x] Marketplace level 2: joins and unions, with stars, hints and a recap
-- [x] Start menu and instructions for every level
-- [x] Marketplace level 3: columns, rows and structures
-- [x] Marketplace level 4: deduplication and aggregation, and saved progress
-- [x] Marketplace level 5: tuning, with a clock, workers and a time model
-- [x] Marketplace level 6: gold objects, with a counter per customer and a clock
-- [x] Marketplace level 7: data quality rules, with a report and a third day
-- [x] The Marketplace boss: the full pipeline, from bronze to gold
-- [x] The Marketplace as a winding path of levels
-- [ ] Island map, and the same finish everywhere
-- [ ] Six more regions, one for each other section of the exam
+| Region | Exam section | Levels |
+|---|---|---|
+| Town Keep | Databricks Intelligence Platform, 6% | 2 and a boss |
+| The Harbor | Data Ingestion and Loading, 21% | 7 and a boss |
+| The Marketplace | Data Transformation and Modeling, 22% | 7 and a boss |
+| The Clock Tower | Working with Lakeflow Jobs, 16% | 4 and a boss |
+| The Shipyard | Implementing CI/CD, 10% | 4 and a boss |
+| The Volcano | Troubleshooting, Monitoring, and Optimization, 10% | 5 and a boss |
+| The Treasury | Governance and Security, 15% | 4 and a boss |
 
-The full plan is in [GAME_BRIEF.md](GAME_BRIEF.md). The [level 1 design notes](docs/levels/marketplace-01.md) contain the solution.
+One level for each objective of the August 2026 exam guide. The full plan is in [GAME_BRIEF.md](GAME_BRIEF.md). The [level designs](docs/levels) contain the solutions.
 
 ## Credits
 

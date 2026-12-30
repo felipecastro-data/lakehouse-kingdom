@@ -1,0 +1,243 @@
+{
+  "engine": "case",
+  "id": "clock-tower-02",
+  "region": "Clock Tower",
+  "building": "forge",
+  "title": "The order of the wheels",
+  "briefing": {
+    "story": "Four wheels turn every night: a notebook loads files, a pipeline refines them, a query builds the totals and a dashboard shows them to the king. Someone has set them all to start at the same time.",
+    "learn": "Choose task types and connect them in the right order, so that nothing starts too early or waits for no reason.",
+    "tips": [
+      "The roads of a job are its dependencies. A task starts when all the tasks it depends on are done.",
+      "Tasks with no road between them run at the same time."
+    ]
+  },
+  "intro": "Here is the job as it is now. Every task starts at one o'clock. Press Run and see what the king gets.",
+  "goals": ["The king's dashboard shows last night's orders.","The archive copy doesn't hold up the king.","Every task uses the type made for its work."],
+  "budget": 5,
+  "places": [
+    {
+      "id": "ingest",
+      "name": "Load files",
+      "art": "mine",
+      "at": "W",
+      "clue": {"title":"Task 1: load","text":"A notebook in Python that calls a service, and writes to bronze. It is ready after 30 minutes."}
+    },
+    {
+      "id": "refine",
+      "name": "Refine",
+      "art": "forge",
+      "at": "SW",
+      "clue": {
+        "title": "Task 2: refine",
+        "text": "Three streaming tables and their expectations, written in SQL as one declarative pipeline. A pipeline knows the order of its own tables. It needs all of bronze."
+      }
+    },
+    {
+      "id": "totals",
+      "name": "Totals",
+      "art": "union",
+      "at": "C",
+      "clue": {"title":"Task 3: totals","text":"One SQL statement over silver. Whoever pays wants it on a SQL warehouse, where SQL is cheapest."}
+    },
+    {
+      "id": "king",
+      "name": "King's dashboard",
+      "art": "castle",
+      "at": "NE",
+      "clue": {
+        "title": "The king",
+        "text": "I look at 06:00. The dashboard has a picture stored in it, and shows the old one until somebody refreshes it. My advisers want it in their mail."
+      }
+    },
+    {
+      "id": "archive",
+      "name": "Archive copy",
+      "art": "vault",
+      "at": "SE",
+      "clue": {"title":"Task 5: archive","text":"I copy bronze to the archive. It takes four hours, and nobody waits for it."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "refine",
+      "name": "Refine starts after",
+      "options": [{"id":"nothing","name":"Nothing","code":"depends_on: []"},{"id":"load","name":"Load files","code":"depends_on: [load_files]"}]
+    },
+    {
+      "id": "refineas",
+      "name": "Refine is a",
+      "options": [
+        {"id":"pipeline","name":"Pipeline task","cost":2,"code":"pipeline_task: { pipeline_id: refine }"},
+        {"id":"notebook","name":"Notebook, table by table","cost":3,"code":"notebook_task: { notebook_path: refine }"}
+      ]
+    },
+    {
+      "id": "totals",
+      "name": "Totals start after",
+      "options": [
+        {"id":"load","name":"Load files","code":"depends_on: [load_files]"},
+        {"id":"refine","name":"Refine","code":"depends_on: [refine]"},
+        {"id":"archive","name":"Archive copy","code":"depends_on: [archive]"}
+      ]
+    },
+    {
+      "id": "totalsas",
+      "name": "Totals are a",
+      "options": [
+        {"id":"sql","name":"SQL query task","cost":1,"code":"sql_task: { query, warehouse_id }"},
+        {"id":"notebook","name":"Notebook on a cluster","cost":3,"code":"notebook_task: { notebook_path: totals }"}
+      ]
+    },
+    {
+      "id": "king",
+      "name": "Dashboard after totals",
+      "options": [
+        {"id":"open","name":"The king opens it","code":"# no task for the dashboard"},
+        {"id":"task","name":"Dashboard task","cost":1,"code":"dashboard_task: { dashboard_id, subscription }"}
+      ]
+    },
+    {
+      "id": "archive",
+      "name": "Archive starts after",
+      "options": [
+        {"id":"load","name":"Load files","code":"depends_on: [load_files]"},
+        {"id":"king","name":"Refine and totals","code":"depends_on: [refine, totals]"}
+      ]
+    }
+  ],
+  "start": {"refine":"nothing","refineas":"notebook","totals":"load","totalsas":"notebook","king":"open","archive":"king"},
+  "days": [
+    {
+      "name": "Tuesday",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "The files are loaded",
+          "route": ["ingest","refine"],
+          "rows": "1 2 3",
+          "outcomes": [
+            {
+              "when": {"refine":"nothing"},
+              "text": "Refine started at the same time, and saw only one order.",
+              "problem": "No road leads from the load to refine, so both start together. Refine is done before the files are there.",
+              "rows": "1 2x 3x"
+            },
+            {"text":"Refine waits for the load, and sees all of bronze."}
+          ]
+        },
+        {
+          "time": "02:30",
+          "name": "The totals are added up",
+          "route": ["refine","totals"],
+          "rows": "1 2 3",
+          "outcomes": [
+            {
+              "when": {"totals":"load"},
+              "text": "The totals use yesterday's silver.",
+              "problem": "The totals started when the load was done, while refine was still at work. They have to depend on the task that writes what they read.",
+              "rows": "1? 2? 3?"
+            },
+            {
+              "when": {"totals":"archive","archive":"king"},
+              "text": "The job can't be saved.",
+              "problem": "The totals wait for the archive, and the archive waits for the totals. A job is a graph without circles (a DAG).",
+              "rows": "1x 2x 3x"
+            },
+            {
+              "when": {"totals":"archive"},
+              "text": "The totals start at half past five.",
+              "problem": "They wait for the archive copy, which takes four hours and has nothing to do with them.",
+              "rows": "1? 2? 3?"
+            },
+            {"text":"The totals start as soon as silver is ready."}
+          ]
+        },
+        {
+          "time": "06:00",
+          "name": "The king looks at the dashboard",
+          "route": ["totals","king"],
+          "rows": "K1",
+          "outcomes": [
+            {
+              "when": {"king":"open"},
+              "text": "The king sees yesterday's picture.",
+              "problem": "New totals don't refresh a stored dashboard. A dashboard task does, and sends it by mail too.",
+              "rows": "K1?"
+            },
+            {"text":"The dashboard was refreshed after the totals, and the advisers have it in their mail."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Harvest night",
+      "events": [
+        {
+          "time": "01:00",
+          "name": "The archive copy takes seven hours",
+          "route": ["ingest","archive"],
+          "rows": "A1",
+          "outcomes": [
+            {"when":{"archive":"load"},"text":"It runs beside the other tasks, and nobody waits for it."},
+            {"text":"It starts after the totals, and is ready at ten."}
+          ]
+        },
+        {
+          "time": "02:30",
+          "name": "A fourth table is added to refine",
+          "route": ["ingest","refine","totals"],
+          "rows": "4 5",
+          "outcomes": [
+            {
+              "when": {"refineas":"notebook"},
+              "text": "The new table is built before the one it reads.",
+              "problem": "In the notebook a person has to keep the tables in order, and it was forgotten. A pipeline works out the order of its tables by itself.",
+              "rows": "4! 5!"
+            },
+            {"text":"The pipeline puts the new table in the right place."}
+          ]
+        },
+        {
+          "time": "09:00",
+          "name": "The night watch reads the bill",
+          "route": ["archive"],
+          "outcomes": [
+            {
+              "when": {"archive":"king"},
+              "text": "The archive was still copying when the market opened.",
+              "problem": "It waited for tasks it doesn't need. It only reads bronze, so it could have started right after the load."
+            },
+            {"text":"The archive was ready at half past eight."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "For each task, ask which table it reads and which task writes that table.",
+    "A pipeline orders its own tables. One SQL statement belongs on a warehouse. A stored dashboard has to be refreshed.",
+    "Refine as a pipeline after the load, totals as a SQL query after refine, a dashboard task, and the archive right after the load."
+  ],
+  "codeTitle": "The job in YAML",
+  "code": "tasks:\n  - task_key: load_files\n    notebook_task: { notebook_path: load }\n  - task_key: refine\n    {refineas}\n    {refine}\n  - task_key: totals\n    {totalsas}\n    {totals}\n  - task_key: dashboard\n    {king}\n  - task_key: archive\n    {archive}",
+  "prediction": {
+    "question": "You let the archive start after refine and totals, instead of after the load. What changes on harvest night?",
+    "options": ["The king's dashboard is late.","The archive misses some orders.","Only the archive gets ready later."],
+    "answer": 2,
+    "explanation": "Nothing depends on the archive, so nobody else has to wait. But it waits for two tasks whose results it doesn't read, and ends later than it has to.",
+    "choices": {"refine":"load","refineas":"pipeline","totals":"refine","totalsas":"sql","king":"task","archive":"king"}
+  },
+  "recap": {
+    "text": [
+      "The tasks of a job form a DAG: a graph of dependencies without circles. Connect a task to the ones that write what it reads, and to nothing else. All others run in parallel.",
+      "Use the type made for the work: notebook or Python script for programs, pipeline for a declarative pipeline, SQL for queries on a warehouse, and dashboard to refresh and send a dashboard.",
+      "Every task can have its own compute, so a SQL task on a warehouse can stand beside a notebook on serverless."
+    ],
+    "code": "tasks:\n  - task_key: refine\n    depends_on:\n      - task_key: load_files\n    pipeline_task:\n      pipeline_id: ${resources.pipelines.refine.id}\n  - task_key: totals\n    depends_on:\n      - task_key: refine\n    sql_task:\n      warehouse_id: ${var.warehouse}\n      query: { query_id: ${var.totals_query} }",
+    "docs": [
+      {"name":"Configure tasks","url":"https://docs.databricks.com/aws/en/jobs/configure-task"},
+      {"name":"Control the flow of tasks","url":"https://docs.databricks.com/aws/en/jobs/control-flow"}
+    ]
+  }
+}

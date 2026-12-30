@@ -3,7 +3,7 @@
 2D isometric medieval browser game that teaches the Databricks Certified Data Engineer Associate exam topics.
 Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before starting a phase or a level.
 
-**Current state: the Marketplace (Phases 0 to 3) is built. On 30 December 2026 the owner asked for the rest of the game without stops for approval.** Update this line when a region is finished.
+**Current state: all seven regions are built, 33 levels and 7 bosses. The game is not deployed.** Update this line when that changes.
 
 ## How to work
 
@@ -16,7 +16,7 @@ Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before star
 
 - If the player can win without understanding the concept, redesign or drop the level.
 - Before building a level, state its learning goal and how a player could win without understanding it. Fix that first.
-- One crystal is one row of data. Level 5 is the approved exception: there it is a block of 8 GB. Failure must show which rows were lost, duplicated or broken, and at which station.
+- In the Marketplace, one crystal is one row of data. Level 5 is the approved exception: there it is a block of 8 GB. In a case it can also stand for a file, a person or a version. Failure must show which rows were lost, duplicated or broken, and at which station.
 - After a correct run, the same pipeline must also survive a second batch of data ("tomorrow's shipment").
 - Every level must pass the level checker: a test that tries every possible build and lists the ones that win.
 - Verify Databricks behaviour in the official docs, not from memory. If the exam guide and the docs disagree, say so.
@@ -26,7 +26,8 @@ Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before star
 
 - TypeScript, Vite and Phaser. Static site: no backend, accounts or database.
 - Simulation logic never imports Phaser, and the same input always gives the same result. It returns every step of the run, and the screen only plays them back.
-- Levels are JSON data. Adding a level should not need new engine code.
+- Levels are JSON data. Adding a level should not need new engine code. The files in `src/levels` named after a region appear on its map by themselves.
+- Two engines: the Marketplace is built on `src/simulation.ts`, all other regions on `src/case.ts` (clues, settings and days of events).
 - Menus, dialogs, code and recaps are HTML and CSS over the canvas, not drawn by Phaser.
 - Desktop browsers only, with mouse and keyboard. No phone layout, touch controls or app stores. Game text is in English.
 

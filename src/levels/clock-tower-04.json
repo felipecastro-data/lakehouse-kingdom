@@ -1,0 +1,249 @@
+{
+  "engine": "case",
+  "id": "clock-tower-04",
+  "region": "Clock Tower",
+  "building": "windmill",
+  "title": "Clock or bell?",
+  "briefing": {
+    "story": "The baker, the bank, the weather tower and the archive all ask the same question: should my work start at an hour, or when something has happened? This time nobody tells you which bells exist.",
+    "learn": "Choose between time-based and data-driven triggers, from when the data comes and who waits for the result.",
+    "tips": [
+      "A fixed hour is right when people or rules ask for an hour. Data-driven is right when the data comes at its own time.",
+      "Several jobs that wait for each other can be linked by the tables they write."
+    ]
+  },
+  "intro": "Four jobs, four rhythms. Decide what starts each of them.",
+  "goals": ["No job starts before its data is there.","No job runs when there is nothing to do.","Work that must be done by an hour is done by that hour."],
+  "budget": 8,
+  "places": [
+    {
+      "id": "bank",
+      "name": "Bank",
+      "art": "vault",
+      "at": "NW",
+      "clue": {
+        "title": "The bank",
+        "text": "The law says: the closing report shows the state at exactly 18:00, on every working day. Not a minute later, also when nothing was booked."
+      }
+    },
+    {
+      "id": "mill",
+      "name": "Flour mill",
+      "art": "windmill",
+      "at": "W",
+      "clue": {"title":"The mill","text":"I write the table silver.flour. Mostly at three in the morning, but after a big harvest it can be six."}
+    },
+    {
+      "id": "baker",
+      "name": "Baker",
+      "art": "tavern",
+      "at": "C",
+      "clue": {"title":"The baker","text":"My plan reads silver.flour and nothing else. If I start before it is new, I bake with yesterday's numbers."}
+    },
+    {
+      "id": "sky",
+      "name": "Weather tower",
+      "art": "tower_all",
+      "at": "NE",
+      "clue": {"title":"The weather tower","text":"Readings come all day without a pause. The harbor must see each of them within a minute."}
+    },
+    {
+      "id": "post",
+      "name": "Foreign post",
+      "art": "ship",
+      "at": "SE",
+      "clue": {
+        "title": "The foreign post",
+        "text": "Our partner sends one file, two or three times a month. We never know the day. Whoever waits for it wants it the same hour."
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "bank",
+      "name": "Bank: closing report",
+      "options": [
+        {"id":"clock","name":"Scheduled, 18:00","cost":1,"code":"schedule: 18:00, Monday to Friday"},
+        {"id":"table","name":"When bookings change","cost":2,"code":"table_update: [silver.bookings]"}
+      ]
+    },
+    {
+      "id": "baker",
+      "name": "Baker: plan",
+      "options": [
+        {"id":"four","name":"Scheduled, 04:00","cost":1,"code":"schedule: 04:00"},
+        {"id":"seven","name":"Scheduled, 07:00","cost":1,"code":"schedule: 07:00"},
+        {"id":"table","name":"When silver.flour changes","cost":1,"code":"table_update: [silver.flour]"},
+        {"id":"often","name":"Every 5 minutes","cost":5,"code":"schedule: every 5 minutes"}
+      ]
+    },
+    {
+      "id": "sky",
+      "name": "Weather: readings",
+      "options": [
+        {"id":"hour","name":"Every hour","cost":2,"code":"schedule: every hour"},
+        {"id":"always","name":"Continuous","cost":4,"code":"continuous: { pause_status: UNPAUSED }"},
+        {"id":"file","name":"When a file arrives","cost":2,"code":"file_arrival: /Volumes/crown/sky/"}
+      ]
+    },
+    {
+      "id": "post",
+      "name": "Post: foreign file",
+      "options": [
+        {"id":"daily","name":"Scheduled, once a day","cost":1,"code":"schedule: 08:00"},
+        {"id":"file","name":"When a file arrives","cost":1,"code":"file_arrival: /Volumes/crown/post/"},
+        {"id":"minute","name":"Every minute","cost":6,"code":"schedule: every minute"}
+      ]
+    },
+    {
+      "id": "runs",
+      "name": "A run is still busy",
+      "options": [
+        {"id":"one","name":"Never two at once","code":"max_concurrent_runs: 1"},
+        {"id":"ten","name":"Up to 10 at once","cost":1,"code":"max_concurrent_runs: 10"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "A calm day",
+      "events": [
+        {
+          "time": "03:00",
+          "name": "The mill writes silver.flour",
+          "route": ["mill","baker"],
+          "rows": "B1",
+          "outcomes": [
+            {
+              "when": {"baker":"often","runs":"ten"},
+              "text": "Two plans run at once and overwrite each other.",
+              "problem": "A plan can take longer than five minutes, and the next one starts beside it. Two runs that write the same table disturb each other.",
+              "rows": "B1!"
+            },
+            {"text":"The baker's plan uses today's flour."}
+          ]
+        },
+        {
+          "time": "11:20",
+          "name": "A reading comes in from the weather tower",
+          "route": ["sky","baker"],
+          "rows": "W1 W2",
+          "outcomes": [
+            {
+              "when": {"sky":"hour"},
+              "text": "The harbor sees it at twelve.",
+              "problem": "An hourly run can be an hour late. Readings that never stop, and are needed at once, want a job that never stops.",
+              "rows": "W1? W2?"
+            },
+            {
+              "when": {"sky":"file"},
+              "text": "Nothing happens.",
+              "problem": "The tower sends readings as a stream, and no files. File arrival only watches a folder.",
+              "rows": "W1x W2x"
+            },
+            {"text":"The harbor sees it after a few seconds."}
+          ]
+        },
+        {
+          "time": "18:00",
+          "name": "The bank closes",
+          "route": ["bank"],
+          "outcomes": [
+            {
+              "when": {"bank":"table"},
+              "text": "No booking since noon, so no report.",
+              "problem": "A trigger on the table starts when the data changes. The law asks for an hour, also when nothing has changed."
+            },
+            {"text":"The report shows the state at 18:00."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Harvest time",
+      "events": [
+        {
+          "time": "06:10",
+          "name": "The mill is late with silver.flour",
+          "route": ["mill","baker"],
+          "rows": "B2",
+          "outcomes": [
+            {
+              "when": {"baker":"four"},
+              "text": "The baker used yesterday's flour.",
+              "problem": "At four the table was still the old one. A fixed hour is a guess about when the other job is done.",
+              "rows": "B2?"
+            },
+            {
+              "when": {"baker":"seven"},
+              "text": "The bread is late.",
+              "problem": "Seven o'clock is safe, but on most days the baker waits for hours. And the bakery opens at seven.",
+              "rows": "B2?"
+            },
+            {"text":"The plan starts when the flour is new, whatever the hour."}
+          ]
+        },
+        {
+          "time": "09:15",
+          "name": "The partner's file lands",
+          "route": ["post","baker"],
+          "rows": "P1",
+          "outcomes": [
+            {
+              "when": {"post":"daily"},
+              "text": "It is found tomorrow at eight.",
+              "problem": "The daily run was at eight and found nothing, like on most days. The file waits almost a whole day.",
+              "rows": "P1?"
+            },
+            {"text":"The run starts a minute later."}
+          ]
+        },
+        {
+          "time": "12:00",
+          "name": "The bakery is swamped, and the plan takes 20 minutes",
+          "route": ["baker"],
+          "outcomes": [
+            {
+              "when": {"runs":"ten"},
+              "text": "Two runs write the same plan.",
+              "problem": "With up to ten runs at once, a second run starts while the first still writes. One at a time is the default, and safer for jobs that write one table.",
+              "rows": "B3!"
+            },
+            {"text":"The next run waits until this one is done."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Who sets the rhythm: a rule, a person, or the data? Only the bank talks about an exact hour.",
+    "The mill's hour changes, so a fixed time for the baker is a guess. The weather never stops.",
+    "Bank at 18:00, baker when silver.flour changes, weather continuous, post when a file arrives, and never two runs at once."
+  ],
+  "codeTitle": "The timetable",
+  "code": "closing_report:  {bank}\nbaking_plan:     {baker}\nreadings:        {sky}\nforeign_post:    {post}\n\n# every job\n{runs}",
+  "prediction": {
+    "question": "The baker goes back to a fixed hour: 04:00. What happens in harvest time?",
+    "options": [
+      "The job waits until the flour is new.",
+      "The plan is made from yesterday's flour, and nobody gets an error.",
+      "The job fails, because the table is locked."
+    ],
+    "answer": 1,
+    "explanation": "A schedule knows the hour and nothing else. The table can be read at any time, so the run succeeds with old data. That makes this mistake hard to notice.",
+    "choices": {"bank":"clock","baker":"four","sky":"always","post":"file","runs":"one"}
+  },
+  "recap": {
+    "text": [
+      "Time-based: when a rule or a person asks for an hour, or the data is always there on time.",
+      "Data-driven: when the data comes at its own time. The job then starts soon after it, and doesn't run for nothing.",
+      "A fixed hour that is \"late enough\" is a guess. When it is wrong, the job succeeds with old data.",
+      "A continuous job keeps one run alive, for data that never stops."
+    ],
+    "code": "Data comes...                      Use\nat an hour that a rule fixes       Schedule\nas files, now and then             File arrival\nfrom another job, as a table       Table update\nwithout a pause, needed at once    Continuous",
+    "docs": [
+      {"name":"Triggers","url":"https://docs.databricks.com/aws/en/jobs/triggers"},
+      {"name":"Continuous jobs","url":"https://docs.databricks.com/aws/en/jobs/continuous"}
+    ]
+  }
+}

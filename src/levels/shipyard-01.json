@@ -1,0 +1,215 @@
+{
+  "engine": "case",
+  "id": "shipyard-01",
+  "region": "Shipyard",
+  "building": "scaffold",
+  "title": "Two carpenters, one ship",
+  "briefing": {
+    "story": "Two carpenters, Ada and Bo, work on the same pipeline, in the same folder. Yesterday Bo's half-finished code ran in production. The shipyard needs a better way to work.",
+    "learn": "Work together with Git folders: own folders and branches, commit and push, pull requests, and an update of production that nobody forgets.",
+    "tips": [
+      "A Git folder is a copy of a Git repository inside the workspace. It always shows one branch.",
+      "What you change in a Git folder is only there until you commit and push it."
+    ]
+  },
+  "intro": "This is how the two work today: in one folder, on the main branch. Press Run and watch their Monday.",
+  "goals": [
+    "Ada and Bo don't get in each other's way.",
+    "Nothing reaches main that nobody else has read.",
+    "Production runs what is on main, and nothing else."
+  ],
+  "budget": 5,
+  "places": [
+    {
+      "id": "ada",
+      "name": "Ada's bench",
+      "art": "home",
+      "at": "NW",
+      "clue": {"title":"Ada","text":"I work on the price column this week. I tried something this morning and it is half done. Please don't run it."}
+    },
+    {
+      "id": "bo",
+      "name": "Bo's bench",
+      "art": "home_red",
+      "at": "W",
+      "clue": {"title":"Bo","text":"I need the branch \"crates\" for an hour today. In a Git folder I just pick another branch, and all files change."}
+    },
+    {
+      "id": "git",
+      "name": "Git provider",
+      "art": "store",
+      "at": "C",
+      "clue": {
+        "title": "The repository",
+        "text": "This is where main lives, and where pull requests are opened, read and merged. A Git folder can commit, push and pull. It doesn't know who has read what."
+      }
+    },
+    {
+      "id": "prod",
+      "name": "Production",
+      "art": "ship",
+      "at": "SE",
+      "clue": {"title":"The night job","text":"I run the notebooks of the folder \"production\" every night at one. I take what I find there."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "folder",
+      "name": "Git folders",
+      "options": [
+        {"id":"shared","name":"One for both","code":"/Workspace/Shared/ore-pipeline"},
+        {"id":"own","name":"One for each person","cost":1,"code":"/Workspace/Users/ada/ore-pipeline\n/Workspace/Users/bo/ore-pipeline"}
+      ]
+    },
+    {
+      "id": "branch",
+      "name": "Work on",
+      "options": [
+        {"id":"main","name":"main","code":"git switch main"},
+        {"id":"feature","name":"A branch per change","cost":1,"code":"git switch -c ada/price-decimal"}
+      ]
+    },
+    {
+      "id": "review",
+      "name": "To main by",
+      "options": [
+        {"id":"push","name":"Commit and push","code":"git push origin main"},
+        {"id":"pr","name":"A pull request","cost":1,"code":"git push origin ada/price-decimal\n# then open a pull request at the Git provider"}
+      ]
+    },
+    {
+      "id": "prod",
+      "name": "Production gets main by",
+      "options": [
+        {"id":"edit","name":"Editing its folder","code":"# someone opens /production and fixes it there"},
+        {"id":"person","name":"Bo presses Pull","code":"# Bo: open the Git folder, press Pull"},
+        {"id":"auto","name":"Automation, after each merge","cost":1,"code":"databricks repos update /production --branch main"}
+      ]
+    }
+  ],
+  "start": {"folder":"shared","branch":"main","review":"push","prod":"person"},
+  "days": [
+    {
+      "name": "Monday",
+      "events": [
+        {
+          "time": "10:00",
+          "name": "Bo switches to the branch \"crates\"",
+          "route": ["bo","git"],
+          "rows": "B1",
+          "outcomes": [
+            {
+              "when": {"folder":"shared"},
+              "text": "Ada's files change under her hands.",
+              "problem": "A Git folder shows one branch. When Bo switches it, it switches for everybody who uses that folder.",
+              "rows": "B1!"
+            },
+            {"text":"Bo's folder changes. Ada notices nothing."}
+          ]
+        },
+        {
+          "time": "15:00",
+          "name": "Ada saves her half-finished work",
+          "route": ["ada","git"],
+          "rows": "A1",
+          "outcomes": [
+            {
+              "when": {"branch":"main"},
+              "text": "It is on main, together with everything that works.",
+              "problem": "Work on main is seen by everybody at once. On a branch of its own it can be saved and pushed at any time.",
+              "rows": "A1?"
+            },
+            {"text":"It is on her branch, saved and out of the way."}
+          ]
+        },
+        {
+          "time": "01:00",
+          "name": "The night job runs",
+          "route": ["git","prod"],
+          "rows": "P1",
+          "outcomes": [
+            {
+              "when": {"prod":"edit"},
+              "text": "It runs code that is not in Git.",
+              "problem": "Somebody repaired the notebook in the production folder. The change is not on main, and the next pull meets a conflict.",
+              "rows": "P1!"
+            },
+            {"text":"It runs yesterday's main."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Friday",
+      "events": [
+        {
+          "time": "11:00",
+          "name": "Ada is done. There is a typo in the column name",
+          "route": ["ada","git"],
+          "rows": "A2",
+          "outcomes": [
+            {
+              "when": {"review":"push"},
+              "text": "Nobody saw the typo, and it is on main.",
+              "problem": "A push goes straight in. A pull request is where somebody else reads the change and tests run, before it is merged.",
+              "rows": "A2!"
+            },
+            {"text":"Bo reads the pull request, finds the typo, and Ada repairs it before the merge."}
+          ]
+        },
+        {
+          "time": "16:00",
+          "name": "The change is merged, and Bo goes on holiday",
+          "route": ["git","prod"],
+          "rows": "A3",
+          "outcomes": [
+            {
+              "when": {"prod":"person"},
+              "text": "Production still has the old version.",
+              "problem": "Merging changes main at the Git provider, not the folder in the workspace. Someone or something has to update it, and people go on holiday.",
+              "rows": "A3x"
+            },
+            {
+              "when": {"prod":"edit"},
+              "text": "Production and main are two different programs now.",
+              "problem": "Changes that are made by hand in production never come back to main. Nobody knows which one is right.",
+              "rows": "A3!"
+            },
+            {"text":"The merge starts the automation, and it moves the folder to the new main."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "One folder shows one branch. How many people use it?",
+    "A review needs something to look at before the merge. And who updates production when Bo is away?",
+    "A folder for each person, a branch per change, a pull request, and automation after each merge."
+  ],
+  "codeTitle": "How the shipyard works",
+  "code": "# folders\n{folder}\n\n# start a change\n{branch}\n\n# bring it to main\ngit commit -m \"Read price as a decimal\"\n{review}\n\n# bring main to production\n{prod}",
+  "prediction": {
+    "question": "Everything is set up well, but Bo still updates production by pressing Pull. Ada's change is merged on Friday afternoon. What runs on Friday night?",
+    "options": [
+      "The new version, because a merge updates all Git folders.",
+      "The old version, until somebody pulls.",
+      "Nothing, because the folder is out of date."
+    ],
+    "answer": 1,
+    "explanation": "A Git folder doesn't follow its repository by itself. The night job runs what is in the folder, and doesn't warn you that it is old.",
+    "choices": {"folder":"own","branch":"feature","review":"pr","prod":"person"}
+  },
+  "recap": {
+    "text": [
+      "Each person has an own Git folder and works on an own branch. In the Git dialog of the workspace you create and switch branches, commit, push and pull.",
+      "A pull request is opened and merged at the Git provider, not in the workspace. It is where people review and tests run.",
+      "Nobody edits production by hand. Automation updates it after a merge, or better, deploys a bundle."
+    ],
+    "code": "git switch -c ada/price-decimal\ngit add clean_orders.py\ngit commit -m \"Read price as a decimal\"\ngit push origin ada/price-decimal\n# open the pull request, get a review, merge\n\n# CI, after the merge\ndatabricks repos update /Workspace/production/ore-pipeline --branch main",
+    "docs": [
+      {"name":"Git folders","url":"https://docs.databricks.com/aws/en/repos/"},
+      {"name":"Git operations","url":"https://docs.databricks.com/aws/en/repos/git-operations-with-repos"},
+      {"name":"CI/CD with Git folders","url":"https://docs.databricks.com/aws/en/repos/ci-cd-techniques-with-repos"}
+    ]
+  }
+}

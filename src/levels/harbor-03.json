@@ -1,0 +1,236 @@
+{
+  "engine": "case",
+  "id": "harbor-03",
+  "region": "Harbor",
+  "building": "ship",
+  "title": "Strange crates",
+  "briefing": {
+    "story": "Foreign ships send files day and night, and now and then they invent a new column. Auto Loader reads the files. You decide what it does when a crate looks strange.",
+    "learn": "Set up Auto Loader: how it finds files, how it finds types and what it does with columns it has never seen.",
+    "tips": [
+      "Auto Loader reads new files as a stream. The first time, it looks at the files and guesses the columns.",
+      "It writes what it can't place into an extra column: _rescued_data.",
+      "A stream that stops is not always a mistake. Sometimes it is waiting for a restart."
+    ]
+  },
+  "intro": "The stream reads every file, but nobody has decided about types, new columns and restarts yet.",
+  "goals": [
+    "The price is a number with two decimals.",
+    "A new column becomes a real column, and nobody has to get up at night.",
+    "New files are found quickly, also when there are millions of old ones."
+  ],
+  "budget": 5,
+  "places": [
+    {
+      "id": "ships",
+      "name": "Foreign ships",
+      "art": "ship",
+      "at": "W",
+      "clue": {
+        "title": "The files",
+        "text": "JSON files, at any hour. The first ones only had round prices, such as 7. Later ones have 7.25. In JSON, Auto Loader reads every value as text unless you tell it otherwise."
+      }
+    },
+    {
+      "id": "pier",
+      "name": "Long pier",
+      "art": "pier",
+      "at": "SW",
+      "clue": {
+        "title": "The pier",
+        "text": "Nothing is ever removed here. Today 2,000 files lie on the pier. By the end of the season it will be three million."
+      }
+    },
+    {
+      "id": "loader",
+      "name": "Auto Loader",
+      "art": "forge",
+      "at": "C",
+      "clue": {
+        "title": "Four ways to meet a new column",
+        "table": [
+          ["Mode","What it does"],
+          ["addNewColumns","stops once, adds the column, reads on after a restart"],
+          ["rescue","puts it in _rescued_data"],
+          ["failOnNewColumns","stops until you change it"],
+          ["none","ignores the column"]
+        ]
+      }
+    },
+    {
+      "id": "table",
+      "name": "Bronze table",
+      "art": "store",
+      "at": "SE",
+      "clue": {
+        "title": "Who reads it",
+        "text": "The smith wants to know the moisture as soon as ships report it, as a column of its own. And I add up prices, so they must be numbers."
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "types",
+      "name": "Column types",
+      "options": [
+        {"id":"text","name":"Leave it as text","code":"# every column is a STRING"},
+        {"id":"infer","name":"Guess all types","code":".option(\"cloudFiles.inferColumnTypes\", \"true\")"},
+        {"id":"hint","name":"Hint: price DECIMAL(10,2)","code":".option(\"cloudFiles.schemaHints\", \"price DECIMAL(10,2)\")"}
+      ]
+    },
+    {
+      "id": "mode",
+      "name": "A new column",
+      "options": [
+        {"id":"add","name":"addNewColumns","code":".option(\"cloudFiles.schemaEvolutionMode\", \"addNewColumns\")"},
+        {"id":"rescue","name":"rescue","code":".option(\"cloudFiles.schemaEvolutionMode\", \"rescue\")"},
+        {"id":"fail","name":"failOnNewColumns","code":".option(\"cloudFiles.schemaEvolutionMode\", \"failOnNewColumns\")"},
+        {"id":"none","name":"none","code":".option(\"cloudFiles.schemaEvolutionMode\", \"none\")"}
+      ]
+    },
+    {
+      "id": "retry",
+      "name": "When it stops",
+      "options": [
+        {"id":"wait","name":"Wait for a person","code":"max_retries: 0"},
+        {"id":"retry","name":"The job starts it again","cost":1,"code":"max_retries: 3"}
+      ]
+    },
+    {
+      "id": "find",
+      "name": "Find new files by",
+      "options": [
+        {"id":"list","name":"Listing the folder","cost":1,"code":".option(\"cloudFiles.useNotifications\", \"false\")"},
+        {"id":"events","name":"File events","cost":2,"code":".option(\"cloudFiles.useManagedFileEvents\", \"true\")"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Spring",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "Files with round prices arrive",
+          "route": ["ships","pier","loader","table"],
+          "rows": "1 2 3",
+          "outcomes": [
+            {
+              "when": {"types":"text"},
+              "text": "The prices are words.",
+              "problem": "Without a type every JSON value is read as text, so \"10\" comes before \"7\" and nobody can add them up safely.",
+              "rows": "1? 2? 3?"
+            },
+            {"text":"The prices are numbers."}
+          ]
+        },
+        {
+          "time": "15:00",
+          "name": "More files arrive",
+          "route": ["ships","pier","loader","table"],
+          "rows": "4 5",
+          "outcomes": [
+            {"when":{"find":"list"},"text":"The loader lists 2,000 files and finds two new ones."},
+            {"text":"The storage tells the loader about two new files."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Late summer",
+      "events": [
+        {
+          "time": "01:30",
+          "name": "A price of 7.25 arrives",
+          "route": ["ships","pier","loader","table"],
+          "rows": "6 7",
+          "outcomes": [
+            {
+              "when": {"types":"infer"},
+              "text": "The price column is empty for order 7.",
+              "problem": "The first files only had round prices, so the guess was a whole number. 7.25 doesn't fit, and ended up in _rescued_data. A hint is safer for the columns that matter.",
+              "rows": "6 7!"
+            },
+            {"when":{"types":"text"},"text":"It is stored as the text \"7.25\"."},
+            {"text":"7.25 fits the hint."}
+          ]
+        },
+        {
+          "time": "02:10",
+          "name": "A ship reports moisture, a new column",
+          "route": ["ships","pier","loader","table"],
+          "rows": "8 9",
+          "outcomes": [
+            {
+              "when": {"mode":"fail"},
+              "text": "The stream stops, and stays stopped.",
+              "problem": "failOnNewColumns waits until somebody changes the schema or removes the file. Restarting alone doesn't help.",
+              "rows": "8x 9x"
+            },
+            {
+              "when": {"mode":"none"},
+              "text": "The moisture is gone.",
+              "problem": "The mode \"none\" ignores columns it doesn't know. Nothing fails, and nobody notices what is missing.",
+              "rows": "8! 9!"
+            },
+            {
+              "when": {"mode":"rescue"},
+              "text": "The moisture is hidden in _rescued_data.",
+              "problem": "\"rescue\" never stops and loses nothing, but the smith has to dig the value out of a JSON text. It doesn't become a column.",
+              "rows": "8? 9?"
+            },
+            {
+              "when": {"mode":"add","retry":"wait"},
+              "text": "The stream is still stopped at sunrise.",
+              "problem": "addNewColumns adds the column to the schema and then stops on purpose. The next start reads on, so the job has to start it again.",
+              "rows": "8x 9x"
+            },
+            {"text":"The stream stops, the job starts it again, and the table has a column \"moisture\"."}
+          ]
+        },
+        {
+          "time": "04:00",
+          "name": "Three million files lie on the pier",
+          "route": ["pier","loader"],
+          "rows": "F1 F2",
+          "outcomes": [
+            {
+              "when": {"find":"list"},
+              "text": "It takes an hour to find two new files.",
+              "problem": "Listing a folder takes longer with every file in it. With file events the storage reports new files, so the old ones don't matter.",
+              "rows": "F1? F2?"
+            },
+            {"text":"The storage reports the two new files at once."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Look at what the smith wants, and compare it with the four modes at the loader.",
+    "addNewColumns stops the stream once. That is only fine if something starts it again.",
+    "Use a hint for the price, addNewColumns with a job that retries, and file events."
+  ],
+  "codeTitle": "The stream in PySpark",
+  "code": "(spark.readStream.format(\"cloudFiles\")\n  .option(\"cloudFiles.format\", \"json\")\n  .option(\"cloudFiles.schemaLocation\", \"/harbor/schemas/foreign\")\n  {types}\n  {mode}\n  {find}\n  .load(\"/Volumes/crown/harbor/foreign\")\n  .writeStream\n  .option(\"checkpointLocation\", \"/harbor/checkpoint/foreign\")\n  .toTable(\"bronze.foreign_orders\"))\n\n# the job around it\n{retry}",
+  "prediction": {
+    "question": "You keep addNewColumns, but the job doesn't start the stream again. What happens when the first moisture arrives at 02:10?",
+    "options": ["The column is added and the stream runs on.","The stream stops, and waits for a person.","The moisture goes to _rescued_data."],
+    "answer": 1,
+    "explanation": "The mode writes the new column to the schema location and then fails with UnknownFieldException. Only the next start uses the new schema, so run it in a job with retries.",
+    "choices": {"types":"hint","mode":"add","retry":"wait","find":"events"}
+  },
+  "recap": {
+    "text": [
+      "Auto Loader keeps the schema it has seen in the schema location. In JSON and CSV every column is text, unless you give schema hints or let it infer types.",
+      "Schema evolution (addNewColumns) stops the stream once for each new column, so run it in a job that retries. Rescue never stops, and keeps unknown values in _rescued_data.",
+      "Schema enforcement means that what doesn't fit does not slip in unseen: it is rescued or it stops the stream.",
+      "Directory listing works anywhere without setup. File events are better for folders with very many files."
+    ],
+    "code": "(spark.readStream.format(\"cloudFiles\")\n  .option(\"cloudFiles.format\", \"json\")\n  .option(\"cloudFiles.schemaLocation\", \"/harbor/schemas/foreign\")\n  .option(\"cloudFiles.schemaHints\", \"price DECIMAL(10,2)\")\n  .option(\"cloudFiles.schemaEvolutionMode\", \"addNewColumns\")\n  .load(\"/Volumes/crown/harbor/foreign\"))",
+    "docs": [
+      {"name":"Schema inference and evolution","url":"https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/schema"},
+      {"name":"File detection modes","url":"https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/file-detection-modes"}
+    ]
+  }
+}

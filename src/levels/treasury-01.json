@@ -1,0 +1,236 @@
+{
+  "engine": "case",
+  "id": "treasury-01",
+  "region": "Treasury",
+  "building": "store",
+  "title": "Whose files are these?",
+  "briefing": {
+    "story": "The treasury has two kinds of books: those that belong to it, and those it only reads. They look the same on the shelf, until somebody throws one away.",
+    "learn": "Tell managed tables from external ones: who owns the files, what DROP does, and how to convert one into the other.",
+    "tips": [
+      "For a managed table, Unity Catalog decides where the files are and looks after them. For an external one, you give the place, and the files are yours.",
+      "Tables of both kinds are read in the same way, and have the same permissions."
+    ]
+  },
+  "intro": "Decide for each book whose files they are. Later, somebody will throw a book away by mistake, and another one on purpose.",
+  "goals": [
+    "The old foundry can go on writing its own files.",
+    "A book that was dropped by mistake comes back.",
+    "What must be erased is really gone.",
+    "Nobody loses a permission when a table is converted."
+  ],
+  "budget": 4,
+  "places": [
+    {
+      "id": "orders",
+      "name": "New order book",
+      "art": "store",
+      "at": "W",
+      "clue": {
+        "title": "The clerk of orders",
+        "text": "Only we read and write this table, always through the kingdom's platform. We would like never to think about files."
+      }
+    },
+    {
+      "id": "foundry",
+      "name": "Old foundry",
+      "art": "mine_south",
+      "at": "NW",
+      "clue": {
+        "title": "The founder",
+        "text": "My machine writes Parquet files to its own folder, and has never heard of a catalog. You may read them. If they are moved or deleted, my machine stops."
+      }
+    },
+    {
+      "id": "ledger",
+      "name": "Tax ledger",
+      "art": "vault",
+      "at": "C",
+      "clue": {
+        "title": "The tax clerk",
+        "text": "This table is external for historic reasons. 40 people have permissions on it, and its history matters. Nobody outside uses the files any more."
+      }
+    },
+    {
+      "id": "law",
+      "name": "The law",
+      "art": "castle",
+      "at": "SE",
+      "clue": {"title":"The law","text":"When a citizen asks for it, their letters must be erased. The files too, not only the name on the shelf."}
+    }
+  ],
+  "controls": [
+    {
+      "id": "orders",
+      "name": "Order book",
+      "options": [
+        {"id":"managed","name":"Managed","code":"CREATE TABLE crown.gold.orders (...);"},
+        {"id":"external","name":"External","cost":1,"code":"CREATE TABLE crown.gold.orders (...)\nLOCATION 's3://crown/orders';"}
+      ]
+    },
+    {
+      "id": "foundry",
+      "name": "Foundry's files",
+      "options": [
+        {"id":"external","name":"External table on them","code":"CREATE TABLE crown.raw.foundry\nUSING PARQUET LOCATION 's3://foundry/out';"},
+        {
+          "id": "move",
+          "name": "Move them into a managed table",
+          "cost": 1,
+          "code": "CREATE TABLE crown.raw.foundry AS SELECT * FROM parquet.`s3://foundry/out`;\n-- then delete s3://foundry/out"
+        }
+      ]
+    },
+    {
+      "id": "ledger",
+      "name": "Tax ledger becomes managed by",
+      "options": [
+        {"id":"ctas","name":"CREATE TABLE ... AS SELECT","cost":1,"code":"CREATE TABLE crown.tax.ledger_new AS SELECT * FROM crown.tax.ledger;"},
+        {"id":"set","name":"ALTER TABLE ... SET MANAGED","cost":1,"code":"ALTER TABLE crown.tax.ledger SET MANAGED;"},
+        {"id":"drop","name":"Drop it, create it again","code":"DROP TABLE crown.tax.ledger;\nCREATE TABLE crown.tax.ledger (...);"}
+      ]
+    },
+    {
+      "id": "erase",
+      "name": "Erase the letters (external)",
+      "options": [
+        {"id":"drop","name":"DROP TABLE","code":"DROP TABLE crown.raw.letters;"},
+        {
+          "id": "files",
+          "name": "DROP TABLE, and delete the files",
+          "cost": 1,
+          "code": "DROP TABLE crown.raw.letters;\n-- and: databricks fs rm -r s3://crown/letters"
+        }
+      ]
+    },
+    {
+      "id": "back",
+      "name": "A table dropped by mistake",
+      "options": [
+        {"id":"undrop","name":"UNDROP TABLE","code":"UNDROP TABLE crown.gold.orders;"},
+        {"id":"restore","name":"RESTORE TABLE","code":"RESTORE TABLE crown.gold.orders TO VERSION AS OF 41;"},
+        {"id":"copy","name":"A copy every night, just in case","cost":4,"code":"-- every night: CREATE TABLE ... CLONE crown.gold.orders"}
+      ]
+    }
+  ],
+  "days": [
+    {
+      "name": "Moving day",
+      "events": [
+        {
+          "time": "09:00",
+          "name": "The foundry writes its next file",
+          "route": ["foundry","ledger"],
+          "rows": "F1 F2",
+          "outcomes": [
+            {
+              "when": {"foundry":"move"},
+              "text": "The foundry's machine stops: its folder is gone.",
+              "problem": "A managed table has its files where Unity Catalog wants them. A program that writes its own files needs its own folder, and an external table on it.",
+              "rows": "F1x F2x"
+            },
+            {"text":"The new file is in the folder, and the treasury can read it."}
+          ]
+        },
+        {
+          "time": "11:00",
+          "name": "The tax ledger becomes managed",
+          "route": ["ledger","law"],
+          "rows": "T1 T2",
+          "outcomes": [
+            {
+              "when": {"ledger":"ctas"},
+              "text": "40 people can't open the ledger.",
+              "problem": "CREATE TABLE AS SELECT makes a new table. The permissions, the history and the views on the old one don't come along.",
+              "rows": "T1! T2!"
+            },
+            {
+              "when": {"ledger":"drop"},
+              "text": "The new ledger is empty.",
+              "problem": "DROP on an external table leaves its files behind, but the new table knows nothing about them, nor about the permissions.",
+              "rows": "T1x T2x"
+            },
+            {"text":"Same name, same permissions, same history. Only the files are looked after now."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "A month later",
+      "events": [
+        {
+          "time": "10:00",
+          "name": "An apprentice drops the order book by mistake",
+          "route": ["orders","ledger"],
+          "rows": "O1 O2",
+          "outcomes": [
+            {
+              "when": {"back":"restore"},
+              "text": "\"Table not found\".",
+              "problem": "RESTORE takes a table back to an older version. This one has no name any more, so there is nothing to restore. UNDROP brings a dropped table back.",
+              "rows": "O1x O2x"
+            },
+            {"when":{"back":"copy"},"text":"Last night's copy is put in its place."},
+            {"text":"The table is back, with its rows. That works for 7 days."}
+          ]
+        },
+        {
+          "time": "14:00",
+          "name": "A citizen wants their letters erased",
+          "route": ["ledger","law"],
+          "rows": "L1",
+          "outcomes": [
+            {
+              "when": {"erase":"drop"},
+              "text": "The letters can still be read in the folder.",
+              "problem": "DROP removes an external table from the catalog, and leaves its files alone. You have to delete them yourself.",
+              "rows": "L1!"
+            },
+            {"text":"The table and the files are gone."}
+          ]
+        },
+        {
+          "time": "16:00",
+          "name": "Who joins the small files of the order book?",
+          "route": ["orders"],
+          "outcomes": [
+            {
+              "when": {"orders":"external"},
+              "text": "Nobody does, and it gets slower.",
+              "problem": "Predictive optimization only looks after managed tables. With an external one, maintenance is your work."
+            },
+            {"text":"Predictive optimization does, by itself."}
+          ]
+        }
+      ]
+    }
+  ],
+  "hints": [
+    "Who writes the files: only the platform, or somebody outside too?",
+    "DROP on an external table only removes its name. And which command keeps the permissions of the ledger?",
+    "Orders managed, an external table for the foundry, SET MANAGED, delete the files too, and UNDROP."
+  ],
+  "codeTitle": "The treasury's SQL",
+  "code": "-- order book\n{orders}\n\n-- foundry\n{foundry}\n\n-- tax ledger\n{ledger}\n\n-- erase the letters\n{erase}\n\n-- dropped by mistake\n{back}",
+  "prediction": {
+    "question": "The table with the letters is external. You only run DROP TABLE. What is left?",
+    "options": ["Nothing, after 7 days.","The files, in the folder where they always were.","The name in the catalog, without rows."],
+    "answer": 1,
+    "explanation": "For a managed table the files are deleted after the recovery time of 7 days. For an external one they are never deleted by DROP, because they are yours.",
+    "choices": {"orders":"managed","foundry":"external","ledger":"set","erase":"drop","back":"undrop"}
+  },
+  "recap": {
+    "text": [
+      "Managed is the first choice: Unity Catalog owns the files, keeps them tidy, and deletes them some days after a DROP.",
+      "External is for files that other systems write or read, or for formats such as CSV and JSON. DROP only removes the name.",
+      "ALTER TABLE ... SET MANAGED converts a table and keeps its name, permissions and history. UNSET MANAGED takes that back within 14 days.",
+      "UNDROP TABLE brings back a dropped table within 7 days, unless the recovery time was changed."
+    ],
+    "code": "DESCRIBE EXTENDED crown.tax.ledger;   -- Type: MANAGED or EXTERNAL\n\nALTER TABLE crown.tax.ledger SET MANAGED;\nALTER TABLE crown.tax.ledger UNSET MANAGED;\n\nDROP TABLE crown.gold.orders;\nUNDROP TABLE crown.gold.orders;",
+    "docs": [
+      {"name":"Managed tables","url":"https://docs.databricks.com/aws/en/tables/managed"},
+      {"name":"External tables","url":"https://docs.databricks.com/aws/en/tables/external"},
+      {"name":"Convert to managed","url":"https://docs.databricks.com/aws/en/tables/convert-external-managed"}
+    ]
+  }
+}
