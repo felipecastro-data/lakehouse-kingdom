@@ -164,7 +164,7 @@
             {
               "when": {"retry":"none"},
               "text": "Town 7 is missing, and the keeper is woken up.",
-              "problem": "By default a job doesn't try a failed task again. A minute later the road was open.",
+              "problem": "By default a job doesn't try a failed task again (on serverless compute it may). A minute later the road was open.",
               "rows": "T6 T7x T8"
             },
             {

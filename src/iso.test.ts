@@ -4,9 +4,11 @@ import {
   BOARD_SIZE,
   GRID,
   MAX_SCALE,
+  MIN_SCALE,
   type Point,
   type Size,
   WHOLE_BOARD,
+  fitBetween,
   holdPoint,
   pointOnRoad,
   roadStops,
@@ -88,8 +90,22 @@ describe('view', () => {
 
   it('stops zooming at both limits', () => {
     const middle = { x: LAPTOP.width / 2, y: LAPTOP.height / 2 };
-    expect(holdPoint(BOARD_CENTER, middle, 0.1, LAPTOP).scale).toBe(1);
+    expect(holdPoint(BOARD_CENTER, middle, 0.1, LAPTOP).scale).toBe(MIN_SCALE);
     expect(holdPoint(BOARD_CENTER, middle, 99, LAPTOP).scale).toBe(MAX_SCALE);
+  });
+
+  it('fits a level between the messages, and no larger than asked', () => {
+    const box = { left: -500, right: 480, top: -60, bottom: 520 };
+    for (const screen of SCREENS) {
+      const view = fitBetween(box, { top: 120, bottom: 40 }, 1.25, screen);
+      const topLeft = worldToScreen({ x: box.left, y: box.top }, view, screen);
+      const bottomRight = worldToScreen({ x: box.right, y: box.bottom }, view, screen);
+      expect(topLeft.x).toBeGreaterThanOrEqual(-1e-6);
+      expect(topLeft.y).toBeGreaterThanOrEqual(120 - 1e-6);
+      expect(bottomRight.x).toBeLessThanOrEqual(screen.width + 1e-6);
+      expect(bottomRight.y).toBeLessThanOrEqual(screen.height - 40 + 1e-6);
+      expect(view.scale).toBeLessThanOrEqual(1.25);
+    }
   });
 
   it('never lets the board be dragged off the screen', () => {

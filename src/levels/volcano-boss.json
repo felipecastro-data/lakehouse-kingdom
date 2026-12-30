@@ -259,7 +259,7 @@
     "text": [
       "The way to the cause: run history (since when?), graph (which task?), stage page (one task or all?), then the code and the table.",
       "One slow task is skew. All tasks slow and spilling is too little memory per partition. Many files read for a small question is a matter of layout. A driver out of memory is a collect.",
-      "Treat the kind of problem, not today's name for it."
+      "Treat the kind of problem, not today's name for it. Salting fits when partial results can be combined, such as a top ten or a sum."
     ],
     "code": "Sign                                 First thought\nSlowest task far above the median    Skew: AQE for joins, salt for groupBy\nAll tasks spill                      More partitions, or auto\nBoth sides of a join shuffled        Broadcast the small one\nMost files read, few rows used       Clustering by the filter column\nDriver out of memory                 collect, toPandas, large broadcast",
     "docs": [

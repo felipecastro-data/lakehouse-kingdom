@@ -43,7 +43,7 @@
         "table": [["Delta setting","Default"],["history in the log","30 days"],["old data files (VACUUM)","7 days"]]
       }
     },
-    {"id":"queen","name":"Queen's study","art":"castle","at":"SE"},
+    {"id":"queen","name":"Queen's study","art":"castle","at":"S"},
     {
       "id": "auditor",
       "name": "Royal auditor",

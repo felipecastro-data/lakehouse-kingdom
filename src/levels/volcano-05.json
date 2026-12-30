@@ -220,7 +220,7 @@
             {
               "when": {"exec":"memory"},
               "text": "12 GB don't fit in 8.",
-              "problem": "The hint forces a broadcast, whatever the size. Without it, Spark sees that the table is too big and shuffles both sides.",
+              "problem": "The hint overrides Spark's own size check, and above 8 GB Spark refuses to broadcast at all. Without the hint, Spark sees that the table is too big and shuffles both sides.",
               "rows": "C4x"
             },
             {"when":{"exec":"more"},"text":"All executors blow up.","problem":"Every one of them still gets the full copy.","rows":"C4x"},

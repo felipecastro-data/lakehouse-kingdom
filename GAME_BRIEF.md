@@ -152,13 +152,14 @@ Example level file (the final format is decided in Phase 1):
 - Check that the license allows use in a public web game, and record each asset's source and license in `CREDITS.md`. If the license forbids redistributing the files, keep them out of any public repository.
 - Reference images are for mood and layout only. Do not copy them or put them in the repository.
 
-## 8. Hosting: Cloudflare Free plan
+## 8. Hosting: GitHub Pages
 
-- Deploy with **Workers Static Assets**, which Cloudflare recommends over Pages for new projects.
-- Static files only: no Worker script, database, or other paid features. Requests to static assets are free and unlimited.
-- Free plan limits: 20,000 files per version and 25 MiB per file.
-- Do not upgrade the plan or add any billable service without asking.
-- Work locally until the Marketplace is fun. A deployed URL is public to anyone who has it.
+- The owner chose GitHub Pages over Cloudflare: the repository is already public there, so it needs no other account.
+- `.github/workflows/publish.yml` tests, builds and publishes the game on every push to `main`. A failed test stops it.
+- Static files only. Limits: 1 GB in all, and about 100 GB of traffic per month. A first visit loads about 2 MB.
+- The game lies in a subfolder of the address, so every path in the build is relative (`--base=./`).
+- Stars belong to one web address. Moving the game means that players have to carry theirs over in a file.
+- Do not add any billable service without asking.
 
 ## 9. Before going public
 

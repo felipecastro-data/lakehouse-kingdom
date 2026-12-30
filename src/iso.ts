@@ -71,10 +71,11 @@ export function pointOnRoad(stops: Tile[], distance: number): Point {
 export interface View {
   /** The world point in the middle of the screen. */
   center: Point;
-  /** 1 shows the whole board, MAX_SCALE is as close as it gets. */
+  /** 1 shows the whole board. */
   scale: number;
 }
 
+export const MIN_SCALE = 0.75;
 export const MAX_SCALE = 4;
 export const WHOLE_BOARD: View = { center: BOARD_CENTER, scale: 1 };
 
@@ -105,7 +106,7 @@ export function worldToScreen(world: Point, view: View, screen: Size): Point {
  * Dragging and zooming are the same operation: a drag moves the screen point, a zoom changes the scale.
  */
 export function holdPoint(world: Point, screenPoint: Point, scale: number, screen: Size): View {
-  const newScale = clamp(scale, 1, MAX_SCALE);
+  const newScale = clamp(scale, MIN_SCALE, MAX_SCALE);
   const zoom = pixelsPerUnit(newScale, screen);
   const halfWidth = screen.width / 2;
   const halfHeight = screen.height / 2;
@@ -115,6 +116,19 @@ export function holdPoint(world: Point, screenPoint: Point, scale: number, scree
       x: keepInSight(world.x - (screenPoint.x - halfWidth) / zoom, BOARD_CENTER.x, BOARD_SIZE.width / 2, halfWidth / zoom),
       y: keepInSight(world.y - (screenPoint.y - halfHeight) / zoom, BOARD_CENTER.y, BOARD_SIZE.height / 2, halfHeight / zoom),
     },
+  };
+}
+
+/**
+ * The view that shows a part of the world as large as fits, up to a scale, between two strips that messages use.
+ * The strips are in screen pixels, like the screen.
+ */
+export function fitBetween(box: { left: number; right: number; top: number; bottom: number }, strips: { top: number; bottom: number }, maxScale: number, screen: Size): View {
+  const unit = pixelsPerUnit(1, screen);
+  const scale = clamp(Math.min(screen.width / (box.right - box.left), (screen.height - strips.top - strips.bottom) / (box.bottom - box.top)) / unit, MIN_SCALE, maxScale);
+  return {
+    scale,
+    center: { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 - (strips.top - strips.bottom) / 2 / (unit * scale) },
   };
 }
 

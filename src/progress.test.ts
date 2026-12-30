@@ -6,7 +6,7 @@ const ids = ['one', 'two'];
 
 it('reads back what it wrote, and gives new levels no stars', () => {
   const one = { correct: true, budget: false, predicted: true };
-  expect(readProgress(writeProgress({ muted: true, stars: { one } }), ids)).toEqual({ muted: true, stars: { one, two: none } });
+  expect(readProgress(writeProgress({ muted: true, music: false, stars: { one } }), ids)).toEqual({ muted: true, music: false, stars: { one, two: none } });
 });
 
 it('refuses files that are not a save', () => {
@@ -17,5 +17,5 @@ it('refuses files that are not a save', () => {
 
 it('lets only known values through', () => {
   const text = '{"game":"lakehouse-kingdom","version":1,"muted":"yes","stars":{"one":{"correct":"<b>","budget":true},"two":null,"other":{"correct":true}}}';
-  expect(readProgress(text, ids)).toEqual({ muted: false, stars: { one: { ...none, budget: true }, two: none } });
+  expect(readProgress(text, ids)).toEqual({ muted: false, music: true, stars: { one: { ...none, budget: true }, two: none } });
 });

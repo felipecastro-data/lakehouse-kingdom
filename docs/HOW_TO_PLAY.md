@@ -6,12 +6,7 @@ You look after the data work of a medieval kingdom. The island has seven regions
 
 ## Start
 
-```bash
-npm install
-npm run dev
-```
-
-Open http://localhost:5173 in a desktop browser. You start on the map of the island.
+Open https://felipecastro-data.github.io/lakehouse-kingdom/ in a desktop browser. You start on the map of the island. **How to play** opens the short version of this page.
 
 1. Click **Start with Town Keep 1**. Or click a region, and then a building on its path. Every level is open, and a floating crystal marks the next one.
 2. Read the short story, and press **To the board**.
@@ -21,7 +16,7 @@ Open http://localhost:5173 in a desktop browser. You start on the map of the isl
 1. **Read.** Buildings with a "?" have something to say. Click them. The text appears on the right.
 2. **Choose** one option in each box below the board. The gold number is its price in credits.
 3. **Press Run.** The day passes hour by hour. The list on the right turns green or red.
-4. **Find the cause.** The box at the top left explains one problem at a time. Click another one to see it.
+4. **Find the cause.** The box at the top explains one problem at a time. Click another one to see it. If you moved the board, double-click the ground to see the whole level again.
 5. **Change the settings and run again,** until every day goes well. The same settings must work on all days, and the later ones bring surprises.
 
 ## Building (the Marketplace)
@@ -49,5 +44,6 @@ Some levels here have other controls, such as a desk with Spark settings or a co
 - Run the opening settings first, when a level has some. Seeing the failure is the lesson.
 - Being wrong costs nothing. Try the option that you believe is wrong, and read why.
 - Read the recap at the end. It has the idea, the real code and links to the documentation.
-- Your stars are saved in this browser. **Save to a file** keeps a copy.
+- Your stars are saved in this browser. **Save to a file** keeps a copy, and **Load from a file** adds it to another browser.
+- The sounds and the music have their own switches, on the map and below the board.
 - For the exam, the heaviest regions are the Marketplace (22%), the Harbor (21%), the Clock Tower (16%) and the Treasury (15%).

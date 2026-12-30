@@ -3,7 +3,7 @@
 2D isometric medieval browser game that teaches the Databricks Certified Data Engineer Associate exam topics.
 Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before starting a phase or a level.
 
-**Current state: all seven regions are built, 33 levels and 7 bosses. The game is not deployed.** Update this line when that changes.
+**Current state: all seven regions are built, 33 levels and 7 bosses. Every push to `main` tests the game and publishes it at https://felipecastro-data.github.io/lakehouse-kingdom/.** Update this line when that changes.
 
 ## How to work
 

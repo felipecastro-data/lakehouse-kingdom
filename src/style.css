@@ -95,6 +95,26 @@ button.primary:hover {
   outline-offset: 2px;
 }
 
+/* Until the game has started, and in windows that it does not fit in. */
+#loading,
+#no-script,
+#too-small {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  font: 20px/1.4 var(--serif);
+  text-align: center;
+  color: var(--gold);
+  background: var(--night);
+}
+
+#too-small {
+  display: none;
+}
+
 .sr {
   position: absolute;
   clip-path: inset(50%);
@@ -167,7 +187,7 @@ button.primary:hover {
   left: 0;
   translate: -50% 0;
   width: max-content;
-  max-width: 128px;
+  max-width: 200px;
   padding: 2px 8px;
   font-size: 12px;
   line-height: 1.25;
@@ -256,8 +276,8 @@ button.primary:hover {
   position: absolute;
   top: 12px;
   left: 12px;
-  width: min(430px, calc(100% - 24px));
-  padding: 10px 14px;
+  right: 12px;
+  padding: 8px 14px;
   background: #10273af2;
   border: 1px solid var(--line);
   border-left: 5px solid var(--gold);
@@ -276,20 +296,46 @@ button.primary:hover {
   border-left-color: var(--good);
 }
 
-#banner ul {
-  list-style: none;
-  padding: 0;
+/* A single button stands beside the text, so that the message covers less of the board. */
+#banner:has(> .primary:last-child) {
   display: grid;
-  gap: 5px;
+  grid-template-columns: 1fr auto;
+  column-gap: 18px;
 }
 
-#banner li button {
+#banner:has(> .primary:last-child) > * {
+  grid-column: 1;
+}
+
+#banner > .primary:last-child {
+  grid-area: 1 / 2 / span 4;
+  align-self: center;
+  margin-top: 0;
+}
+
+#banner :is(.cause, .next-steps) button {
   margin: 2px 4px 0 0;
   padding: 1px 8px;
   font-size: 13px;
 }
 
-#banner p + ul,
+#banner h2 {
+  margin-bottom: 3px;
+}
+
+#banner h2 small {
+  margin-left: 10px;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: var(--text);
+}
+
+#banner .next-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 3px;
+}
+
 #banner .primary {
   margin-top: 8px;
 }
@@ -319,8 +365,12 @@ button.primary:hover {
   font-variant-numeric: tabular-nums;
 }
 
-#event {
-  max-width: 270px;
+/* A case shows the time and what happens in one line, below the buildings. */
+#crew:has(#event):not([hidden]) {
+  display: flex;
+  gap: 10px;
+  bottom: 6px;
+  padding: 4px 10px;
 }
 
 #clock.late,
@@ -429,6 +479,7 @@ button.primary:hover {
 
 #run {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
 }
@@ -437,12 +488,17 @@ button.primary:hover {
   white-space: nowrap;
 }
 
+#run .hint {
+  flex: 1;
+  align-self: center;
+}
+
 #run .primary {
   min-width: 92px;
 }
 
 #slider {
-  flex: 1;
+  flex: 1 1 60px;
   min-width: 40px;
   accent-color: var(--gold);
 }
@@ -554,14 +610,9 @@ tr.passed .status {
 }
 
 #legal {
-  position: absolute;
-  right: 10px;
-  bottom: 6px;
-  pointer-events: none;
-  padding: 1px 6px;
+  margin-top: auto;
   font-size: 11px;
-  border-radius: 4px;
-  background: #10273ab3;
+  color: var(--muted);
 }
 
 #top button {
@@ -588,7 +639,8 @@ tr.passed .status {
   background: #ffdf94;
 }
 
-#run [data-key='sound'] {
+/* The words say whether it is on, so it needs no color. */
+button.toggle {
   background: #21425f;
   border-color: #41698c;
   color: var(--text);
@@ -928,7 +980,13 @@ dialog li + li {
 }
 
 #help {
-  width: min(680px, calc(100vw - 32px));
+  width: min(960px, calc(100vw - 32px));
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 32px;
 }
 
 .legend {
@@ -944,6 +1002,10 @@ dialog li + li {
   font-style: normal;
   font-weight: 700;
   text-align: center;
+}
+
+.legend .star {
+  color: var(--gold);
 }
 
 .legend .gem {
@@ -1187,6 +1249,10 @@ dialog li + li {
   white-space: nowrap;
 }
 
+button.toggle:hover:not(:disabled) {
+  background: #2b5478;
+}
+
 /* The first thing to press, when everything is chosen. */
 #run .ready {
   animation: ready 1.4s ease-in-out infinite alternate;
@@ -1294,10 +1360,22 @@ dialog li + li {
   white-space: nowrap;
 }
 
-#banner li button[aria-pressed='true'] {
+#banner .next-steps button[aria-pressed='true'] {
   border-color: var(--bad);
 }
 
 .case .gate-card {
   align-content: start;
+}
+
+/* The menu is a dialog, which lies above everything else, so it has to go. */
+@media (max-width: 999px) {
+  #too-small {
+    display: grid;
+  }
+
+  dialog[open],
+  dialog::backdrop {
+    display: none;
+  }
 }

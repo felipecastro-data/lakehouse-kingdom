@@ -2,7 +2,7 @@
 import type { BoardScene } from './BoardScene';
 import { createCaseBoard } from './case-board';
 import { type Scene, counterRoads, goldOf, hasCounters } from './gold';
-import { isMuted, play, setMuted } from './sound';
+import { isMusicOn, isMuted, play, setMusicOn, setMuted, startMusic } from './sound';
 import { type Tile, roadStops, tileToWorld } from './iso';
 import { isMedallion } from './medallion';
 import { type AnyLevel, REGIONS, type Region, isCase } from './levels';
@@ -65,6 +65,7 @@ export function startGame(scene: BoardScene): void {
   /** What the player earned on each level. */
   const earned = new Map(levelIds.map((id): [string, Stars] => [id, saved?.stars[id] ?? { correct: false, budget: false, predicted: false }]));
   setMuted(saved?.muted ?? false);
+  setMusicOn(saved?.music ?? true);
   let hintsShown = 0;
   /** The player has chosen a level, so the menu can lead back to it. */
   let started = false;
@@ -82,6 +83,8 @@ export function startGame(scene: BoardScene): void {
   let playing = false;
   /** The run has been played to the end since the last change, so its problems may be shown. */
   let finished = false;
+  /** Which of several causes the message shows. */
+  let shownCause = 0;
   let speed = 1;
   /** What the data panel shows: a crystal, a stop on the road, or whatever the playback is at. */
   let inspected: { row: string } | { stop: number } | undefined;
@@ -94,7 +97,7 @@ export function startGame(scene: BoardScene): void {
 
   const caseBoard = createCaseBoard(scene, {
     drawTop: drawTopBar,
-    toggleSound,
+    soundButtons,
     stars: () => starsOf(current),
     earn: (star) => {
       if (starsOf(current)[star]) return;
@@ -147,8 +150,10 @@ export function startGame(scene: BoardScene): void {
   element('import').addEventListener('click', () => element('import-file').click());
   element('import-file').addEventListener('change', importProgress);
   element('to-island').addEventListener('click', () => showMap(undefined));
+  for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, startMusic);
   openLevel(current);
   openMenu();
+  element('loading').remove();
 
   // --- Menu and instructions ---
 
@@ -161,6 +166,7 @@ export function startGame(scene: BoardScene): void {
         ? h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => menu.close() }, 'Back to the board')
         : h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => startLevel(next) }, `${next === ALL_LEVELS[0] ? 'Start' : 'Continue'} with ${shortName(next)}`),
     );
+    drawMenuSound();
     showMap(started ? regionOf(current) : undefined);
     menu.showModal();
   }
@@ -220,7 +226,7 @@ export function startGame(scene: BoardScene): void {
     for (const layer of document.querySelectorAll('#path-road path')) layer.setAttribute('d', roadPath(stops));
     element('to-island').hidden = !region;
     element('map-title').textContent = region?.name ?? 'The island';
-    element('map-exam').textContent = region ? `Exam: ${region.exam}.` : `${age.name}: ${all} of ${ALL_LEVELS.length * STARS.length} stars.`;
+    element('map-exam').textContent = region ? `${region.exam}.` : `${age.name}: ${all} of ${ALL_LEVELS.length * STARS.length} stars.`;
     element('map-about').textContent = region?.about ?? 'Seven regions, one for each section of the exam. Follow the floating crystal, or open any region you want to practice. The town grows with your stars.';
     element('path-levels').replaceChildren(
       ...(region
@@ -245,7 +251,7 @@ export function startGame(scene: BoardScene): void {
   // --- Saved progress ---
 
   function progress(): Progress {
-    return { muted: isMuted(), stars: Object.fromEntries(earned) };
+    return { muted: isMuted(), music: isMusicOn(), stars: Object.fromEntries(earned) };
   }
 
   function save(): void {
@@ -270,8 +276,7 @@ export function startGame(scene: BoardScene): void {
         for (const { key } of STARS) stars[key] ||= loaded.stars[id][key];
       }
       showMap(shownRegion);
-      if (isCase(current)) caseBoard.redraw();
-      else drawTop();
+      redrawBoard();
     }
     element('menu-message').textContent = loaded ? 'Stars loaded and added to yours.' : 'That file is not a save of this game, so nothing changed.';
     if (loaded) save();
@@ -483,6 +488,7 @@ export function startGame(scene: BoardScene): void {
   }
 
   function finish(): void {
+    if (!finished) shownCause = 0;
     finished = true;
     if (!round.road || predicted !== undefined) return;
     const desk = build[0]!;
@@ -582,9 +588,23 @@ export function startGame(scene: BoardScene): void {
     );
   }
 
-  function toggleSound(): void {
-    setMuted(!isMuted());
-    save();
+  /** The switches for the sound and the music. `redraw` draws the part of the page that they are on. */
+  function soundButtons(redraw: () => void, place = ''): HTMLElement[] {
+    const toggle = (key: string, name: string, isOn: boolean, change: () => void) =>
+      h('button', { class: 'toggle', 'data-key': place + key, 'aria-pressed': String(isOn), onclick: () => { change(); save(); redraw(); } }, `${name} ${isOn ? 'on' : 'off'}`);
+    return [
+      toggle('sound', 'Sound', !isMuted(), () => { setMuted(!isMuted()); play('placed'); }),
+      toggle('music', 'Music', isMusicOn(), () => { setMusicOn(!isMusicOn()); startMusic(); }),
+    ];
+  }
+
+  function drawMenuSound(): void {
+    keepFocus(() => element('menu-sound').replaceChildren(...soundButtons(() => { redrawBoard(); drawMenuSound(); }, 'menu-')));
+  }
+
+  function redrawBoard(): void {
+    if (isCase(current)) caseBoard.redraw();
+    else drawPage();
   }
 
   function drawStars(of: AnyLevel): HTMLElement {
@@ -741,13 +761,17 @@ export function startGame(scene: BoardScene): void {
     slider.valueAsNumber = moment;
     element('run').replaceChildren(
       h('button', { class: 'primary', 'data-key': 'run', disabled: !ready(), onclick: playOrPause }, label),
-      ...(ready() ? [] : [h('span', { class: 'hint' }, 'Choose every setting first')]),
       h('button', { 'data-key': 'back', disabled: moment === 0 && !playing, onclick: () => goTo(Math.ceil(moment) - 1) }, 'Step back'),
       h('button', { 'data-key': 'step', disabled: moment === end || !ready(), onclick: () => goTo(Math.floor(moment) + 1) }, 'Step'),
-      slider,
-      h('button', { 'data-key': 'jump', disabled: !finished || !run.issues.length || run.refusedAt !== undefined, onclick: () => goToIssue(run.issues[0]) }, 'Go to problem'),
+      // Without a run there is nothing to look back at, so the hint gets that place.
+      ...(ready()
+        ? [
+            slider,
+            h('button', { 'data-key': 'jump', disabled: !finished || !run.issues.length || run.refusedAt !== undefined, onclick: () => goToIssue(run.issues[0]) }, 'Go to problem'),
+          ]
+        : [h('span', { class: 'hint' }, 'Choose every setting first')]),
       h('button', { 'data-key': 'speed', 'aria-label': `Speed ${speed} times`, onclick: () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; drawPage(); } }, `${speed}×`),
-      h('button', { 'data-key': 'sound', 'aria-pressed': String(!isMuted()), onclick: () => { toggleSound(); drawPage(); } }, isMuted() ? 'Sound off' : 'Sound on'),
+      ...soundButtons(drawPage),
       h('button', { 'data-key': 'undo', disabled: !history.length || predicted !== undefined, onclick: undo }, 'Undo'),
       h('button', { 'data-key': 'reset', disabled: !history.length || predicted !== undefined, onclick: () => change([...round.start]) }, 'Start over'),
     );
@@ -1133,30 +1157,32 @@ export function startGame(scene: BoardScene): void {
     }
 
     if (run.issues.length) {
-      const problems = Map.groupBy(run.issues, ({ message }) => message);
+      // One cause at a time, so that the message leaves the crystals in sight.
+      const problems = [...Map.groupBy(run.issues, ({ message }) => message)];
+      const [text, issues] = problems[shownCause];
       const isRepair = roundIndex === 0 && !isLastRound;
       const allPlaced = round.stations.every(isPlaced);
       banner.className = 'lost';
       banner.replaceChildren(
-        h('h2', {}, run.refusedAt !== undefined ? 'Spark refused this pipeline' : run.stopped ? 'The run stopped' : round.road ? `${name}'s shipment is late` : hasCounters(round) ? `${name}, not every answer is right` : `${name}'s shipment is not right yet`),
+        h('h2', {}, run.refusedAt !== undefined ? 'Spark refused this pipeline' : run.stopped ? 'The run stopped' : round.road ? `${name}'s shipment is late` : hasCounters(round) ? `${name}, not every answer is right` : `${name}'s shipment is not right yet`, ...(shipment > 0 ? [h('small', {}, `${work() === 'pipeline' ? 'This' : 'These'} ${work()} worked ${shipment > 1 ? 'on the first two days, but not on the third' : 'today, but not tomorrow'}.`)] : [])),
         ...(run.refusedAt !== undefined ? [h('p', {}, 'It checks every column before it starts, so no row moved.')] : []),
-        ...(shipment > 0 ? [h('p', {}, `${work() === 'pipeline' ? 'This' : 'These'} ${work()} worked ${shipment > 1 ? 'on the first two days, but not on the third' : 'today, but not tomorrow'}.`)] : []),
         h(
-          'ul',
-          {},
-          ...[...problems].map(([text, issues]) =>
-            h(
-              'li',
-              {},
-              `${text} `,
-              // Several copies of one order need only one button.
-              ...issues
-                .filter(({ rowName }, i) => rowName !== undefined && issues.findIndex((other) => other.rowName === rowName) === i)
-                .map((issue) => h('button', { 'data-key': `issue-${issue.kind}-${issue.row}`, onclick: () => goToIssue(issue) }, issue.rowName!)),
-            ),
-          ),
+          'p',
+          { class: 'cause' },
+          `${text} `,
+          // Several copies of one order need only one button.
+          ...issues
+            .filter(({ rowName }, i) => rowName !== undefined && issues.findIndex((other) => other.rowName === rowName) === i)
+            .map((issue) => h('button', { 'data-key': `issue-${issue.kind}-${issue.row}`, onclick: () => goToIssue(issue) }, issue.rowName!)),
         ),
-        ...(isRepair ? [h('p', {}, h('strong', {}, 'Your turn: '), work() !== 'pipeline' || round.stations.length === 0 ? 'change the settings below the board, and run it again.' : allPlaced ? 'drag one building on the road onto the other to swap them, and run it again.' : 'drag a station onto the road or onto a building, point at a building and press × to remove it, and run it again.')] : []),
+        h(
+          'div',
+          { class: 'next-steps' },
+          ...(problems.length > 1
+            ? [h('span', {}, `${problems.length} problems: `, ...problems.map((_, i) => h('button', { 'data-key': `cause-${i}`, 'aria-label': `Problem ${i + 1}`, 'aria-pressed': String(i === shownCause), onclick: () => { shownCause = i; keepFocus(drawBanner); } }, String(i + 1))))]
+            : []),
+          ...(isRepair ? [h('span', {}, h('strong', {}, 'Your turn: '), work() !== 'pipeline' || round.stations.length === 0 ? 'change the settings below the board, and run it again.' : allPlaced ? 'drag one building on the road onto the other to swap them, and run it again.' : 'drag a station onto the road or onto a building, point at a building and press × to remove it, and run it again.')] : []),
+        ),
       );
       return;
     }

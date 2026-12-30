@@ -15,7 +15,7 @@ import {
 import { type Art, element, h, keepFocus, placeLabels, plainTable } from './page';
 import type { Crystal, Look } from './playback';
 import type { Stars } from './progress';
-import { isMuted, play } from './sound';
+import { play } from './sound';
 
 /** An event takes this many seconds at normal speed, so there is time to read it. */
 const SECONDS_PER_EVENT = 3.2;
@@ -24,7 +24,8 @@ const SPEEDS = [1, 2, 4];
 /** What the rest of the game does for a case. */
 export interface Host {
   drawTop: (...chips: HTMLElement[]) => void;
-  toggleSound: () => void;
+  /** The buttons that switch the sound and the music. */
+  soundButtons: (redraw: () => void) => HTMLElement[];
   stars: () => Stars;
   earn: (star: keyof Stars) => void;
   openRecap: () => void;
@@ -113,7 +114,10 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
 
   function frame(delta: number): void {
     if (playing) {
+      const before = Math.floor(moment);
       moment = Math.min(steps.length, moment + (delta / 1000 / SECONDS_PER_EVENT) * speed);
+      // The last event ends the day, which has its own sound.
+      if (Math.floor(moment) > before && moment < steps.length) play(steps[before].outcome.problem ? 'wrong' : 'right');
       if (moment === steps.length) {
         playing = false;
         finished = true;
@@ -214,6 +218,7 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
           label.addEventListener('click', () => {
             reading = id;
             read.add(id);
+            play('read');
             drawPage();
           });
         }
@@ -287,7 +292,7 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
       slider,
       h('button', { 'data-key': 'jump', disabled: !finished || problem < 0, onclick: () => goTo(problem + 1) }, 'Go to problem'),
       h('button', { 'data-key': 'speed', 'aria-label': `Speed ${speed} times`, onclick: () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; drawPage(); } }, `${speed}×`),
-      h('button', { 'data-key': 'sound', 'aria-pressed': String(!isMuted()), onclick: () => { host.toggleSound(); drawPage(); } }, isMuted() ? 'Sound off' : 'Sound on'),
+      ...host.soundButtons(drawPage),
       h('button', { 'data-key': 'undo', disabled: !history.length || predicted !== undefined, onclick: undo }, 'Undo'),
       h('button', { 'data-key': 'reset', disabled: !history.length || predicted !== undefined, onclick: () => change({ ...level.start }) }, 'Start over'),
     );
@@ -377,13 +382,16 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
       const shown = problems.find(({ i }) => i + 1 === moment) ?? problems[0];
       banner.className = 'lost';
       banner.replaceChildren(
-        h('h2', {}, `${name} did not go well`),
-        ...(day > 0 ? [h('p', {}, `"${level.days[0].name}" went well with these settings, but this did not.`)] : []),
+        h('h2', {}, `${name} did not go well`, ...(day > 0 ? [h('small', {}, `"${level.days[0].name}" went well with these settings, but this did not.`)] : [])),
         h('p', {}, h('strong', {}, `${shown.step.event.time}: `), shown.step.outcome.problem!),
-        ...(problems.length > 1
-          ? [h('ul', {}, h('li', {}, `${problems.length} problems: `, ...problems.map(({ step, i }) => h('button', { 'data-key': `issue-${i}`, 'aria-pressed': String(i === shown.i), title: step.event.name, onclick: () => goTo(i + 1) }, step.event.time))))]
-          : []),
-        h('p', {}, h('strong', {}, 'Your turn: '), 'change the settings below the board, and run it again.'),
+        h(
+          'div',
+          { class: 'next-steps' },
+          ...(problems.length > 1
+            ? [h('span', {}, `${problems.length} problems: `, ...problems.map(({ step, i }) => h('button', { 'data-key': `issue-${i}`, 'aria-pressed': String(i === shown.i), title: step.event.name, onclick: () => goTo(i + 1) }, step.event.time)))]
+            : []),
+          h('span', {}, h('strong', {}, 'Your turn: '), 'change the settings below the board, and run it again.'),
+        ),
       );
       return;
     }

@@ -127,7 +127,7 @@
               "problem": "A query for newer numbers never sees that an old order was changed or cancelled. The change log does.",
               "rows": "5?"
             },
-            {"when":{"db":"nightly"},"text":"The gateway will bring the cancellation tonight."},
+            {"when":{"db":"nightly"},"text":"The gateway will read it tonight. Nobody has noticed that the log may be emptied before that."},
             {"text":"The cancellation arrives a minute later."}
           ]
         },
@@ -158,7 +158,7 @@
       "name": "The storm",
       "events": [
         {
-          "time": "21:00",
+          "time": "18:00",
           "name": "The guild's change log is emptied",
           "route": ["db","harbor","table"],
           "rows": "6 7",
@@ -166,7 +166,7 @@
             {
               "when": {"db":"nightly"},
               "text": "The changes of the afternoon are lost.",
-              "problem": "The log was emptied at six and at midnight, and the gateway only runs at two. It has to run all the time.",
+              "problem": "The log is emptied every six hours, and the gateway only runs at two at night. It has to run all the time.",
               "rows": "6x 7x"
             },
             {

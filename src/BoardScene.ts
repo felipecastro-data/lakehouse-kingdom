@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import {
   BOARD_CENTER,
-  BOARD_SIZE,
   type Point,
   type Size,
   type Tile,
   type View,
   WHOLE_BOARD,
+  fitBetween,
   holdPoint,
   pixelsPerUnit,
   pointOnRoad,
@@ -40,6 +40,14 @@ const PEBBLES = [0xb98a58, 0xe9c893, 0xa3a7ab];
 
 /** A pile grows from the middle to both sides. */
 const FROM_MIDDLE = [0, 1, -1, 2, -2];
+
+/** CSS pixels at the top of the board that stay free of buildings, because messages appear there. */
+const MESSAGE_STRIP = 118;
+/** The same at the bottom, where cases and counters show the time of day. */
+const CLOCK_STRIP = 38;
+/** World units that a pile of crystals takes above a building, and a name below it. */
+const PILE = 45;
+const NAME = 95;
 
 const HOP_MS = 420;
 /** Crystals that arrive together hop one after the other. */
@@ -90,6 +98,10 @@ export class BoardScene extends Phaser.Scene {
   onHappening: (what: Happening, order: number) => void = () => {};
 
   private view: View = WHOLE_BOARD;
+  /** Shows the whole level again when the board changes size, until the player moves the view. */
+  private fit?: () => View;
+  /** The same, but kept after the player moves the view, to go back to it. */
+  private wholeLevel: () => View = () => WHOLE_BOARD;
   /** The world point the mouse is holding during a drag. */
   private grabbed?: Point;
   private dragged = false;
@@ -141,6 +153,7 @@ export class BoardScene extends Phaser.Scene {
       // The browser can swallow a mouse release, for example when a menu opens, so check the button too.
       if (this.grabbed && pointer.leftButtonDown()) {
         this.dragged ||= pointer.getDistance() > CLICK_DISTANCE * window.devicePixelRatio;
+        if (this.dragged) this.fit = undefined;
         this.show(holdPoint(this.grabbed, pointer, this.view.scale, this.scale));
       }
       this.game.canvas.style.cursor = this.crystalUnder(pointer) === undefined ? '' : 'pointer';
@@ -160,6 +173,11 @@ export class BoardScene extends Phaser.Scene {
       this.zoomAt(pointer, wheelZoom(deltaY, (pointer.event as WheelEvent).ctrlKey));
     });
 
+    this.game.canvas.addEventListener('dblclick', () => {
+      this.fit = this.wholeLevel;
+      this.show(this.fit());
+    });
+
     this.listenForSafariPinch();
     this.ready();
   }
@@ -170,7 +188,7 @@ export class BoardScene extends Phaser.Scene {
     if (width !== this.scale.width || height !== this.scale.height) {
       this.scale.setGameSize(width, height);
       this.scale.refresh(); // measures the board area again, which Phaser only does by itself when the window changes
-      this.show(holdPoint(this.view.center, { x: width / 2, y: height / 2 }, this.view.scale, this.scale));
+      this.show(this.fit?.() ?? holdPoint(this.view.center, { x: width / 2, y: height / 2 }, this.view.scale, this.scale));
     }
     this.onFrame(delta);
   }
@@ -198,17 +216,7 @@ export class BoardScene extends Phaser.Scene {
     this.plots = stops.slice(1, -1);
     this.sources = [];
     this.layRoads([stops, ...sides], [{ art: 'store', at: stops.at(-1)! }, ...inputs.map(({ art }, i) => ({ art, at: i ? sides[i - 1][0] : stops[0] }))]);
-    // Starts close enough to fill the screen with the road, and a little low to leave room for messages above it.
-    const roadWidth = tileToWorld(stops.at(-1)!).x - tileToWorld(stops[0]).x;
-    const scale = BOARD_SIZE.width / (roadWidth + 200);
-    // Side roads come from below, so there the height decides.
-    const bottom = Math.max(...this.stops.map((stop) => tileToWorld(stop).y)) + 80;
-    const top = Math.min(...this.stops.map((stop) => tileToWorld(stop).y)) - 170;
-    this.show(
-      sides.length
-        ? { center: { x: BOARD_CENTER.x, y: (top + bottom) / 2 - 25 }, scale: Math.max(1, Math.min(scale, BOARD_SIZE.height / (bottom - top))) }
-        : { center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 50 }, scale: Math.max(1, scale) },
-    );
+    this.showStops(this.stops.map(() => 130), 1.6);
   }
 
   /** Draws a round with counters: the tables, and a road to each counter. Its stops are the tables, then the counters. */
@@ -217,7 +225,7 @@ export class BoardScene extends Phaser.Scene {
     this.stops = [...sources, ...this.plots];
     this.sources = sources.map((at, i) => ({ art: inputs[i].art, at }));
     this.layRoads(roads, this.sources);
-    this.show({ center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 25 }, scale: 1 });
+    this.showStops(this.stops.map(() => 130), 1.2, CLOCK_STRIP);
   }
 
   /** Draws a case: its places, and the roads between them. */
@@ -226,7 +234,24 @@ export class BoardScene extends Phaser.Scene {
     this.stops = places.map(({ at }) => at);
     this.sources = places;
     this.layRoads(roads, places);
-    this.show({ center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 25 }, scale: 1.1 });
+    this.showStops(places.map((_, i) => this.heightAt(i)), 1.25, CLOCK_STRIP);
+  }
+
+  /** Frames every stop of the level, with buildings of these heights, below the messages. `bottom` is the strip to keep free there. */
+  private showStops(heights: number[], maxScale: number, bottom = 0): void {
+    const points = this.stops.map((stop) => tileToWorld(stop));
+    const box = {
+      left: Math.min(...points.map(({ x }) => x)) - 110,
+      right: Math.max(...points.map(({ x }) => x)) + 110,
+      top: Math.min(...points.map(({ y }, i) => y - heights[i])) - PILE,
+      bottom: Math.max(...points.map(({ y }) => y)) + NAME,
+    };
+    this.wholeLevel = () => {
+      const density = window.devicePixelRatio;
+      return fitBetween(box, { top: MESSAGE_STRIP * density, bottom: bottom * density }, maxScale, this.scale);
+    };
+    this.fit = this.wholeLevel;
+    this.show(this.fit());
   }
 
   /** How far the building at a place of a case rises above the ground, in world units. */
@@ -447,6 +472,7 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private zoomAt(pointer: Phaser.Input.Pointer, factor: number): void {
+    this.fit = undefined;
     const world = screenToWorld(pointer, this.view, this.scale);
     this.show(holdPoint(world, pointer, this.view.scale * factor, this.scale));
   }

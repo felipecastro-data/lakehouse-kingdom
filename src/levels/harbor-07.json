@@ -83,7 +83,7 @@
       "name": "The text as it came",
       "options": [
         {"id":"yes","name":"Keep it in a column too","cost":1,"code":"line AS raw_line"},
-        {"id":"no","name":"Throw it away","code":"-- the raw line is not kept"}
+        {"id":"no","name":"Throw it away","code":"NULL AS raw_line"}
       ]
     },
     {

@@ -1,4 +1,4 @@
-// What the player keeps between visits: stars and the sound setting. The same text goes to the browser's storage and to a file.
+// What the player keeps between visits: stars and the sound settings. The same text goes to the browser's storage and to a file.
 export const STARS = [
   { key: 'correct', name: 'Correct today and tomorrow' },
   { key: 'budget', name: 'Within the credit budget' },
@@ -9,6 +9,7 @@ export type Stars = Record<(typeof STARS)[number]['key'], boolean>;
 
 export interface Progress {
   muted: boolean;
+  music: boolean;
   /** By level id. */
   stars: Record<string, Stars>;
 }
@@ -31,7 +32,7 @@ export function readProgress(text: string, levelIds: string[]): Progress | undef
   }
   if (save?.game !== STORAGE_KEY || save.version !== VERSION) return undefined;
   const starsOf = (id: string) => Object.fromEntries(STARS.map(({ key }) => [key, save.stars?.[id]?.[key] === true])) as Stars;
-  return { muted: save.muted === true, stars: Object.fromEntries(levelIds.map((id) => [id, starsOf(id)])) };
+  return { muted: save.muted === true, music: save.music !== false, stars: Object.fromEntries(levelIds.map((id) => [id, starsOf(id)])) };
 }
 
 /** False when the browser refuses to store anything, as some do in private windows. */

@@ -168,7 +168,7 @@
               "problem": "Changing the partitions means writing four billion rows again. Clustering keys can be changed without that.",
               "rows": "Q2?"
             },
-            {"text":"The keys were changed from customer to ore some weeks ago. Only a few files are read."}
+            {"text":"The keys were changed from customer to ore some weeks ago. New rows are sorted by ore, so far fewer files are read."}
           ]
         },
         {

@@ -18,7 +18,9 @@ In the other six regions you read the clues at each building, choose the setting
 
 ## Play it
 
-You need [Node.js](https://nodejs.org) 24 and a desktop browser.
+**[Play Lakehouse Kingdom](https://felipecastro-data.github.io/lakehouse-kingdom/)** in a desktop browser, with a mouse. It is free, and there is nothing to install. [How to play](docs/HOW_TO_PLAY.md) explains the rest.
+
+To run it on your own computer, you need [Node.js](https://nodejs.org) 24 and a desktop browser.
 
 ```bash
 git clone https://github.com/felipecastro-data/lakehouse-kingdom.git
@@ -27,7 +29,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. [How to play](docs/HOW_TO_PLAY.md) explains the rest.
+Then open http://localhost:5173.
 
 ## How it teaches
 

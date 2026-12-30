@@ -10,7 +10,7 @@ export interface Tuning {
   /** spark.sql.autoBroadcastJoinThreshold, as text for the code and in GB. */
   threshold: string;
   thresholdGb: number;
-  /** broadcast(customers): sends the table whatever its size. */
+  /** broadcast(customers): overrides Spark's own size check. */
   hint: boolean;
   /** spark.default.parallelism. DataFrames ignore it, so nothing here reads it except the code. */
   parallelism?: number;
@@ -118,7 +118,7 @@ export function tunedRun(tuning: Tuning, load: Load, stations: Step['station'][]
 }
 
 function broadcastIssue({ hint, threshold }: Tuning, customersGb: number): Issue {
-  const why = hint ? 'broadcast() sends the table whatever its size.' : `A threshold of ${threshold} allows it.`;
+  const why = hint ? 'broadcast() overrides Spark\'s own size check.' : `A threshold of ${threshold} allows it.`;
   return { kind: 'refused_broadcast', step: 2, message: `Cannot broadcast the table that is larger than ${MAX_BROADCAST_GB} GB: customers is ${size(customersGb)}. ${why}` };
 }
 

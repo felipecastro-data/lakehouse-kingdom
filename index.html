@@ -3,19 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <meta name="description" content="A browser game about building data pipelines. Unofficial study game." />
+    <meta name="description" content="Learn data engineering by playing. 40 levels for the Data Engineer Associate exam, in a small medieval kingdom. Free, in your browser. Unofficial study game." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Lakehouse Kingdom" />
+    <meta property="og:description" content="Learn data engineering by playing. 40 levels for the Data Engineer Associate exam. Unofficial study game." />
+    <meta property="og:url" content="https://felipecastro-data.github.io/lakehouse-kingdom/" />
+    <meta property="og:image" content="https://felipecastro-data.github.io/lakehouse-kingdom/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>Lakehouse Kingdom</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2310273a' d='M16 0 30 8v16l-14 8-14-8V8z'/%3E%3Cpath fill='%2345d3ee' d='m16 3 11 6.5v13L16 29 5 22.5v-13z'/%3E%3Cpath fill='%23bdf4ff' d='m16 3 11 6.5L16 16 5 9.5z'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <p id="loading">Opening the gates of the kingdom…</p>
+    <noscript><p id="no-script">This game needs JavaScript.</p></noscript>
+    <p id="too-small">Lakehouse Kingdom needs a computer with a mouse, and a window at least 1000 pixels wide. If you zoomed in, zoom out.</p>
     <header id="top"></header>
     <main id="board" aria-label="Pipeline board">
       <div id="game"></div>
       <div id="labels"></div>
       <div id="crew"></div>
       <div id="banner" role="status"></div>
-      <p id="legal">Unofficial study game. Not affiliated with or endorsed by Databricks.</p>
     </main>
     <section id="controls" aria-label="Stations and run controls">
       <div id="gates"></div>
@@ -26,6 +34,7 @@
       <section id="goal" aria-label="Goal"></section>
       <section id="data" aria-label="Data"></section>
       <section id="code" aria-label="Code"></section>
+      <p id="legal">Unofficial study game. Not affiliated with or endorsed by Databricks.</p>
     </aside>
     <dialog id="menu" aria-labelledby="menu-title">
       <div id="path">
@@ -55,6 +64,7 @@
           <div class="actions"><button id="to-island">Back to the island</button></div>
         </div>
         <div>
+          <div id="menu-sound" class="actions"></div>
           <p class="hint">Your stars are saved in this browser. Clearing its data deletes them, so keep a copy in a file.</p>
           <div class="actions">
             <button id="export">Save to a file</button>
@@ -68,33 +78,45 @@
     </dialog>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
-      <p>The island has seven regions, one for each section of the exam. Click a region, then a building on its path to open that level. There are two kinds of level.</p>
-      <h3>Choosing: every region except the Marketplace</h3>
-      <ol>
-        <li><strong>Read.</strong> Click the buildings with a "?". What they say, on the right, tells you what this place needs.</li>
-        <li><strong>Choose</strong> one option in every box below the board. The small gold number is what it costs.</li>
-        <li><strong>Press Run</strong> and watch the day. The list on the right says what happened at each hour, and why.</li>
-        <li><strong>Fix it and run again</strong> until every day goes well. The same settings must work on all of them.</li>
-      </ol>
-      <h3>Building: the Marketplace</h3>
-      <p>Each crystal is one row of data. It travels along the road, through your stations, to the store. The store accepts only the rows it asked for.</p>
-      <ol>
-        <li><strong>Read what the store needs</strong>, at the top right. Below it are the rows that are waiting.</li>
-        <li><strong>Build.</strong> Drag a station onto a plot, or click it to use the first empty one. Drag stations to swap them. Point at one and press × to remove it. Some have settings to choose, shown above the stations.</li>
-        <li><strong>Press Run</strong> and watch. The code for your pipeline is always on the right.</li>
-        <li><strong>Find the cause.</strong> If the store refuses the result, press Go to problem, or click a crystal to follow its row.</li>
-        <li><strong>Survive tomorrow.</strong> After a correct run, the same pipeline must also work on the next day's data.</li>
-      </ol>
-      <h3>What the crystals mean</h3>
-      <ul class="legend">
-        <li><i class="gem"></i> The row is fine so far.</li>
-        <li><i class="gem broken"></i> Something in it is empty or damaged.</li>
-        <li><i class="gem wrong"></i> A value is wrong, or the row should not be there.</li>
-        <li><i class="cross">✕</i> It was lost or refused on the way.</li>
-      </ul>
-      <h3>Stars</h3>
-      <p>One for getting every day right, one for staying within the credit budget, and one for predicting what a change would do, on the first try and without hints.</p>
-      <p class="hint">Drag the ground to move the board, and scroll to zoom. With the keyboard, use the arrow keys on a station to move it and Delete to remove it.</p>
+      <p>The island has seven regions, one for each section of the exam. Click a region, then a building on its path to open that level. There are two kinds of level, and both end the same way: the plan that worked today must also work tomorrow.</p>
+      <div class="columns">
+        <section>
+          <h3>Choosing: every region except the Marketplace</h3>
+          <ol>
+            <li><strong>Read.</strong> Click the buildings with a "?". What they say, on the right, tells you what this place needs.</li>
+            <li><strong>Choose</strong> one option in every box below the board. The small gold number is what it costs.</li>
+            <li><strong>Press Run</strong> and watch the day. The list on the right says what happened at each hour, and why.</li>
+            <li><strong>Fix it and run again</strong> until every day goes well. The same settings must work on all of them.</li>
+          </ol>
+        </section>
+        <section>
+          <h3>Building: the Marketplace</h3>
+          <ol>
+            <li><strong>Read what the store needs</strong>, at the top right. Below it are the rows that are waiting.</li>
+            <li><strong>Build.</strong> Drag a station onto a plot, or click it to use the first empty one. Point at one and press × to remove it. Some have settings, shown below the board.</li>
+            <li><strong>Press Run.</strong> Every crystal is one row on its way to the store.</li>
+            <li><strong>Find the cause.</strong> Press Go to problem, or click a crystal to follow its row.</li>
+          </ol>
+        </section>
+        <section>
+          <h3>Three stars in every level</h3>
+          <ul class="legend">
+            <li><i class="star">★</i> Every day goes well.</li>
+            <li><i class="star">★</i> You stay within the credits, shown at the top.</li>
+            <li><i class="star">★</i> You predict what one change would do, on the first try and without hints.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>What the crystals mean</h3>
+          <ul class="legend">
+            <li><i class="gem"></i> The row is fine so far.</li>
+            <li><i class="gem broken"></i> Something in it is empty or damaged.</li>
+            <li><i class="gem wrong"></i> A value is wrong, or the row should not be there.</li>
+            <li><i class="cross">✕</i> It was lost or refused on the way.</li>
+          </ul>
+        </section>
+      </div>
+      <p class="hint">Drag the ground to move the board, and scroll to zoom. Double-click the ground to see the whole level again. With the keyboard, use the arrow keys on a station to move it and Delete to remove it. The sound and the music have their own switches, on the map and below the board.</p>
       <form method="dialog" class="actions"><button class="primary" autofocus>Got it</button></form>
     </dialog>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>

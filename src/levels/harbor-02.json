@@ -63,36 +63,36 @@
           "id": "insert",
           "name": "INSERT INTO",
           "cost": 1,
-          "code": "INSERT INTO bronze.orders\nSELECT * FROM read_files('/Volumes/crown/harbor/orders')\n-- and these options, as arguments of read_files:"
+          "code": "-- or, for one statement: INSERT WITH SCHEMA EVOLUTION\nSET spark.databricks.delta.schema.autoMerge.enabled = {merge};\n\nINSERT INTO bronze.orders\nSELECT * FROM read_files(\n  '/Volumes/crown/harbor/orders',\n  format => 'csv',\n  fileNamePattern => '{files}',\n  header => {header},\n  schemaEvolutionMode => 'none'\n);"
         },
         {
           "id": "force",
           "name": "COPY INTO, force",
           "cost": 1,
-          "code": "-- COPY_OPTIONS also has 'force' = 'true'\nCOPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'"
+          "code": "COPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'\nFILEFORMAT = CSV\nPATTERN = '{files}'\nFORMAT_OPTIONS ('header' = '{header}')\nCOPY_OPTIONS ('force' = 'true', 'mergeSchema' = '{merge}');"
         },
-        {"id":"copy","name":"COPY INTO","cost":1,"code":"COPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'"}
+        {"id":"copy","name":"COPY INTO","cost":1,"code":"COPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'\nFILEFORMAT = CSV\nPATTERN = '{files}'\nFORMAT_OPTIONS ('header' = '{header}')\nCOPY_OPTIONS ('mergeSchema' = '{merge}');"}
       ]
     },
     {
       "id": "files",
       "name": "Which files",
-      "options": [{"id":"csv","name":"Only *.csv","code":"PATTERN = '*.csv'"},{"id":"all","name":"Everything in the folder","code":"-- no PATTERN"}]
+      "options": [{"id":"csv","name":"Only *.csv","code":"*.csv"},{"id":"all","name":"Everything in the folder","code":"*"}]
     },
     {
       "id": "header",
       "name": "First line is",
       "options": [
-        {"id":"data","name":"A row of data","code":"FORMAT_OPTIONS ('header' = 'false')"},
-        {"id":"names","name":"The column names","code":"FORMAT_OPTIONS ('header' = 'true')"}
+        {"id":"data","name":"A row of data","code":"false"},
+        {"id":"names","name":"The column names","code":"true"}
       ]
     },
     {
       "id": "merge",
       "name": "New columns",
       "options": [
-        {"id":"yes","name":"Add them to the table","code":"COPY_OPTIONS ('mergeSchema' = 'true')"},
-        {"id":"no","name":"Not allowed","code":"COPY_OPTIONS ('mergeSchema' = 'false')"}
+        {"id":"yes","name":"Add them to the table","code":"true"},
+        {"id":"no","name":"Not allowed","code":"false"}
       ]
     },
     {
@@ -123,8 +123,8 @@
             {
               "when": {"header":"data"},
               "text": "\"order_id\" is an order now.",
-              "problem": "The first line of each file has the column names. Without the header option it is read as a row of data.",
-              "rows": "id! 1 2 3"
+              "problem": "The first line of each file has the column names. Without the header option it is read as a row of data, and the columns are called _c0, _c1 and _c2.",
+              "rows": "id! 1! 2! 3!"
             },
             {"text":"Three orders, with the right columns."}
           ]
@@ -193,7 +193,7 @@
     "COPY INTO without force, only *.csv, the first line has names, add new columns, and corrections under a new name."
   ],
   "codeTitle": "The clerk's command in SQL",
-  "code": "{command}\nFILEFORMAT = CSV\n{files}\n{header}\n{merge};\n\n{fix}",
+  "code": "{command}\n\n{fix}",
   "prediction": {
     "question": "Captains now send a corrected file under its old name, and the command stays the same. What happens to order 5?",
     "options": ["It is there twice, with both prices.","It gets the new price.","It keeps the wrong price."],

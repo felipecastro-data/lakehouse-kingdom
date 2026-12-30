@@ -138,7 +138,7 @@
               "problem": "Almost every run is slower than the fastest one, so this comparison raises an alarm every day. Compare with what is usual.",
               "rows": "52?"
             },
-            {"text":"\"Usual is 41. This is a quarter more, and it is growing.\""}
+            {"text":"\"Usual is 45. This is 7 minutes more, and it is growing.\""}
           ]
         },
         {
