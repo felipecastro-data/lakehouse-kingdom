@@ -2,11 +2,8 @@ import Phaser from 'phaser';
 import {
   BOARD_CENTER,
   BOARD_SIZE,
-  GRID,
   type Point,
   type Size,
-  TILE_H,
-  TILE_W,
   type Tile,
   type View,
   WHOLE_BOARD,
@@ -20,13 +17,28 @@ import {
 } from './iso';
 import type { Crystal } from './playback';
 import type { Op } from './simulation';
+import boardUrl from './assets/marketplace-board.webp';
+import spritesData from './assets/marketplace-sprites.json';
+import spritesUrl from './assets/marketplace-sprites.webp';
 
-const GRASS = [0x7fb069, 0x74a55f];
-const EARTH_LEFT = 0x8a5a3c;
-const EARTH_RIGHT = 0x6e4630;
-const EARTH_DEPTH = 28;
-const ROAD = 0xdcc28f;
-const ROAD_EDGE = 0xb99a65;
+type Art = keyof typeof spritesData.frames;
+
+/** The board image: pixels per world unit, and where tile (0, 0) is in it. Both are set in art/render.py. */
+const BOARD_IMAGE = { density: 2, x: 660, y: 160 };
+
+const ROAD_LAYERS = [
+  { color: 0x8a5f3c, half: 0.36 },
+  { color: 0xc99a63, half: 0.32 },
+  { color: 0xdbb27a, half: 0.24 },
+];
+const PEBBLES = [0xb98a58, 0xe9c893, 0xa3a7ab];
+
+/** A pile grows from the middle to both sides. */
+const FROM_MIDDLE = [0, 1, -1, 2, -2];
+
+const HOP_MS = 420;
+/** Crystals that arrive together hop one after the other. */
+const HOP_GAP_MS = 80;
 
 /** A press that moves less than this many CSS pixels is a click, not a drag. */
 const CLICK_DISTANCE = 5;
@@ -35,6 +47,9 @@ const CRYSTAL_REACH = 24;
 
 /** How a crystal looks. Damage changes its shape as well as its color. */
 export type Look = 'whole' | 'broken' | 'lost' | 'wrong';
+
+/** Something worth a sound, for the page to play. `order` counts crystals that arrive together. */
+export type Happening = 'worked' | 'broke' | 'dropped' | 'lost' | 'failed' | 'accepted' | 'refused';
 
 /**
  * The size of the board area in real screen pixels: a Retina display has two for every CSS pixel.
@@ -51,8 +66,14 @@ export function boardPixels(): Size {
 
 interface CrystalSprite {
   body: Phaser.GameObjects.Container;
-  gem: Phaser.GameObjects.Graphics;
-  look?: string;
+  gem: Phaser.GameObjects.Image;
+  /** The same shape in dark behind the gem, so it stands out on any background. */
+  outline: Phaser.GameObjects.Image;
+  glow: Phaser.GameObjects.Image;
+  cross: Phaser.GameObjects.Graphics;
+  crystal?: Crystal & { look: Look };
+  /** The jump from the road to a pile. */
+  hop?: { from: Point; start: number };
 }
 
 /** The isometric board: it draws the road, the buildings and the crystals it is given. */
@@ -62,6 +83,7 @@ export class BoardScene extends Phaser.Scene {
   /** Called when the board has moved, so the page can move its labels too. */
   onView: () => void = () => {};
   onCrystalClick: (id: number) => void = () => {};
+  onHappening: (what: Happening, order: number) => void = () => {};
 
   private view: View = WHOLE_BOARD;
   /** The world point the mouse is holding during a drag. */
@@ -69,7 +91,13 @@ export class BoardScene extends Phaser.Scene {
   private dragged = false;
   private stops: Tile[] = [];
   private scenery: Phaser.GameObjects.GameObject[] = [];
-  private buildings: Phaser.GameObjects.Graphics[] = [];
+  private buildings: Building[] = [];
+  private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private dust!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private trail!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private lastTrail = 0;
+  /** Some people get sick from movement on the screen, and tell their system so. */
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private crystals = new Map<number, CrystalSprite>();
   private ready: () => void;
 
@@ -78,8 +106,15 @@ export class BoardScene extends Phaser.Scene {
     this.ready = ready;
   }
 
+  preload(): void {
+    this.load.image('board', boardUrl);
+    this.load.atlas('art', spritesUrl, spritesData);
+  }
+
   create(): void {
+    makeGlow(this);
     this.drawBoard();
+    this.addEffects();
     this.show(this.view);
 
     const { POINTER_DOWN, POINTER_MOVE, POINTER_UP, POINTER_UP_OUTSIDE, POINTER_WHEEL } = Phaser.Input.Events;
@@ -134,6 +169,11 @@ export class BoardScene extends Phaser.Scene {
     return { x: x / window.devicePixelRatio, y: y / window.devicePixelRatio };
   }
 
+  /** How far the building on a plot rises above the road, in world units. */
+  heightOn(plot: number): number {
+    return spritesData.frames[this.buildings[plot].art].height;
+  }
+
   /** CSS pixels per world unit. */
   pageZoom(): number {
     return pixelsPerUnit(this.view.scale, this.scale) / window.devicePixelRatio;
@@ -143,48 +183,137 @@ export class BoardScene extends Phaser.Scene {
   setRoad(stops: Tile[]): void {
     this.stops = stops;
     for (const item of this.scenery) item.destroy();
-    this.scenery = [this.drawRoad(), this.drawMine(tileToWorld(stops[0])), this.drawStore(tileToWorld(stops.at(-1)!)), ...this.drawTrees()];
+    this.scenery = [this.drawRoad(), this.addArt('mine', tileToWorld(stops[0])), this.addArt('store', tileToWorld(stops.at(-1)!))];
+    for (const { image, smoke } of this.buildings) {
+      image.destroy();
+      smoke?.destroy();
+    }
+    this.buildings = [];
     // Starts close enough to fill the screen with the road, and a little low to leave room for messages above it.
     const roadWidth = tileToWorld(stops.at(-1)!).x - tileToWorld(stops[0]).x;
-    this.show({ center: down(BOARD_CENTER, -50), scale: Math.max(1, BOARD_SIZE.width / (roadWidth + 200)) });
+    this.show({ center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 50 }, scale: Math.max(1, BOARD_SIZE.width / (roadWidth + 200)) });
   }
 
-  /** One operation per plot, or null for an empty plot. */
+  /** One operation per plot, or null for an empty plot. Only plots that changed are drawn again. */
   setBuildings(ops: (Op | null)[]): void {
-    for (const building of this.buildings) building.destroy();
+    const isNewRoad = this.buildings.length === 0;
     this.buildings = ops.map((op, i) => {
+      const art = artFor(op);
+      const old = this.buildings[i];
+      if (old?.art === art) return old;
+      old?.image.destroy();
+      old?.smoke?.destroy();
+
       const at = tileToWorld(this.stops[i + 1]);
-      return op ? this.drawStation(at, op) : this.drawEmptyPlot(at);
+      const image = this.addArt(art, at);
+      const isForge = art === 'forge' || art === 'forge_strict';
+      if (!isNewRoad && op && !this.calm) {
+        const { scaleX, scaleY } = image;
+        image.setScale(scaleX * 1.15, scaleY * 0.6);
+        this.tweens.add({ targets: image, scaleX, scaleY, duration: 380, ease: 'Back.easeOut' });
+        this.dust.setDepth(at.y + 1).explode(14, at.x, at.y + 6);
+      }
+      return { art, image, smoke: isForge && !this.calm ? this.addSmoke(at) : undefined };
     });
   }
 
-  setCrystals(crystals: (Crystal & { look: Look })[]): void {
+  /** Draws the crystals. While the run is playing, it also shows what happens to them; otherwise they just appear in place. */
+  setCrystals(crystals: (Crystal & { look: Look })[], playing: boolean): void {
+    const now = this.time.now;
     const present = new Set(crystals.map(({ row }) => row.id));
     for (const [id, { body }] of this.crystals) {
       if (present.has(id)) continue;
       body.destroy();
       this.crystals.delete(id);
     }
+
+    const leavesTrail = playing && !this.calm && now - this.lastTrail > 45;
+    if (leavesTrail) this.lastTrail = now;
+
     for (const crystal of crystals) {
       const { id } = crystal.row;
       const sprite = this.crystals.get(id) ?? this.addCrystal(id);
-      const { x, y } = this.crystalPoint(crystal);
-      const waste = crystal.state === 'dropped';
-      sprite.body.setPosition(x, y).setDepth(y + 20).setScale(waste ? 0.75 : 0.88).setAlpha(waste && crystal.look !== 'lost' ? 0.6 : 1);
-      const look = `${crystal.look} ${crystal.state === 'refused' || crystal.state === 'error'}`;
-      if (look !== sprite.look) drawGem(sprite.gem, crystal.look, crystal.state === 'refused' || crystal.state === 'error');
-      sprite.look = look;
+      const target = this.crystalPoint(crystal);
+      const old = sprite.crystal;
+      if (!old || old.look !== crystal.look || old.state !== crystal.state) this.dress(sprite, crystal);
+      if (playing && old) this.showChange(sprite, old, crystal, now);
+      else if (!playing && old && (old.state !== crystal.state || old.distance !== crystal.distance)) sprite.hop = undefined;
+      sprite.crystal = crystal;
+
+      let { x, y } = target;
+      let lift = 0;
+      if (sprite.hop) {
+        const part = Math.min(1, Math.max(0, (now - sprite.hop.start) / HOP_MS));
+        x = sprite.hop.from.x + (x - sprite.hop.from.x) * part;
+        y = sprite.hop.from.y + (y - sprite.hop.from.y) * part;
+        lift = Math.sin(part * Math.PI) * 38;
+        if (part === 1) sprite.hop = undefined;
+      } else if (crystal.state === 'moving' && !this.calm) {
+        lift = 2 + Math.sin(now / 320 + id * 1.7) * 2;
+      }
+      const isWaste = crystal.state === 'dropped';
+      sprite.body
+        .setPosition(x, y - lift)
+        .setDepth(target.y + 20)
+        .setScale(isWaste ? 0.75 : 0.88)
+        .setAlpha(isWaste && crystal.look !== 'lost' ? 0.85 : 1);
+      if (leavesTrail && crystal.state === 'moving' && old && old.distance !== crystal.distance) this.trail.emitParticleAt(x, y - 14 - lift);
     }
+  }
+
+  /** Sparks, dust and a sound when something happens to a crystal. */
+  private showChange(sprite: CrystalSprite, old: Crystal & { look: Look }, crystal: Crystal & { look: Look }, now: number): void {
+    const { x, y } = sprite.body;
+    const { state, look, pile } = crystal;
+    if (old.state === state) {
+      if (old.row === crystal.row) return;
+      const broke = look === 'broken' && old.look !== 'broken';
+      this.burst(broke ? 0xffa24d : 0xbdf4ff, broke ? 14 : 7, x, y - 14);
+      this.onHappening(broke ? 'broke' : 'worked', 0);
+      return;
+    }
+
+    if (state === 'dropped' || state === 'accepted') {
+      // Everything accepted arrives at the same moment, so spread it out.
+      const wait = state === 'accepted' ? pile * HOP_GAP_MS : 0;
+      if (!this.calm) sprite.hop = { from: { x, y }, start: now + wait };
+      if (state === 'dropped') {
+        if (!this.calm) this.dust.setDepth(y + 21).explode(5, x, y - 6);
+        this.onHappening(look === 'lost' ? 'lost' : 'dropped', 0);
+      } else {
+        this.time.delayedCall(wait, () => this.onHappening('accepted', pile));
+      }
+    } else if (state === 'error') {
+      if (!this.calm) {
+        sprite.hop = { from: { x, y }, start: now };
+        this.cameras.main.shake(260, 0.004);
+      }
+      this.burst(0xff5a4d, 30, x, y - 40);
+      this.onHappening('failed', 0);
+    } else if (state === 'refused') {
+      this.burst(0xff5a4d, 8, x, y - 14);
+      this.onHappening('refused', 0);
+    }
+  }
+
+  private burst(color: number, count: number, x: number, y: number): void {
+    if (this.calm) return;
+    this.sparks.setParticleTint(color).explode(count, x, y);
   }
 
   private crystalPoint({ state, distance, pile }: Crystal): Point {
     const { x, y } = pointOnRoad(this.stops, distance);
-    // Dropped crystals lie behind the station, so its name below stays readable.
-    if (state === 'dropped') return { x: x - 62 + (pile % 5) * 31, y: y - 92 - Math.floor(pile / 5) * 34 };
-    if (state === 'accepted') return { x: x - 72 + (pile % 5) * 36, y: y - 112 - Math.floor(pile / 5) * 36 };
-    if (state === 'error') return { x, y: y - 92 };
-    // Two lanes, so ten crystals fit on one stretch of road.
-    return { x, y: y + (pile % 2 ? 11 : -11) };
+    if (state === 'moving' || state === 'refused') {
+      // Two lanes, so ten crystals fit on one stretch of road.
+      return { x, y: y + (pile % 2 ? 11 : -11) };
+    }
+    // Everything else floats above its building, so the name below stays readable.
+    const stop = Math.round(distance);
+    const art = stop === this.stops.length - 1 ? 'store' : this.buildings[stop - 1].art;
+    const top = y - spritesData.frames[art].height + 4;
+    if (state === 'dropped') return { x: x + FROM_MIDDLE[pile % 5] * 33, y: top - Math.floor(pile / 5) * 34 };
+    if (state === 'accepted') return { x: x - 72 + (pile % 5) * 36, y: top - Math.floor(pile / 5) * 36 };
+    return { x, y: top };
   }
 
   private crystalUnder(pointer: Phaser.Input.Pointer): number | undefined {
@@ -199,14 +328,33 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private addCrystal(id: number): CrystalSprite {
-    const gem = this.add.graphics();
+    const shadow = this.add.graphics().fillStyle(0x16301a, 0.3).fillEllipse(0, 5, 28, 11);
+    const glow = this.add.image(0, -14, 'glow').setScale(0.6).setBlendMode(Phaser.BlendModes.ADD);
+    const outline = this.add
+      .image(0, -14, 'art', 'gem')
+      .setScale(1.16 / spritesData.frames.gem.density)
+      .setTint(0x10273a)
+      .setTintMode(Phaser.TintModes.FILL);
+    const gem = this.add.image(0, -14, 'art', 'gem').setScale(1 / spritesData.frames.gem.density);
     const label = this.add
-      .text(0, -13, String(id), { fontFamily: 'system-ui, sans-serif', fontSize: '48px', fontStyle: 'bold', color: '#10273a' })
+      .text(0, -14, String(id), { fontFamily: 'system-ui, sans-serif', fontSize: '48px', fontStyle: 'bold', color: '#0b2233' })
       .setOrigin(0.5)
       .setScale(0.27); // drawn large and shrunk, so it stays sharp when zoomed in
-    const sprite: CrystalSprite = { body: this.add.container(0, 0, [gem, label]), gem };
+    const cross = this.add.graphics();
+    for (const [width, color] of [[8, 0x3a0a0d], [4.5, 0xff4d57]]) {
+      cross.lineStyle(width, color).beginPath().moveTo(9, -38).lineTo(21, -26).moveTo(21, -38).lineTo(9, -26).strokePath();
+    }
+    const sprite: CrystalSprite = { body: this.add.container(0, 0, [shadow, glow, outline, gem, label, cross]), gem, outline, glow, cross };
     this.crystals.set(id, sprite);
     return sprite;
+  }
+
+  private dress({ gem, outline, glow, cross }: CrystalSprite, { look, state }: Crystal & { look: Look }): void {
+    const frame = look === 'broken' ? 'gem_broken' : look === 'wrong' ? 'gem_wrong' : 'gem';
+    gem.setFrame(frame);
+    outline.setFrame(frame);
+    glow.setTint(look === 'broken' ? 0xff8a2b : look === 'wrong' ? 0xa066ff : 0x35c8ff).setAlpha(state === 'dropped' ? 0 : 0.55);
+    cross.setVisible(look === 'lost' || state === 'refused' || state === 'error');
   }
 
   private show(view: View): void {
@@ -235,150 +383,112 @@ export class BoardScene extends Phaser.Scene {
     });
   }
 
-  // Everything below is placeholder art, made of simple shapes until Phase 2.
+  // --- Art ---
 
   private drawBoard(): void {
-    const board = this.add.graphics().setDepth(-1000);
-    const left = { x: BOARD_CENTER.x - BOARD_SIZE.width / 2, y: BOARD_CENTER.y };
-    const right = { x: BOARD_CENTER.x + BOARD_SIZE.width / 2, y: BOARD_CENTER.y };
-    const front = { x: BOARD_CENTER.x, y: BOARD_CENTER.y + BOARD_SIZE.height / 2 };
-    fill(board, EARTH_LEFT, [left, front, down(front, EARTH_DEPTH), down(left, EARTH_DEPTH)]);
-    fill(board, EARTH_RIGHT, [front, right, down(right, EARTH_DEPTH), down(front, EARTH_DEPTH)]);
-    for (let row = 0; row < GRID; row++) {
-      for (let col = 0; col < GRID; col++) fill(board, GRASS[(row + col) % 2], diamond(tileToWorld({ col, row }), 1));
+    const { density, x, y } = BOARD_IMAGE;
+    // Light on the water around the island.
+    this.add.image(BOARD_CENTER.x, BOARD_CENTER.y + 40, 'glow').setTint(0x3f9fc4).setAlpha(0.55).setScale(34, 20).setDepth(-1100);
+    this.add.image(-x, -y, 'board').setOrigin(0).setScale(1 / density).setDepth(-1000);
+    if (this.calm) return;
+
+    // Clouds drift over the back of the island.
+    for (const [startX, cloudY, size, duration] of [[-900, -150, 0.8, 90000], [-900, 20, 0.5, 70000]]) {
+      const cloud = this.addArt('cloud', { x: startX, y: cloudY });
+      cloud.setScale(cloud.scale * size).setAlpha(0.85).setDepth(2000);
+      this.tweens.add({ targets: cloud, x: 900, duration, repeat: -1 }).seek(duration * (size === 0.5 ? 0.62 : 0.3));
     }
+  }
+
+  private addEffects(): void {
+    const flying = { emitting: false, blendMode: 'ADD', scale: { start: 0.16, end: 0 } };
+    this.trail = this.add.particles(0, 0, 'glow', { ...flying, lifespan: 420, alpha: { start: 0.45, end: 0 }, tint: 0x6fe3f5 }).setDepth(-800);
+    this.sparks = this.add.particles(0, 0, 'glow', { ...flying, lifespan: { min: 300, max: 650 }, speed: { min: 40, max: 150 }, gravityY: 180 }).setDepth(3000);
+    this.dust = this.add.particles(0, 0, 'glow', {
+      emitting: false,
+      lifespan: { min: 300, max: 600 },
+      speed: { min: 30, max: 90 },
+      scale: { start: 0.35, end: 0.6 },
+      alpha: { start: 0.45, end: 0 },
+      tint: 0xe6cfa6,
+    });
+  }
+
+  private addSmoke(at: Point): Phaser.GameObjects.Particles.ParticleEmitter {
+    return this.add
+      .particles(at.x + 24, at.y - 74, 'glow', {
+        frequency: 380,
+        lifespan: 2400,
+        speedX: { min: 4, max: 12 },
+        speedY: { min: -26, max: -16 },
+        scale: { start: 0.14, end: 0.55 },
+        alpha: { start: 0.4, end: 0 },
+        tint: 0xd8dde2,
+      })
+      .setDepth(at.y + 1);
+  }
+
+  private addArt(art: Art, at: Point): Phaser.GameObjects.Image {
+    const { density, anchor } = spritesData.frames[art];
+    return this.add.image(at.x, at.y, 'art', art).setOrigin(anchor.x, anchor.y).setScale(1 / density).setDepth(at.y);
   }
 
   private drawRoad(): Phaser.GameObjects.Graphics {
     const road = this.add.graphics().setDepth(-900);
-    for (const [color, half] of [[ROAD_EDGE, 0.33], [ROAD, 0.27]]) {
+    for (const { color, half } of ROAD_LAYERS) {
       for (let i = 1; i < this.stops.length; i++) {
         const cols = [this.stops[i - 1].col, this.stops[i].col].sort((a, b) => a - b);
         const rows = [this.stops[i - 1].row, this.stops[i].row].sort((a, b) => a - b);
-        fill(road, color, [
-          tileToWorld({ col: cols[0] - half, row: rows[0] - half }),
-          tileToWorld({ col: cols[1] + half, row: rows[0] - half }),
-          tileToWorld({ col: cols[1] + half, row: rows[1] + half }),
-          tileToWorld({ col: cols[0] - half, row: rows[1] + half }),
-        ]);
+        const corners = [
+          { col: cols[0] - half, row: rows[0] - half },
+          { col: cols[1] + half, row: rows[0] - half },
+          { col: cols[1] + half, row: rows[1] + half },
+          { col: cols[0] - half, row: rows[1] + half },
+        ].map((tile) => tileToWorld(tile));
+        road.fillStyle(color).fillPoints(corners.map(({ x, y }) => new Phaser.Math.Vector2(x, y)), true);
       }
+    }
+    // Always the same pebbles in the same places.
+    const chance = new Phaser.Math.RandomDataGenerator(['road']);
+    for (let distance = 0.1; distance < this.stops.length - 1; distance += 0.035) {
+      const { x, y } = pointOnRoad(this.stops, distance);
+      const size = chance.realInRange(2, 5);
+      road.fillStyle(chance.pick(PEBBLES), 0.9).fillEllipse(x + chance.realInRange(-18, 18), y + chance.realInRange(-10, 10), size * 2, size);
     }
     return road;
   }
+}
 
-  private drawEmptyPlot(at: Point): Phaser.GameObjects.Graphics {
-    const plot = this.add.graphics().setDepth(at.y - 40);
-    fill(plot, 0xc9ab74, diamond(at, 1.15));
-    plot.lineStyle(4, 0xfff3d1).strokePoints(vectors(diamond(at, 1)), false, true);
-    return plot;
-  }
+interface Building {
+  art: Art;
+  image: Phaser.GameObjects.Image;
+  smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
+}
 
-  private drawStation(at: Point, op: Op): Phaser.GameObjects.Graphics {
-    const station = this.add.graphics().setDepth(at.y);
-    fill(station, 0xa58a5e, diamond(at, 1.15));
-    switch (op.type) {
-      case 'cast': // a forge
-        box(station, at, 0.72, 40, 0xb9a48c);
-        roof(station, down(at, -40), 0.84, 30, op.strict ? 0xb23a48 : 0xe07a3f);
-        box(station, { x: at.x + 20, y: at.y - 42 }, 0.16, 34, 0x7d6a5b);
-        fill(station, 0xffc857, [{ x: at.x - 30, y: at.y - 4 }, { x: at.x - 16, y: at.y + 3 }, { x: at.x - 16, y: at.y - 17 }, { x: at.x - 30, y: at.y - 24 }]);
-        break;
-      case 'fill_null': // a tent
-        roof(station, at, 0.95, 62, 0x9b5de5);
-        break;
-      default: // an inspection tower
-        box(station, at, 0.5, 62, 0xc4c7cf);
-        box(station, down(at, -62), 0.62, 10, 0xaeb2bd);
-        roof(station, down(at, -72), 0.6, 26, op.type === 'not_equal' ? 0x2a9d8f : op.column ? 0x3d7dd8 : 0x27476e);
-        fill(station, 0x27303f, [{ x: at.x - 21, y: at.y - 2 }, { x: at.x - 10, y: at.y + 4 }, { x: at.x - 10, y: at.y - 17 }, { x: at.x - 21, y: at.y - 23 }]);
-    }
-    return station;
-  }
-
-  private drawMine(at: Point): Phaser.GameObjects.Graphics {
-    const mine = this.add.graphics().setDepth(at.y);
-    fill(mine, 0x6d7480, [{ x: at.x - 72, y: at.y + 6 }, { x: at.x - 52, y: at.y - 46 }, { x: at.x - 14, y: at.y - 78 }, { x: at.x + 6, y: at.y - 40 }, { x: at.x, y: at.y + 34 }]);
-    fill(mine, 0x565c68, [{ x: at.x - 14, y: at.y - 78 }, { x: at.x + 34, y: at.y - 50 }, { x: at.x + 62, y: at.y + 4 }, { x: at.x, y: at.y + 34 }, { x: at.x + 6, y: at.y - 40 }]);
-    fill(mine, 0x1c1f27, [{ x: at.x + 10, y: at.y + 28 }, { x: at.x + 12, y: at.y - 8 }, { x: at.x + 26, y: at.y - 24 }, { x: at.x + 42, y: at.y - 20 }, { x: at.x + 46, y: at.y + 12 }]);
-    fill(mine, 0xcd7f32, [{ x: at.x - 44, y: at.y - 14 }, { x: at.x - 34, y: at.y - 30 }, { x: at.x - 24, y: at.y - 14 }, { x: at.x - 34, y: at.y - 2 }]);
-    fill(mine, 0xcd7f32, [{ x: at.x - 18, y: at.y - 44 }, { x: at.x - 11, y: at.y - 56 }, { x: at.x - 4, y: at.y - 44 }, { x: at.x - 11, y: at.y - 35 }]);
-    return mine;
-  }
-
-  private drawStore(at: Point): Phaser.GameObjects.Graphics {
-    const store = this.add.graphics().setDepth(at.y);
-    fill(store, 0xa9adb6, diamond(at, 1.3));
-    box(store, at, 0.95, 50, 0xd9dde5);
-    roof(store, down(at, -50), 1.08, 40, 0xb8c4d6);
-    fill(store, 0x3b4658, [{ x: at.x - 44, y: at.y + 9 }, { x: at.x - 18, y: at.y + 22 }, { x: at.x - 18, y: at.y - 14 }, { x: at.x - 44, y: at.y - 27 }]);
-    return store;
-  }
-
-  private drawTrees(): Phaser.GameObjects.Graphics[] {
-    const spots = [[0, 0], [1, 1], [3, 0], [0, 3], [2, 3], [1, 5], [4, 1], [9, 9], [8, 8], [9, 6], [7, 9], [5, 9], [8, 6]];
-    return spots.map(([col, row]) => {
-      const at = tileToWorld({ col, row });
-      const tree = this.add.graphics().setDepth(at.y);
-      box(tree, at, 0.12, 16, 0x7a5236);
-      roof(tree, down(at, -14), 0.5, 44, 0x3f7d4e);
-      roof(tree, down(at, -36), 0.38, 36, 0x4c9160);
-      return tree;
-    });
+function artFor(op: Op | null): Art {
+  switch (op?.type) {
+    case undefined:
+      return 'plot';
+    case 'cast':
+      return op.strict ? 'forge_strict' : 'forge';
+    case 'drop_nulls':
+      return op.column === undefined ? 'tower_all' : 'tower';
+    case 'not_equal':
+      return 'tower_word';
+    case 'fill_null':
+      return 'market';
   }
 }
 
-function drawGem(gem: Phaser.GameObjects.Graphics, look: Look, marked: boolean): void {
-  const color = { whole: 0x6fe3f5, broken: 0xffb15c, lost: 0x6fe3f5, wrong: 0xc59bff }[look];
-  gem.clear();
-  gem.fillStyle(0x000000, 0.22).fillEllipse(0, 4, 30, 12);
-  gem.fillStyle(color, 0.28).fillCircle(0, -12, 23);
-  // A broken crystal has a bite out of its top, so it reads without color.
-  const outline: Point[] =
-    look === 'broken'
-      ? [{ x: -16, y: -19 }, { x: -9, y: -30 }, { x: -3, y: -21 }, { x: 4, y: -25 }, { x: 16, y: -19 }, { x: 13, y: -3 }, { x: 0, y: 4 }, { x: -13, y: -3 }]
-      : [{ x: 0, y: -31 }, { x: 16, y: -21 }, { x: 16, y: -5 }, { x: 0, y: 4 }, { x: -16, y: -5 }, { x: -16, y: -21 }];
-  fill(gem, color, outline);
-  gem.lineStyle(2.5, look === 'broken' ? 0x9c3d10 : 0xffffff).strokePoints(vectors(outline), false, true);
-  if (marked || look === 'lost') {
-    gem.lineStyle(5, 0xe63946).beginPath().moveTo(10, -36).lineTo(22, -24).moveTo(22, -36).lineTo(10, -24).strokePath();
-  }
-}
-
-/** A block with a diamond base. `size` is in tiles. */
-function box(g: Phaser.GameObjects.Graphics, at: Point, size: number, height: number, color: number): void {
-  const [, right, front, left] = diamond(at, size);
-  fill(g, color, [left, front, down(front, -height), down(left, -height)]);
-  fill(g, darker(color, 0.78), [front, right, down(right, -height), down(front, -height)]);
-  fill(g, darker(color, 1.1), diamond(down(at, -height), size));
-}
-
-function roof(g: Phaser.GameObjects.Graphics, at: Point, size: number, height: number, color: number): void {
-  const [, right, front, left] = diamond(at, size);
-  const top = down(at, -height);
-  fill(g, color, [left, front, top]);
-  fill(g, darker(color, 0.75), [front, right, top]);
-}
-
-function fill(g: Phaser.GameObjects.Graphics, color: number, points: Point[]): void {
-  g.fillStyle(color).fillPoints(vectors(points), true);
-}
-
-function vectors(points: Point[]): Phaser.Math.Vector2[] {
-  return points.map(({ x, y }) => new Phaser.Math.Vector2(x, y));
-}
-
-function down({ x, y }: Point, distance: number): Point {
-  return { x, y: y + distance };
-}
-
-function darker(color: number, factor: number): number {
-  const channel = (shift: number) => Math.min(255, Math.round(((color >> shift) & 255) * factor)) << shift;
-  return channel(16) | channel(8) | channel(0);
-}
-
-/** Top, right, bottom and left corners. */
-function diamond({ x, y }: Point, size: number): Point[] {
-  const w = (TILE_W / 2) * size;
-  const h = (TILE_H / 2) * size;
-  return [{ x, y: y - h }, { x: x + w, y }, { x, y: y + h }, { x: x - w, y }];
+/** A soft white dot, colored where it is used: glows, sparks, dust, smoke and light on the water. */
+function makeGlow(scene: Phaser.Scene): void {
+  const size = 64;
+  const texture = scene.textures.createCanvas('glow', size, size)!;
+  const light = texture.context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  light.addColorStop(0, '#ffffff');
+  light.addColorStop(0.35, '#ffffff99');
+  light.addColorStop(1, '#ffffff00');
+  texture.context.fillStyle = light;
+  texture.context.fillRect(0, 0, size, size);
+  texture.refresh();
 }

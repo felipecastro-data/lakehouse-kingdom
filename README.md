@@ -8,7 +8,7 @@ A medieval browser game for people studying for the Databricks Certified Data En
 
 There are no quizzes to click through. You drag stations onto the road, press Run and watch every row. When a row is lost or damaged, the game shows which one, and which station did it.
 
-> **Status:** early. The first level is playable, with placeholder art. The [roadmap](#roadmap) shows what comes next.
+> **Status:** early. The first level is finished, with art, animation and sound. The [roadmap](#roadmap) shows what comes next.
 
 ## Play it
 
@@ -65,6 +65,8 @@ TypeScript, [Vite](https://vite.dev) and [Phaser](https://phaser.io). It is a st
 | [`src/playback.ts`](src/playback.ts) | Works out where each crystal is at any moment of a recorded run |
 | [`src/checker.ts`](src/checker.ts) | Tries every possible pipeline |
 | [`src/BoardScene.ts`](src/BoardScene.ts) | Draws the board with Phaser |
+| [`src/sound.ts`](src/sound.ts) | Makes every sound in the browser, without audio files |
+| [`art/render.py`](art/render.py) | Renders the 3D models to 2D images with Blender |
 | [`src/game.ts`](src/game.ts) | The page around the board: building, run controls, data and code |
 
 The simulation knows nothing about the screen. It works out the whole run first, and the board plays the recording back. That is why you can pause, step back or jump to the problem.
@@ -78,12 +80,17 @@ npm run build   # type-check and build the static site into dist/
 
 - [x] Isometric board
 - [x] Marketplace level 1: clean bronze into silver
+- [x] Level 1's art, animation and sound
 - [ ] Levels 2 to 4: joins and unions, columns and rows, deduplication and aggregation, with stars and saved progress
 - [ ] Levels 5 to 7 and the boss: tuning, gold objects, data quality rules
-- [ ] Island map and final art
+- [ ] Island map, and the same finish everywhere
 - [ ] Six more regions, one for each other section of the exam
 
 The full plan is in [GAME_BRIEF.md](GAME_BRIEF.md). The [level 1 design notes](docs/levels/marketplace-01.md) contain the solution.
+
+## Credits
+
+The buildings and nature come from the [KayKit Medieval Hexagon Pack](https://kaylousberg.itch.io/kaykit-medieval-hexagon) by Kay Lousberg (CC0). See [CREDITS.md](CREDITS.md).
 
 ## Disclaimer
 

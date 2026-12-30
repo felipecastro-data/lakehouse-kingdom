@@ -1,5 +1,6 @@
 // The level on screen: it keeps what the player has built and where the playback is, and draws the page around the board.
 import type { BoardScene, Look } from './BoardScene';
+import { isMuted, play, setMuted } from './sound';
 import { roadStops } from './iso';
 import { type Crystal, crystalsAt, lastMoment } from './playback';
 import {
@@ -43,6 +44,8 @@ export function startGame(level: Level, scene: BoardScene): void {
   let inspected: { row: number } | { stop: number } | undefined;
   let message = '';
   let drawnStep = -1;
+  /** The frame in which the playback reaches the end still counts as playing. */
+  let justEnded = false;
 
   scene.onFrame = (delta) => {
     if (playing) {
@@ -51,12 +54,15 @@ export function startGame(level: Level, scene: BoardScene): void {
       if (moment === end) {
         playing = false;
         finished = true;
+        justEnded = true;
         drawPage();
+        play(run.issues.length ? 'problem' : 'success');
       }
     }
     drawMoment();
   };
   scene.onView = placeLabels;
+  scene.onHappening = play;
   scene.onCrystalClick = (row) => {
     inspected = { row };
     drawPage();
@@ -104,6 +110,7 @@ export function startGame(level: Level, scene: BoardScene): void {
     if (next.every((id, plot) => id === build[plot])) return;
     history.push(build);
     message = '';
+    play(next.filter(Boolean).length < build.filter(Boolean).length ? 'removed' : 'placed');
     setBuild(next);
   }
 
@@ -231,7 +238,8 @@ export function startGame(level: Level, scene: BoardScene): void {
 
   /** Runs on every frame, so it only touches what moves. */
   function drawMoment(): void {
-    scene.setCrystals(crystalsAt(run, moment, build.length + 1).map((crystal) => ({ ...crystal, look: lookOf(crystal) })));
+    scene.setCrystals(crystalsAt(run, moment, build.length + 1).map((crystal) => ({ ...crystal, look: lookOf(crystal) })), playing || justEnded);
+    justEnded = false;
     const slider = document.querySelector<HTMLInputElement>('#slider');
     if (slider && slider.valueAsNumber !== moment) slider.value = String(moment);
     const step = Math.ceil(moment) + Math.floor(moment);
@@ -293,6 +301,7 @@ export function startGame(level: Level, scene: BoardScene): void {
           if (to !== plot && to >= 0 && to < build.length) place(id, to);
           if (key === 'Delete' || key === 'Backspace') remove(id);
         });
+        label.style.setProperty('--height', String(scene.heightOn(plot)));
         draggable(label, id);
         return label;
       }),
@@ -364,6 +373,7 @@ export function startGame(level: Level, scene: BoardScene): void {
       slider,
       h('button', { 'data-key': 'jump', disabled: !finished || !run.issues.length, onclick: () => goToIssue(run.issues[0]) }, 'Go to problem'),
       h('button', { 'data-key': 'speed', 'aria-label': `Speed ${speed} times`, onclick: () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; drawPage(); } }, `${speed}×`),
+      h('button', { 'data-key': 'sound', 'aria-pressed': String(!isMuted()), onclick: () => { setMuted(!isMuted()); drawPage(); } }, isMuted() ? 'Sound off' : 'Sound on'),
       h('button', { 'data-key': 'undo', disabled: !history.length, onclick: undo }, 'Undo'),
       h('button', { 'data-key': 'reset', disabled: !history.length, onclick: () => change([...round.start]) }, 'Start over'),
     );

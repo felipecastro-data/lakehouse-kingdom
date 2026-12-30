@@ -3,7 +3,7 @@
 2D isometric medieval browser game that teaches the Databricks Certified Data Engineer Associate exam topics.
 Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before starting a phase or a level.
 
-**Current phase: 1, built, waiting for the owner's review.** Update this line when a phase is approved or finished.
+**Current phase: 2. Phase 1 is approved. Level 1's art, sound and animation are published. Levels 2 to 4 are being designed on paper; no code until the owner approves the designs.** Update this line when a phase is approved or finished.
 
 ## How to work
 
@@ -31,7 +31,7 @@ Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before star
 
 ## Assets and naming
 
-- Placeholder shapes until Level 1 gets its final art in Phase 2. Use one art source (brief, section 7), rendered to 2D with Blender.
+- New levels start with placeholder shapes or Level 1's art. Use one art source (brief, section 7), rendered to 2D with Blender.
 - Record every asset's source and license in `CREDITS.md`.
 - Never put reference images in the repository.
 - No Databricks name in the game's title, and no Databricks logo.
@@ -41,5 +41,6 @@ Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before star
 - `npm run dev`: run locally
 - `npm test`: simulation and logic tests
 - `npm run build`: type-check and build the static site into `dist/`
+- `blender -b -P art/render.py -- <pack folder>/Assets/gltf`: render the art again (see `CREDITS.md`)
 
 Run `npm test` and `npm run build` before calling a phase done.

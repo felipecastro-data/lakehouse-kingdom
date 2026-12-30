@@ -193,9 +193,9 @@ button.primary:hover {
   content: '';
   position: absolute;
   left: calc(-52px * var(--zoom));
-  top: calc(-80px * var(--zoom));
+  top: calc(var(--height) * -1px * var(--zoom));
   width: calc(104px * var(--zoom));
-  height: calc(112px * var(--zoom));
+  height: calc((var(--height) + 28) * 1px * var(--zoom));
   pointer-events: auto;
   cursor: grab;
 }
@@ -214,7 +214,7 @@ button.primary:hover {
 .stop .remove {
   position: absolute;
   left: calc(34px * var(--zoom));
-  top: calc(-84px * var(--zoom));
+  top: calc(var(--height) * -0.8px * var(--zoom));
   width: 24px;
   height: 24px;
   padding: 0;
@@ -460,6 +460,8 @@ tr.passed .status {
   right: 10px;
   bottom: 6px;
   pointer-events: none;
+  padding: 1px 6px;
   font-size: 11px;
-  color: var(--muted);
+  border-radius: 4px;
+  background: #10273ab3;
 }
