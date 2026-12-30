@@ -7,7 +7,7 @@ export interface Crystal {
   state: 'moving' | 'dropped' | 'error' | 'accepted' | 'refused';
   /** 0 is the main road, and the others are the side roads of the later inputs, which are one stop long. */
   road: number;
-  /** Distance along the road, in stops: 0 is the mine, 1 the first plot, and so on up to the silver gate. */
+  /** Distance along the road, in stops: 0 is the mine, 1 the first plot, and so on up to the store. */
   distance: number;
   /** Which side of the road it keeps to, from -1 to 1. */
   lane: number;
@@ -26,7 +26,7 @@ interface Place {
   count: number;
 }
 
-/** Moments of a run: 0 is before it starts, and each step ends on a whole number. The silver gate is the last step. */
+/** Moments of a run: 0 is before it starts, and each step ends on a whole number. The store is the last step. */
 export function lastMoment(run: Run): number {
   return run.steps.length + (run.stopped ? 0 : 1);
 }
@@ -57,15 +57,16 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
   for (const [index, step] of run.steps.entries()) {
     if (index > done) break;
     const stop = step.plot + 1;
-    // At a gate the line forms again, because rows are added. Everywhere else each crystal keeps its place.
-    const isGate = step.outcomes.some(({ side, status }) => side !== undefined || status === 'copied');
-    const leaving = step.outcomes.filter(({ status }) => status !== 'dropped' && status !== 'used');
+    // At a gate the line forms again, because rows are added or merged. Everywhere else each crystal keeps its place.
+    const isGate = step.outcomes.some(({ side, status }) => side !== undefined || status === 'copied' || status === 'merged');
+    // The rows of a group leave as one.
+    const leaving = [...new Set(step.outcomes.filter(({ status }) => status !== 'dropped' && status !== 'used').map(({ after }) => after.id))];
     const arrivals: [string, Place][] = [];
 
     for (const outcome of step.outcomes) {
       const { before, after, status } = outcome;
       const from = places.get(before.id)!;
-      const target = isGate ? Math.max(0, leaving.indexOf(outcome)) : from.index;
+      const target = isGate ? Math.max(0, leaving.indexOf(after.id)) : from.index;
       const to: Place = { row: after, road: 0, stop, index: target, count: isGate ? leaving.length : from.count };
       const goal = distanceOf(to);
       const start = from.road ? stop - 1 + distanceOf(from) : distanceOf(from);
@@ -84,15 +85,18 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
       } else if (reached ? status !== 'used' : status !== 'copied') {
         const lane = laneOf(from) + (laneOf(to) - laneOf(from)) * progress;
         const onSide = from.road > 0 && !reached;
-        out.set(after.id, {
-          row: reached ? after : before,
+        const row = reached ? after : before;
+        // The first of a group to arrive becomes the group, and the others disappear into it.
+        if (status === 'merged' && out.has(row.id)) continue;
+        out.set(row.id, {
+          row,
           road: onSide ? from.road : 0,
           distance: onSide ? distance - (stop - 1) : distance,
           lane,
           pile: 0,
           state: 'moving',
         });
-        if (!order.includes(after.id)) order.push(after.id);
+        if (!order.includes(row.id)) order.push(row.id);
       }
     }
     for (const { before } of step.outcomes) places.delete(before.id);
@@ -100,14 +104,14 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
     if (index === done || step.outcomes.some(({ status }) => status === 'error')) break;
   }
 
-  // Everything that is not in a step right now waits on its road, or is on its way to the silver gate.
-  const toSilver = done >= run.steps.length && !run.stopped;
+  // Everything that is not in a step right now waits on its road, or is on its way to the store.
+  const toStore = done >= run.steps.length && !run.stopped;
   for (const id of order) {
     const place = places.get(id);
     if (!place) continue;
     const { row, road } = place;
     const from = distanceOf(place);
-    if (!toSilver || road) {
+    if (!toStore || road) {
       out.set(id, { row, road, distance: from, lane: laneOf(place), pile: 0, state: 'moving' });
       continue;
     }
@@ -126,7 +130,7 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
   return order.flatMap((id) => out.get(id) ?? []);
 }
 
-/** A wrong column type makes silver refuse the whole shipment. Other problems only affect their own row. */
+/** A wrong column type makes the store refuse the whole shipment. Other problems only affect their own row. */
 function isAccepted(run: Run, id: string): boolean {
   return !run.issues.some(({ kind, row }) => kind === 'type' || row === id);
 }

@@ -1,6 +1,6 @@
 # Marketplace level 4: deduplication and aggregation
 
-Status: design approved, not built. **This page contains the solution.**
+Status: published. **This page contains the solution.**
 
 ## Learning goal
 
@@ -151,4 +151,6 @@ Exercise for Free Edition: repeat a few rows with a new timestamp and compare `d
 - [`approx_count_distinct`](https://docs.databricks.com/aws/en/sql/language-manual/functions/approx_count_distinct) is accurate within 5% by default. On these few rows it was exact.
 - [`summary`](https://docs.databricks.com/aws/en/pyspark/reference/classes/dataframe/summary) lists the available statistics.
 
-Every build in both rounds was run in Apache Spark 4.1.4 with ANSI mode on, not on Databricks. Tomorrow's shipment was run for the builds that passed today and for the shortcuts above. The counts on this page come from that run, and so does the failure in the prediction question. The error code there was a Spark-internal one, so the game should show the message and not a code.
+Every build in both rounds was run in Apache Spark 4.1.4 with ANSI mode on, not on Databricks. Tomorrow's shipment was run for the builds that passed today and for the shortcuts above. The counts on this page come from that run, and so does the failure in the prediction question. The error code there was a Spark-internal one, so the game shows a message and not a code.
+
+The built level was compared with the same Spark: all 943 builds of both rounds, 1,881 runs, with no difference in rows, column order or types. Where Spark refuses a pipeline, the game does too.

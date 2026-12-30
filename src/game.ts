@@ -3,6 +3,7 @@ import type { BoardScene, Look } from './BoardScene';
 import { isMuted, play, setMuted } from './sound';
 import { roadStops } from './iso';
 import { type Crystal, crystalsAt, lastMoment } from './playback';
+import { type Progress, STARS, type Stars, loadFromBrowser, readProgress, saveToBrowser, writeProgress } from './progress';
 import {
   type Build,
   type Input,
@@ -19,6 +20,7 @@ import {
   run as runPipeline,
   show,
   stationById,
+  storeName,
   toCode,
   trace,
 } from './simulation';
@@ -32,21 +34,18 @@ const SNAP_DISTANCE = 130;
 
 const element = (id: string) => document.getElementById(id)!;
 
-const STARS = [
-  { key: 'correct', name: 'Correct today and tomorrow' },
-  { key: 'budget', name: 'Within the credit budget' },
-  { key: 'predicted', name: 'Right prediction, without hints' },
-] as const;
-
-type Stars = Record<(typeof STARS)[number]['key'], boolean>;
-
 export function startGame(levels: Level[], scene: BoardScene): void {
   let level = levels[0];
   let roundIndex = 0;
   let round = level.rounds[0];
-  /** What the player earned on each level since the page opened. */
-  const earned = levels.map((): Stars => ({ correct: false, budget: false, predicted: false }));
+  const levelIds = levels.map(({ id }) => id);
+  const saved = loadFromBrowser(levelIds);
+  /** What the player earned on each level. */
+  const earned = levels.map(({ id }): Stars => saved?.stars[id] ?? { correct: false, budget: false, predicted: false });
+  setMuted(saved?.muted ?? false);
   let hintsShown = 0;
+  /** The player has chosen a level, so the menu can lead back to it. */
+  let started = false;
   /** Only the first answer can earn the star, because the board shows the right one afterwards. */
   let answered = false;
   /** The option chosen in the prediction question. While it is set, the board shows the changed pipeline and can't be edited. */
@@ -99,7 +98,98 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     },
     { passive: false },
   );
+  document.querySelector('#menu [data-key=how-to]')!.addEventListener('click', openHelp);
+  element('export').addEventListener('click', exportProgress);
+  element('import').addEventListener('click', () => element('import-file').click());
+  element('import-file').addEventListener('change', importProgress);
   openLevel(level);
+  openMenu();
+
+  // --- Menu and instructions ---
+
+  function openMenu(): void {
+    if (playing) goTo(moment);
+    const menu = element('menu') as HTMLDialogElement;
+    element('menu-play').replaceChildren(
+      started
+        ? h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => menu.close() }, 'Back to the board')
+        : h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => startLevel(levels[0]) }, 'Start with level 1'),
+    );
+    drawMenuLevels();
+    menu.showModal();
+  }
+
+  function startLevel(next: Level): void {
+    started = true;
+    (element('menu') as HTMLDialogElement).close();
+    openLevel(next);
+    openBriefing();
+  }
+
+  function drawMenuLevels(): void {
+    element('menu-levels').replaceChildren(
+      ...levels.map((other, i) =>
+        h('li', {}, h('button', { 'data-key': `level-${i}`, onclick: () => startLevel(other) }, h('span', { class: 'number' }, String(i + 1)), h('strong', {}, other.title), drawStars(other))),
+      ),
+    );
+  }
+
+  // --- Saved progress ---
+
+  function progress(): Progress {
+    return { muted: isMuted(), stars: Object.fromEntries(levelIds.map((id, i) => [id, earned[i]])) };
+  }
+
+  function save(): void {
+    if (!saveToBrowser(progress())) element('menu-message').textContent = 'This browser does not let the game save. Use "Save to a file" to keep your stars.';
+  }
+
+  function exportProgress(): void {
+    const url = URL.createObjectURL(new Blob([writeProgress(progress())], { type: 'application/json' }));
+    h('a', { href: url, download: 'lakehouse-kingdom-progress.json' }).click();
+    setTimeout(() => URL.revokeObjectURL(url));
+  }
+
+  /** Adds the stars of a file to the ones already earned, so loading an old file never takes any away. */
+  async function importProgress(): Promise<void> {
+    const input = element('import-file') as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    const loaded = readProgress(await file.text(), levelIds);
+    input.value = ''; // so the same file can be chosen again
+    if (loaded) {
+      for (const [i, id] of levelIds.entries()) {
+        for (const { key } of STARS) earned[i][key] ||= loaded.stars[id][key];
+      }
+      drawMenuLevels();
+      drawTop();
+    }
+    element('menu-message').textContent = loaded ? 'Stars loaded and added to yours.' : 'That file is not a save of this game, so nothing changed.';
+    if (loaded) save();
+  }
+
+  function openHelp(): void {
+    (element('help') as HTMLDialogElement).showModal();
+  }
+
+  /** What the level is about and what is new in it. */
+  function openBriefing(): void {
+    if (playing) goTo(moment);
+    const { story, learn, tips } = level.briefing;
+    const dialog = openDialog(
+      `Level ${levels.indexOf(level) + 1}: ${level.title}`,
+      h('p', {}, story),
+      h('p', {}, h('strong', {}, 'You will learn to '), lower(learn)),
+      h('h3', {}, 'New in this level'),
+      h('ul', {}, ...tips.map((tip) => h('li', {}, tip))),
+      h(
+        'div',
+        { class: 'actions' },
+        h('button', { class: 'primary', 'data-key': 'start', autofocus: true, onclick: () => dialog.close() }, 'To the board'),
+        h('button', { 'data-key': 'how-to-level', onclick: openHelp }, 'How to play'),
+      ),
+    );
+  }
 
   function openLevel(next: Level): void {
     level = next;
@@ -156,6 +246,11 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     message = '';
     play(next.filter(Boolean).length < build.filter(Boolean).length ? 'removed' : 'placed');
     setBuild(next);
+  }
+
+  /** Whether a station from the tray is on the board, with any settings. */
+  function isPlaced(id: string): boolean {
+    return build.some((other) => other?.split(':')[0] === id);
   }
 
   /** Puts a station on a plot. A station that is already there swaps places, or goes back to the tray. */
@@ -277,7 +372,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     const issue = run.issues.find((candidate) => candidate.row === row.id);
     if (state === 'dropped' && issue?.kind === 'lost') return 'lost';
     if (issue && ['invented', 'changed', 'repeated', 'no_order'].includes(issue.kind) && moment >= issue.step + 1) return 'wrong';
-    return round.silver.some(({ name, required }) => required && row.values[name] === null) ? 'broken' : 'whole';
+    return round.store.some(({ name, required }) => required && row.values[name] === null) ? 'broken' : 'whole';
   }
 
   // --- Drawing ---
@@ -313,15 +408,10 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     const cost = costOf(level, build);
     element('top').replaceChildren(
       h('h1', {}, 'Lakehouse Kingdom'),
-      h(
-        'nav',
-        { 'aria-label': 'Levels' },
-        ...levels.map((other, i) =>
-          h('button', { 'data-key': `level-${i}`, title: other.title, 'aria-current': String(other === level), onclick: () => openLevel(other) }, String(i + 1)),
-        ),
-      ),
-      h('p', { class: 'title' }, `${level.region}: ${level.title}`),
-      drawStars(),
+      h('button', { 'data-key': 'menu', onclick: openMenu }, 'Menu'),
+      h('button', { 'data-key': 'instructions', onclick: openBriefing }, 'Instructions'),
+      h('p', { class: 'title' }, `Level ${levels.indexOf(level) + 1}: ${level.title}`),
+      drawStars(level),
       h('p', { class: 'chip' }, `Round ${roundIndex + 1} of ${level.rounds.length}: ${round.name}`),
       h('p', { class: 'chip' }, predicted === undefined ? `Shipment: ${round.shipments[shipment].name}` : 'Prediction'),
       h(
@@ -332,10 +422,10 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     );
   }
 
-  function drawStars(): HTMLElement {
-    const stars = earned[levels.indexOf(level)];
+  function drawStars(of: Level): HTMLElement {
+    const stars = earned[levels.indexOf(of)];
     return h(
-      'p',
+      'span',
       { class: 'stars', role: 'img', 'aria-label': `Stars: ${STARS.filter(({ key }) => stars[key]).length} of 3` },
       ...STARS.map(({ key, name }) => h('span', { title: name, class: stars[key] ? 'on' : '' }, stars[key] ? '★' : '☆')),
     );
@@ -359,7 +449,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
         const label = stop(
           plot + 1,
           name,
-          'station',
+          finished && run.refusedAt === plot ? 'station refused' : isReady(level, id) ? 'station' : 'station unset',
           h('button', { class: 'remove', 'aria-label': `Remove ${name}`, title: 'Remove', onclick: () => remove(id) }, '×'),
         );
         label.addEventListener('keydown', ({ key }) => {
@@ -373,7 +463,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
         draggable(label, id);
         return label;
       }),
-      stop(build.length + 1, 'Silver store', 'end'),
+      stop(build.length + 1, `${storeName(level)} store`, 'end'),
     );
     placeLabels();
   }
@@ -392,17 +482,20 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     drawPage();
   }
 
-  /** The settings of every gate, always in sight. */
+  /** The settings of every gate and station, always in sight, so the board never changes size. */
   function drawGates(): void {
+    const waiting = round.stations.filter((id) => !isPlaced(id));
     element('gates').replaceChildren(
-      ...build.flatMap((id, plot) => {
-        if (id === null || !inputAt(plot)) return [];
-        const { name, cost, settings = [] } = stationById(level, id);
+      ...[...build, ...waiting].flatMap((id, plot) => {
+        if (id === null) return [];
+        const { name, cost, settings } = stationById(level, id);
+        if (!settings) return [];
+        const placed = plot < build.length;
         const chosen = (id.split(':')[1] ?? '').split(',');
         return h(
           'div',
           { class: 'gate-card' },
-          h('p', {}, h('strong', {}, name), h('span', { class: 'cost' }, `${cost} credits`)),
+          h('p', {}, h('strong', {}, name), h('span', { class: 'cost' }, placed ? `${cost} credits` : 'place it first')),
           ...settings.map((setting, i) =>
             h(
               'div',
@@ -410,17 +503,17 @@ export function startGame(levels: Level[], scene: BoardScene): void {
               h('span', {}, setting.name),
               h(
                 'div',
-                { class: chosen[i] ? '' : 'unset' },
+                { class: chosen[i] || !placed ? '' : 'unset' },
                 ...setting.options.map((option) =>
                   h(
                     'button',
                     {
                       'data-key': `set-${plot}-${i}-${option.id}`,
                       'aria-pressed': String(chosen[i] === option.id),
-                      disabled: predicted !== undefined || setting.notFor === chosen[0],
+                      disabled: !placed || predicted !== undefined || setting.notFor === chosen[0],
                       onclick: () => change(build.map((other, at) => (at === plot ? choose(level, id, i, option.id) : other))),
                     },
-                    option.name,
+                    `${option.name}${option.cost ? ` +${option.cost}` : ''}`,
                   ),
                 ),
               ),
@@ -436,7 +529,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     element('tray').replaceChildren(
       ...round.stations.map((id) => {
         const { name, cost, op } = stationById(level, id);
-        const placed = build.includes(id);
+        const placed = isPlaced(id);
         const code = codeFor(op);
         const card = h(
           'button',
@@ -473,27 +566,27 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     }) as HTMLInputElement;
     slider.valueAsNumber = moment;
     element('run').replaceChildren(
-      h('button', { class: 'primary', 'data-key': 'run', disabled: !ready(), title: ready() ? '' : 'Choose every setting of the gates first', onclick: playOrPause }, label),
+      h('button', { class: 'primary', 'data-key': 'run', disabled: !ready(), title: ready() ? '' : 'Choose every setting first', onclick: playOrPause }, label),
       h('button', { 'data-key': 'back', disabled: moment === 0 && !playing, onclick: () => goTo(Math.ceil(moment) - 1) }, 'Step back'),
       h('button', { 'data-key': 'step', disabled: moment === end || !ready(), onclick: () => goTo(Math.floor(moment) + 1) }, 'Step'),
       slider,
-      h('button', { 'data-key': 'jump', disabled: !finished || !run.issues.length, onclick: () => goToIssue(run.issues[0]) }, 'Go to problem'),
+      h('button', { 'data-key': 'jump', disabled: !finished || !run.issues.length || run.refusedAt !== undefined, onclick: () => goToIssue(run.issues[0]) }, 'Go to problem'),
       h('button', { 'data-key': 'speed', 'aria-label': `Speed ${speed} times`, onclick: () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; drawPage(); } }, `${speed}×`),
-      h('button', { 'data-key': 'sound', 'aria-pressed': String(!isMuted()), onclick: () => { setMuted(!isMuted()); drawPage(); } }, isMuted() ? 'Sound off' : 'Sound on'),
+      h('button', { 'data-key': 'sound', 'aria-pressed': String(!isMuted()), onclick: () => { setMuted(!isMuted()); save(); drawPage(); } }, isMuted() ? 'Sound off' : 'Sound on'),
       h('button', { 'data-key': 'undo', disabled: !history.length || predicted !== undefined, onclick: undo }, 'Undo'),
       h('button', { 'data-key': 'reset', disabled: !history.length || predicted !== undefined, onclick: () => change([...round.start]) }, 'Start over'),
     );
   }
 
   function drawGoal(): void {
-    const types = Object.fromEntries(round.silver.map(({ name, type }) => [name, type]));
+    const types = Object.fromEntries(round.store.map(({ name, type }) => [name, type]));
     element('goal').replaceChildren(
-      h('h2', {}, 'What silver needs'),
+      h('h2', {}, `What ${lower(storeName(level))} needs`),
       h('ul', {}, ...round.goals.map((goal) => h('li', {}, goal))),
       table(
         types,
         round.shipments[0].expected.slice(0, 2).map((values) => ({
-          cells: values.map((value, i) => show(value, round.silver[i].type)),
+          cells: values.map((value, i) => show(value, round.store[i].type)),
         })),
       ),
       ...drawHints(),
@@ -517,7 +610,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     if (inspected && 'row' in inspected) return drawJourney(inspected.row, done);
 
     const wanted = inspected?.stop;
-    // How many steps are done at that stop. The mine is 0, and the silver gate comes after the last step.
+    // How many steps are done at that stop. The mine is 0, and the store comes after the last step.
     const isSource = wanted !== undefined && (wanted === 0 || wanted > build.length + 1);
     const place =
       wanted === undefined ? done : isSource ? 0 : wanted > build.length ? run.steps.length + 1 : run.steps.findIndex(({ plot }) => plot === wanted - 1) + 1;
@@ -544,13 +637,15 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       return;
     }
 
-    const title = step ? `Rows after "${step.station.name}"` : 'Rows at the silver store';
+    const title = step ? `Rows after "${step.station.name}"` : `Rows at the ${lower(storeName(level))} store`;
     const types = (step ?? run.steps.at(-1))?.types ?? run.inputs[0].types;
     const refused = new Set(run.issues.map(({ row }) => row));
     const refuseAll = run.issues.some(({ kind }) => kind === 'type');
 
     const rows: TableRow[] =
-      step
+      step?.station.op.type === 'aggregate'
+        ? [...Map.groupBy(step.outcomes, ({ after }) => after)].map(([group, { length }]) => ({ id: group.id, cells: cells(group, types), status: `from ${length} ${length === 1 ? 'row' : 'rows'}` }))
+        : step
         ? step.outcomes.filter(({ status }) => status !== 'used').map(({ before, after, status }) => ({
             id: after.id,
             cells: cells(after, types).map((cell, i) => {
@@ -573,25 +668,36 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
   /** Everything that happened to one row so far. */
   function drawJourney(id: string, done: number): void {
-    const { input, source, visits } = trace(run, id);
-    let { types } = run.inputs[input];
-    const list = [h('li', {}, `${round.inputs[input].name}: `, h('code', {}, describe(source, types)))];
+    const { input, source, parts, visits } = trace(run, id);
+    const made = parts && run.steps.find(({ outcomes }) => outcomes.some(({ after }) => after.id === id));
+    let { types } = made ?? run.inputs[input];
+    const list = [
+      made
+        ? h('li', {}, `${made.station.name}: made from `, ...parts!.flatMap(({ id: part, name }) => [h('button', { 'data-key': `part-${part}`, onclick: () => { inspected = { row: part }; drawPage(); } }, name), ' ']), h('code', {}, describe(source, types)))
+        : h('li', {}, `${round.inputs[input].name}: `, h('code', {}, describe(source, types))),
+    ];
     let gone = false;
     for (const { step: index, outcome } of visits) {
       if (index >= done) break;
       const step = run.steps[index];
       const { before, after, status } = outcome;
+      if (status === 'merged') {
+        list.push(h('li', { class: 'changed' }, `${step.station.name}: became part of `, h('button', { 'data-key': 'group', onclick: () => { inspected = { row: after.id }; drawPage(); } }, after.name)));
+        gone = true;
+        break;
+      }
       const changes = Object.keys(step.types)
         .filter((column) => before.values[column] !== after.values[column])
         .map((column) => `${column}: ${column in before.values ? `${show(before.values[column], types[column])} → ` : ''}${show(after.values[column], step.types[column])}`);
-      if (status === 'copied') changes.unshift('copied');
+      changes.push(...Object.keys(types).filter((column) => !(column in step.types)).map((column) => `${column} removed`));
+      if (status === 'copied') changes.unshift(STATUS_TEXT.copied);
       list.push(h('li', { class: status }, `${step.station.name}: `, h('code', {}, changes.join(', ') || STATUS_TEXT[status] || 'no change')));
       types = step.types;
       gone = status === 'used' || status === 'dropped' || status === 'error' || status === 'stopped';
     }
     if (!gone && done > run.steps.length) {
       const refused = run.issues.some(({ kind, row }) => kind === 'type' || row === id);
-      list.push(h('li', { class: refused ? 'error' : 'passed' }, `Silver store: ${refused ? 'refused' : 'accepted'}`));
+      list.push(h('li', { class: refused ? 'error' : 'passed' }, `${storeName(level)} store: ${refused ? 'refused' : 'accepted'}`));
     }
     element('data').replaceChildren(
       h('h2', {}, source.name),
@@ -601,7 +707,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   }
 
   function drawCode(): void {
-    const active = moment > 0 ? run.steps[Math.ceil(moment) - 1]?.plot : undefined;
+    const active = finished && run.refusedAt !== undefined ? run.refusedAt : moment > 0 ? run.steps[Math.ceil(moment) - 1]?.plot : undefined;
     element('code').replaceChildren(
       h('h2', {}, 'Your pipeline in PySpark'),
       h('pre', {}, ...toCode(level, round, build).map(({ text, plot }) => h('code', { class: plot !== undefined && plot === active ? 'active' : '' }, `${text}\n`))),
@@ -637,7 +743,8 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       const problems = Map.groupBy(run.issues, ({ message }) => message);
       banner.className = 'lost';
       banner.replaceChildren(
-        h('h2', {}, run.stopped ? 'The run stopped' : `${name}'s shipment is not right yet`),
+        h('h2', {}, run.refusedAt !== undefined ? 'Spark refused this pipeline' : run.stopped ? 'The run stopped' : `${name}'s shipment is not right yet`),
+        ...(run.refusedAt !== undefined ? [h('p', {}, 'It checks every column before it starts, so no row moved.')] : []),
         ...(shipment > 0 ? [h('p', {}, 'This pipeline worked today, but it does not survive tomorrow.')] : []),
         h(
           'ul',
@@ -659,7 +766,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     }
 
     if (isLastShipment && isLastRound) return drawWin(banner);
-    const arrived = `All ${run.output.length} valid orders reached silver, and nothing else did.`;
+    const arrived = `All ${run.output.length} expected rows reached ${lower(storeName(level))}, and nothing else did.`;
     const [title, text, action, next]: [string, string, string, () => void] = isLastShipment
       ? ['Repaired', arrived, `Go to round ${roundIndex + 2}`, () => openRound(roundIndex + 1)]
       : [`${name}'s shipment is correct`, `${arrived} Now the same pipeline meets tomorrow's shipment.`, "Run tomorrow's shipment", () => { openShipment(shipment + 1); playOrPause(); }];
@@ -674,6 +781,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     if (!stars.correct || (inBudget && !stars.budget)) {
       stars.correct = true;
       stars.budget ||= inBudget;
+      save();
       drawTop();
     }
     banner.className = 'won';
@@ -707,7 +815,10 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
   /** Runs the changed pipeline on the last shipment, which shows the answer. */
   function showPrediction(answer: number): void {
-    if (answer === level.prediction.answer && !hintsShown && !answered) earned[levels.indexOf(level)].predicted = true;
+    if (answer === level.prediction.answer && !hintsShown && !answered) {
+      earned[levels.indexOf(level)].predicted = true;
+      save();
+    }
     answered = true;
     ownBuild = build;
     predicted = answer;
@@ -733,7 +844,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       h(
         'div',
         { class: 'actions' },
-        ...(next ? [h('button', { class: 'primary', onclick: () => { dialog.close(); openLevel(next); } }, `Go to level ${levels.indexOf(next) + 1}`)] : []),
+        ...(next ? [h('button', { class: 'primary', onclick: () => { dialog.close(); openLevel(next); openBriefing(); } }, `Go to level ${levels.indexOf(next) + 1}`)] : []),
         h('button', { onclick: () => { dialog.close(); openLevel(level); } }, 'Play again'),
         h('button', { onclick: () => dialog.close() }, 'Back to the board'),
       ),
@@ -749,7 +860,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   }
 }
 
-const STATUS_TEXT: Record<Status, string> = { passed: '', copied: 'copy', used: 'matched here, or not needed', changed: 'changed', dropped: 'dropped', error: 'failed here', stopped: 'stopped' };
+const STATUS_TEXT: Record<Status, string> = { passed: '', copied: 'extra row', used: 'matched here, or not needed', merged: 'became part of a group', changed: 'changed', dropped: 'dropped', error: 'failed here', stopped: 'stopped' };
 
 interface TableRow {
   id?: string;

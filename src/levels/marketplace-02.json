@@ -97,7 +97,7 @@
       ],
       "start": ["join:inner,orders,number"],
       "stations": [],
-      "silver": [
+      "store": [
         {"name": "order_id", "type": "INT", "required": true},
         {"name": "town", "type": "STRING", "required": true},
         {"name": "customer_no", "type": "INT", "required": false},
@@ -186,7 +186,7 @@
         "Which table must keep all its rows? And is customer_no enough to find one person?",
         "Stack by name, remove identical rows, then keep every order in a join on town and customer_no."
       ],
-      "silver": [
+      "store": [
         {"name": "order_id", "type": "INT", "required": true},
         {"name": "town", "type": "STRING", "required": true},
         {"name": "customer_no", "type": "INT", "required": false},
@@ -239,6 +239,16 @@
       ]
     }
   ],
+  "briefing": {
+    "story": "Orders and customers travel on different roads, and they meet at a gate. In the second round, a second mine sends its orders too.",
+    "learn": "Combine tables with joins and unions, so that every order arrives exactly once.",
+    "tips": [
+      "A gate stands where two roads meet. It can't be moved, but you choose its settings below the board.",
+      "Run stays off until every setting of every gate is chosen.",
+      "A gate can make extra crystals from one row. Click one to see which row it came from.",
+      "Every mine and town has its own table on the right. Read them before you run."
+    ]
+  },
   "prediction": {
     "question": "This pipeline works: unionByName, remove identical rows, then a left join with orders on the left, matching on town and customer_no. Now put customers on the left of the join and keep the type left. What happens tomorrow?",
     "options": [

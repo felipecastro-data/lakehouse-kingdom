@@ -1,6 +1,6 @@
 # Marketplace level 2: joins and unions
 
-Status: approved and built, waiting for the owner's review. **This page contains the solution.**
+Status: published. **This page contains the solution.**
 
 ## Learning goal
 

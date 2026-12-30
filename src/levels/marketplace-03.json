@@ -1,0 +1,146 @@
+{
+  "id": "marketplace-03",
+  "region": "Marketplace",
+  "title": "Columns, rows and structures",
+  "target": "silver.crate_items",
+  "stations": [
+    {"id": "rename", "name": "Rename crate to crate_id", "cost": 2, "op": {"type": "rename", "column": "crate", "to": "crate_id"}},
+    {"id": "split", "name": "Split items into a list", "cost": 2, "op": {"type": "split", "column": "items"}},
+    {"id": "remove_straw", "name": "Take straw out of the list", "cost": 2, "op": {"type": "array_remove", "column": "items", "value": "straw"}},
+    {"id": "explode", "name": "One row per item", "cost": 2, "op": {"type": "explode", "column": "items", "as": "item", "outer": false}},
+    {"id": "explode_outer", "name": "One row per item, keep empty crates", "cost": 2, "op": {"type": "explode", "column": "items", "as": "item", "outer": true}},
+    {"id": "drop_items", "name": "Drop the items column", "cost": 2, "op": {"type": "drop_column", "column": "items"}},
+    {"id": "not_straw", "name": "Keep item <> 'straw'", "cost": 2, "op": {"type": "not_equal", "column": "item", "value": "straw"}},
+    {"id": "not_straw_or_empty", "name": "Keep item <> 'straw' or empty", "cost": 2, "op": {"type": "not_equal", "column": "item", "value": "straw", "orNull": true}}
+  ],
+  "rounds": [
+    {
+      "name": "Repair",
+      "intro": "This road opens crates, but the toll keeper's count is wrong. Press Run to see which crate is missing.",
+      "goals": [
+        "One row per item, with the columns crate_id and item",
+        "The toll keeper counts crates, so every crate needs at least one row",
+        "An empty crate has an empty item"
+      ],
+      "inputs": [
+        {
+          "table": "bronze.crates", "variable": "crates", "name": "Bronze mine", "noun": "Crate", "nameColumn": "crate", "art": "mine",
+          "columns": [{"name": "crate", "type": "INT"}, {"name": "items", "type": "STRING"}]
+        }
+      ],
+      "start": ["rename", "split", "explode", "drop_items"],
+      "stations": ["rename", "split", "explode", "drop_items", "explode_outer"],
+      "store": [
+        {"name": "crate_id", "type": "INT", "required": true},
+        {"name": "item", "type": "STRING", "required": false}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [[[1, "iron,coal"], [2, null], [3, "tin"], [4, "gold,silver,tin"]]],
+          "expected": [[1, "iron"], [1, "coal"], [2, null], [3, "tin"], [4, "gold"], [4, "silver"], [4, "tin"]]
+        }
+      ]
+    },
+    {
+      "name": "Build",
+      "intro": "Now build your own. Some crates are packed with straw, which is not an item. Empty plots are fine, and tomorrow's crates must survive the same road.",
+      "goals": [
+        "One row per item, with the columns crate_id, town and item",
+        "Straw is packing, not an item. It must not arrive",
+        "Every crate keeps at least one row, even if nothing is left inside it"
+      ],
+      "inputs": [
+        {
+          "table": "bronze.crates", "variable": "crates", "name": "Bronze mine", "noun": "Crate", "nameColumn": "crate_id", "art": "mine",
+          "columns": [{"name": "crate_id", "type": "INT"}, {"name": "town", "type": "STRING"}, {"name": "items", "type": "STRING"}]
+        }
+      ],
+      "start": [null, null, null, null, null],
+      "stations": ["split", "remove_straw", "explode", "explode_outer", "drop_items", "not_straw", "not_straw_or_empty"],
+      "budget": 8,
+      "hints": [
+        "After the explode, click a crate that held one thing. How many rows does it have left to lose?",
+        "A row filter works on items, not on crates. Can you remove the straw while a crate is still one row?",
+        "Split, take the straw out of the list, then explode in the way that keeps empty crates. Drop the list at the end."
+      ],
+      "store": [
+        {"name": "crate_id", "type": "INT", "required": true},
+        {"name": "town", "type": "STRING", "required": true},
+        {"name": "item", "type": "STRING", "required": false}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [[
+            [301, "Ashford", "iron,coal"],
+            [302, "Brim", "tin,straw"],
+            [303, "Cray", null],
+            [304, "Ashford", "gold"],
+            [305, "Brim", "straw,lead,iron"]
+          ]],
+          "expected": [
+            [301, "Ashford", "iron"], [301, "Ashford", "coal"],
+            [302, "Brim", "tin"],
+            [303, "Cray", null],
+            [304, "Ashford", "gold"],
+            [305, "Brim", "lead"], [305, "Brim", "iron"]
+          ]
+        },
+        {
+          "name": "Tomorrow",
+          "rows": [[
+            [401, "Cray", "coal,straw,tin"],
+            [402, "Ashford", "straw"],
+            [403, "Brim", null],
+            [404, "Brim", "iron"],
+            [405, "Ashford", "salt,lead"]
+          ]],
+          "expected": [
+            [401, "Cray", "coal"], [401, "Cray", "tin"],
+            [402, "Ashford", null],
+            [403, "Brim", null],
+            [404, "Brim", "iron"],
+            [405, "Ashford", "salt"], [405, "Ashford", "lead"]
+          ]
+        }
+      ]
+    }
+  ],
+  "briefing": {
+    "story": "Crates arrive with everything they hold written in one line of text. The merchants want one row per item, and the toll keeper still wants to count every crate.",
+    "learn": "Turn text into a list, and a list into rows.",
+    "tips": [
+      "One crystal can become several here. They keep the number of the crate they came from.",
+      "Dots on a crystal count the items in its list. No dots means there is no list, or nothing in it.",
+      "Stations can now add, rename and remove columns. Silver refuses missing columns and extra ones.",
+      "Spark checks the columns before any row moves. If a station can't find its column, the run never starts."
+    ]
+  },
+  "prediction": {
+    "question": "This pipeline works: split, take the straw out of the list, explode_outer, then drop the items column. Now change explode_outer to explode. Which crates are missing tomorrow?",
+    "options": [
+      "None.",
+      "Only 403, which came with no list.",
+      "Only 402, which held nothing but straw.",
+      "Both 402 and 403."
+    ],
+    "answer": 3,
+    "explanation": "explode makes no row for a missing list, and no row for an empty one either. Crate 402's list became empty when the straw was taken out.",
+    "build": ["split", "remove_straw", "explode", "drop_items", null]
+  },
+  "recap": {
+    "text": [
+      "explode makes one row per element, and no row for an empty or missing list. explode_outer makes one row with NULL instead.",
+      "After it, one row is one item, so filters no longer see whole crates. Clean the list first.",
+      "Also worth knowing: drop and withColumnRenamed do nothing, without an error, when the column does not exist. A typo passes silently."
+    ],
+    "code": "df.withColumn(\"items\", split(\"items\", \",\"))\n  .withColumn(\"items\", array_remove(\"items\", \"straw\"))\n  .withColumn(\"item\", explode_outer(\"items\"))\n  .drop(\"items\")",
+    "docs": [
+      {"name": "explode", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/explode"},
+      {"name": "explode_outer", "url": "https://docs.databricks.com/aws/en/pyspark/reference/functions/explode_outer"},
+      {"name": "array_remove", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/array_remove"}
+    ],
+    "exercise": "In Databricks Free Edition, build three crates (a full one, an empty list, a NULL list) and compare the row counts of explode and explode_outer."
+  }
+}

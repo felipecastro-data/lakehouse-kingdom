@@ -1,6 +1,6 @@
 # Marketplace level 3: columns, rows and structures
 
-Status: design approved, not built. **This page contains the solution.**
+Status: published. It borrows the buildings of levels 1 and 2. **This page contains the solution.**
 
 ## Learning goal
 
@@ -110,7 +110,7 @@ Also worth knowing: `drop` and `withColumnRenamed` do nothing, without an error,
 
 Exercise for Free Edition: build three crates (a full one, an empty list, a NULL list) and compare the row counts of `explode` and `explode_outer`.
 
-## What the engine needs
+## What the engine needed
 
 - New operations: rename, split, `array_remove`, `explode`, `explode_outer`, drop column, and a filter that also keeps empty values.
 - A list type for columns, and a way to show a list on a crystal.
@@ -131,3 +131,5 @@ The docs do not directly confirm two behaviours. Apache Spark 4.1.4 with ANSI mo
 - Exploding text, or using a dropped column, fails with `DATATYPE_MISMATCH` and `UNRESOLVED_COLUMN`.
 
 The same run tried every build in both rounds. Tomorrow's shipment was run for the builds that passed today and for the shortcuts above. The counts on this page come from it.
+
+After building, the PySpark the game writes was run for all 3,826 builds on every shipment (7,446 runs). Rows, column order, types and error codes were all the same as in the game.

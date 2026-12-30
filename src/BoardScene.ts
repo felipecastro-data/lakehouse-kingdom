@@ -72,6 +72,8 @@ interface CrystalSprite {
   outline: Phaser.GameObjects.Image;
   glow: Phaser.GameObjects.Image;
   cross: Phaser.GameObjects.Graphics;
+  /** One dot per item, when the row holds a list. */
+  dots: Phaser.GameObjects.Graphics;
   crystal?: Crystal & { look: Look };
   /** The jump from the road to a pile. */
   hop?: { from: Point; start: number };
@@ -183,7 +185,7 @@ export class BoardScene extends Phaser.Scene {
     return pixelsPerUnit(this.view.scale, this.scale) / window.devicePixelRatio;
   }
 
-  /** Draws the road for a round, with the mine at one end and the silver store at the other. */
+  /** Draws the road for a round, with the mine at one end and the store at the other. */
   setRoad(stops: Tile[], inputs: Input[]): void {
     const sides = inputs.slice(1).map(({ gate }) => [sideStart(stops[gate! + 1]), stops[gate! + 1]]);
     this.roads = [stops, ...sides];
@@ -256,6 +258,7 @@ export class BoardScene extends Phaser.Scene {
       const target = this.crystalPoint(crystal);
       const old = sprite.crystal;
       if (!old || old.look !== crystal.look || old.state !== crystal.state) this.dress(sprite, crystal);
+      if (old?.row !== crystal.row) this.drawDots(sprite, crystal.row);
       if (playing && old) this.showChange(sprite, old, crystal, now);
       else if (!playing && old && (old.state !== crystal.state || old.distance !== crystal.distance)) sprite.hop = undefined;
       else if (playing && !old && crystal.distance > 0.9) this.burst(0xbdf4ff, 7, target.x, target.y - 14);
@@ -360,13 +363,20 @@ export class BoardScene extends Phaser.Scene {
       .text(0, -14, tag, { fontFamily: 'system-ui, sans-serif', fontSize: '48px', fontStyle: 'bold', color: '#0b2233' })
       .setOrigin(0.5)
       .setScale(0.27); // drawn large and shrunk, so it stays sharp when zoomed in
+    const dots = this.add.graphics();
     const cross = this.add.graphics();
     for (const [width, color] of [[8, 0x3a0a0d], [4.5, 0xff4d57]]) {
       cross.lineStyle(width, color).beginPath().moveTo(9, -38).lineTo(21, -26).moveTo(21, -38).lineTo(9, -26).strokePath();
     }
-    const sprite: CrystalSprite = { body: this.add.container(0, 0, [shadow, glow, outline, gem, label, cross]), gem, outline, glow, cross };
+    const sprite: CrystalSprite = { body: this.add.container(0, 0, [shadow, glow, outline, gem, label, dots, cross]), gem, outline, glow, cross, dots };
     this.crystals.set(id, sprite);
     return sprite;
+  }
+
+  private drawDots({ dots }: CrystalSprite, { values }: Row): void {
+    const count = Object.values(values).find((value) => Array.isArray(value))?.length ?? 0;
+    dots.clear().fillStyle(0x0b2233);
+    for (let i = 0; i < count; i++) dots.fillCircle((i - (count - 1) / 2) * 6.5, -4.5, 2.3);
   }
 
   private dress({ gem, outline, glow, cross }: CrystalSprite, { look, state }: Crystal & { look: Look }): void {
@@ -496,9 +506,22 @@ function artFor(op: Op | null): Art {
     case 'drop_nulls':
       return op.column === undefined ? 'tower_all' : 'tower';
     case 'not_equal':
-      return 'tower_word';
+      return op.orNull ? 'tower' : 'tower_word';
+    // The level 3 stations borrow the buildings of the first two levels until they get their own.
+    case 'split':
+      return 'forge';
+    case 'array_remove':
+    case 'rename':
+      return 'distinct';
+    case 'explode':
+      return 'union';
+    case 'drop_column':
+      return 'market';
     case 'fill_null':
       return 'market';
+    // Many become one, as where two roads meet.
+    case 'aggregate':
+      return 'join';
     case 'distinct':
     case 'union':
     case 'join':

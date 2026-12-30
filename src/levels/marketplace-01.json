@@ -30,7 +30,7 @@
       ],
       "start": ["drop_empty_price", "try_cast_price"],
       "stations": ["try_cast_price", "drop_empty_price"],
-      "silver": [
+      "store": [
         { "name": "order_id", "type": "INT", "required": true },
         { "name": "ore", "type": "STRING", "required": true },
         { "name": "price", "type": "DECIMAL(10,2)", "required": true }
@@ -78,7 +78,7 @@
         "try_cast turns bad text into NULL. Where must the check for an empty price stand to catch those too? And may weight be empty?",
         "Convert price and weight with try_cast, then drop only the rows with no price."
       ],
-      "silver": [
+      "store": [
         { "name": "order_id", "type": "INT", "required": true },
         { "name": "ore", "type": "STRING", "required": true },
         { "name": "price", "type": "DECIMAL(10,2)", "required": true },
@@ -131,6 +131,15 @@
       ]
     }
   ],
+  "briefing": {
+    "story": "The bronze mine sends orders exactly as the clerk wrote them: some prices are missing, and some are not numbers. Silver wants clean ones.",
+    "learn": "Turn raw text into typed columns, without losing good rows or letting bad ones through.",
+    "tips": [
+      "Round 1 is already built, and it is wrong. Press Run first to see what silver refuses.",
+      "The order of the stations matters. Drag one onto another to swap them.",
+      "Click any crystal to see what each station did to that row."
+    ]
+  },
   "prediction": {
     "question": "In your winning pipeline, change the weight station from try_cast to plain cast. What happens tomorrow?",
     "options": [

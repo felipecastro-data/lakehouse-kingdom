@@ -26,6 +26,52 @@
       <section id="data" aria-label="Data"></section>
       <section id="code" aria-label="Code"></section>
     </aside>
+    <dialog id="menu" aria-labelledby="menu-title">
+      <div>
+        <h1 id="menu-title">Lakehouse Kingdom</h1>
+        <p>Build data pipelines that break, and find out why.</p>
+        <div class="actions">
+          <span id="menu-play"></span>
+          <button data-key="how-to">How to play</button>
+        </div>
+        <h2>The Marketplace</h2>
+        <p>
+          Raw ore arrives from the mines (bronze), is refined in workshops (silver) and is sold to customers (gold). Each level
+          has two rounds: first repair a road that goes wrong, then build your own.
+        </p>
+        <ol id="menu-levels"></ol>
+        <p class="hint">
+          Your stars are saved in this browser. Clearing its data deletes them, so keep a copy in a file.
+          <button id="export">Save to a file</button>
+          <button id="import">Load from a file</button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden />
+        </p>
+        <p id="menu-message" role="status"></p>
+        <p class="hint">Unofficial study game. Not affiliated with or endorsed by Databricks.</p>
+      </div>
+    </dialog>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <p>Each crystal is one row of data. It travels along the road, through your stations, to the store. The store accepts only the rows it asked for.</p>
+      <ol>
+        <li><strong>Read what the store needs</strong>, at the top right. Below it are the rows that are waiting.</li>
+        <li><strong>Build.</strong> Drag a station onto a plot, or click it to use the first empty one. Drag stations to swap them. Point at one and press × to remove it. Some have settings to choose, shown above the stations.</li>
+        <li><strong>Press Run</strong> and watch. The code for your pipeline is always on the right.</li>
+        <li><strong>Find the cause.</strong> If the store refuses the result, press Go to problem, or click a crystal to follow its row.</li>
+        <li><strong>Survive tomorrow.</strong> In the second round, the same pipeline must also work on the next day's data.</li>
+      </ol>
+      <h3>What the crystals mean</h3>
+      <ul class="legend">
+        <li><i class="gem"></i> The row is fine so far.</li>
+        <li><i class="gem broken"></i> A value that the store needs is empty.</li>
+        <li><i class="gem wrong"></i> A value is wrong, or the row should not be there.</li>
+        <li><i class="cross">✕</i> The store refused the row, a station failed on it, or a row that it wanted was lost.</li>
+      </ul>
+      <h3>Stars</h3>
+      <p>One for a correct pipeline on both days, one for staying within the credit budget, and one for predicting what a change would do without using hints. Credits start fresh in every round.</p>
+      <p class="hint">Drag the ground to move the board, and scroll to zoom. With the keyboard, use the arrow keys on a station to move it and Delete to remove it.</p>
+      <form method="dialog" class="actions"><button class="primary" autofocus>Got it</button></form>
+    </dialog>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

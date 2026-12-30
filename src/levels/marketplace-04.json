@@ -1,0 +1,178 @@
+{
+  "id": "marketplace-04",
+  "region": "Marketplace",
+  "title": "Deduplication and aggregation",
+  "target": "gold.ore_sales",
+  "stations": [
+    {"id": "total", "name": "Total crates per ore", "cost": 4, "op": {"type": "aggregate", "by": ["ore"], "aggs": {"crates": "sum(crates)"}}},
+    {"id": "distinct", "name": "Remove identical rows", "cost": 4, "op": {"type": "distinct"}},
+    {"id": "one_per_order", "name": "One row per order", "cost": 4, "op": {"type": "distinct", "on": ["order_id"]}},
+    {"id": "one_per_customer_ore", "name": "One row per customer and ore", "cost": 4, "op": {"type": "distinct", "on": ["customer", "ore"]}},
+    {"id": "fill_crates", "name": "Fill empty crates with 0", "cost": 2, "op": {"type": "fill_null", "column": "crates", "value": 0}},
+    {"id": "drop_any_null", "name": "Drop rows with any null", "cost": 2, "op": {"type": "drop_nulls"}},
+    {
+      "id": "summarise",
+      "name": "Summarise",
+      "cost": 4,
+      "op": {"type": "aggregate", "by": [], "aggs": {"orders": "", "buyers": "", "avg_crates": "avg(crates)"}},
+      "settings": [
+        {
+          "name": "Group by",
+          "options": [
+            {"id": "ore", "name": "ore", "set": {"by": ["ore"]}},
+            {"id": "ore_customer", "name": "ore, customer", "set": {"by": ["ore", "customer"]}}
+          ]
+        },
+        {
+          "name": "orders",
+          "options": [
+            {"id": "rows", "name": "count(*)", "set": {"aggs": {"orders": "count(*)"}}},
+            {"id": "crates", "name": "count(crates)", "set": {"aggs": {"orders": "count(crates)"}}}
+          ]
+        },
+        {
+          "name": "buyers",
+          "options": [
+            {"id": "count", "name": "count(customer)", "set": {"aggs": {"buyers": "count(customer)"}}},
+            {"id": "exact", "name": "count(DISTINCT customer)", "cost": 2, "set": {"aggs": {"buyers": "count(DISTINCT customer)"}}},
+            {"id": "estimate", "name": "approx_count_distinct(customer)", "set": {"aggs": {"buyers": "approx_count_distinct(customer)"}}}
+          ]
+        }
+      ]
+    }
+  ],
+  "rounds": [
+    {
+      "name": "Repair",
+      "intro": "This road adds up the crates sold per ore, but the merchants say two totals are too high. Press Run to see which.",
+      "goals": [
+        "The crates sold per ore, one row per ore",
+        "The messenger sometimes delivers an order twice. It counts once"
+      ],
+      "inputs": [
+        {
+          "table": "silver.orders", "variable": "orders", "name": "Order office", "noun": "Order", "nameColumn": "order_id", "art": "town",
+          "columns": [{"name": "order_id", "type": "INT"}, {"name": "ore", "type": "STRING"}, {"name": "crates", "type": "INT"}]
+        }
+      ],
+      "start": ["total", "distinct"],
+      "stations": ["total", "distinct"],
+      "store": [
+        {"name": "ore", "type": "STRING", "required": true},
+        {"name": "crates", "type": "BIGINT", "required": true}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [[[1, "iron", 10], [2, "coal", 4], [2, "coal", 4], [3, "iron", 6], [4, "tin", 5], [3, "iron", 6]]],
+          "expected": [["iron", 16], ["coal", 4], ["tin", 5]]
+        }
+      ]
+    },
+    {
+      "name": "Build",
+      "intro": "Now build your own summary. Every delivery carries a scroll number. Tomorrow the messenger writes a new scroll for each repeat.",
+      "goals": [
+        "One row per ore",
+        "orders: how many orders. Each counts once, even if it was sent twice or its crates are not counted yet",
+        "buyers: how many different customers. An estimate within 5% is fine",
+        "avg_crates: average crates per order, over the orders already counted"
+      ],
+      "inputs": [
+        {
+          "table": "silver.orders", "variable": "orders", "name": "Order office", "noun": "Order", "nameColumn": "order_id", "art": "town",
+          "columns": [
+            {"name": "scroll", "type": "INT"},
+            {"name": "order_id", "type": "INT"},
+            {"name": "customer", "type": "STRING"},
+            {"name": "ore", "type": "STRING"},
+            {"name": "crates", "type": "INT"}
+          ]
+        }
+      ],
+      "start": [null, null, null],
+      "stations": ["distinct", "one_per_order", "one_per_customer_ore", "fill_crates", "drop_any_null", "summarise"],
+      "budget": 8,
+      "hints": [
+        "Find an order that arrived twice tomorrow. Which column is different?",
+        "What makes two deliveries the same order: the whole row, or one column? And which of your counts skips a NULL?",
+        "Keep one row per order_id, then group by ore with count(*) and a distinct count of customers."
+      ],
+      "store": [
+        {"name": "ore", "type": "STRING", "required": true},
+        {"name": "orders", "type": "BIGINT", "required": true},
+        {"name": "buyers", "type": "BIGINT", "required": true},
+        {"name": "avg_crates", "type": "DOUBLE", "required": true}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [[
+            [1, 501, "Mara", "iron", 10],
+            [2, 502, "Odo", "iron", 22],
+            [3, 503, "Mara", "iron", 10],
+            [4, 504, "Petra", "coal", 6],
+            [5, 505, "Odo", "coal", 8],
+            [5, 505, "Odo", "coal", 8],
+            [6, 506, "Wen", "tin", 5],
+            [2, 502, "Odo", "iron", 22],
+            [7, 507, "Petra", "coal", 10]
+          ]],
+          "expected": [["iron", 3, 2, 14], ["coal", 3, 2, 8], ["tin", 1, 1, 5]]
+        },
+        {
+          "name": "Tomorrow",
+          "rows": [[
+            [11, 601, "Mara", "iron", 12],
+            [12, 602, "Wen", "iron", 8],
+            [13, 601, "Mara", "iron", 12],
+            [14, 603, "Odo", "coal", null],
+            [15, 604, "Petra", "coal", 9],
+            [16, 605, "Odo", "coal", 15],
+            [17, 604, "Petra", "coal", 9],
+            [18, 606, "Ilse", "salt", 7],
+            [19, 607, "Mara", "iron", 10]
+          ]],
+          "expected": [["iron", 3, 2, 10], ["coal", 3, 2, 12], ["salt", 1, 1, 7]]
+        }
+      ]
+    }
+  ],
+  "briefing": {
+    "story": "The merchants no longer want single orders. They want one gold row per ore that sums up the day. But the messenger is nervous, and some orders arrive twice.",
+    "learn": "Turn many rows into one summary that counts every order once.",
+    "tips": [
+      "Many crystals can become one here. Click a gold crystal to see the rows it was made of.",
+      "Summarise has settings. Place it on a plot, then choose how it groups and counts.",
+      "Stations that compare or group rows cost more than those that look at one row at a time.",
+      "This road ends at the gold store, not at silver."
+    ]
+  },
+  "prediction": {
+    "question": "Take a pipeline that works: One row per order, then Summarise. Now swap the two stations. What happens tomorrow?",
+    "options": [
+      "Gold stays correct.",
+      "Gold arrives with inflated counts, as in round 1.",
+      "One ore disappears.",
+      "The run fails and gold gets nothing."
+    ],
+    "answer": 3,
+    "explanation": "The summarised rows have no order_id any more, so there is nothing to compare. In round 1, distinct could still run after the total, because it uses whatever columns are left.",
+    "build": ["summarise:ore,rows,estimate", "one_per_order", null]
+  },
+  "recap": {
+    "text": [
+      "Aggregating hides duplicates, so remove them first. distinct compares every column. dropDuplicates with a list compares only the business key.",
+      "count(*) counts rows, count(column) skips NULLs, and avg ignores them too. approx_count_distinct trades a small error for less work on large data.",
+      "dropDuplicates does not say which of the repeated rows it keeps. That is safe here, because repeats only differ in the scroll number. To keep the latest one, rank the rows with a window function instead.",
+      "For a quick look at a table, summary() gives count, mean, min, max and percentiles."
+    ],
+    "code": "df.dropDuplicates([\"order_id\"])\n  .groupBy(\"ore\").agg(\n    expr(\"count(*) AS orders\"),\n    expr(\"approx_count_distinct(customer) AS buyers\"),\n    expr(\"avg(crates) AS avg_crates\"),\n  )",
+    "docs": [
+      {"name": "dropDuplicates", "url": "https://docs.databricks.com/aws/en/pyspark/reference/classes/dataframe/dropDuplicates"},
+      {"name": "count", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/count"},
+      {"name": "approx_count_distinct", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/approx_count_distinct"}
+    ],
+    "exercise": "In Databricks Free Edition, repeat a few rows with a new timestamp and compare distinct().count() with dropDuplicates([\"order_id\"]).count()."
+  }
+}

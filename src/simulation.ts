@@ -1,8 +1,8 @@
 // Runs a pipeline on a shipment and records every step. Nothing here uses Phaser or the page.
 // It copies Spark's behaviour with ANSI mode on, the default from Databricks Runtime 17.
 
-export type ColumnType = 'INT' | 'STRING' | 'DECIMAL(10,2)';
-export type Value = string | number | null;
+export type ColumnType = 'INT' | 'STRING' | 'BIGINT' | 'DECIMAL(10,2)' | 'DOUBLE' | 'ARRAY<STRING>';
+export type Value = string | number | string[] | null;
 export type Types = Record<string, ColumnType>;
 
 /** One crystal. The id stays the same from the mine to the store, and a copy made on the way gets its own. */
@@ -19,9 +19,20 @@ export type Op =
   | { type: 'cast'; column: string; to: ColumnType; strict: boolean }
   /** Without a column, a null in any column drops the row. */
   | { type: 'drop_nulls'; column?: string }
-  | { type: 'not_equal'; column: string; value: string }
+  /** `orNull` also keeps the rows where the column is empty. */
+  | { type: 'not_equal'; column: string; value: string; orNull?: boolean }
+  | { type: 'rename'; column: string; to: string }
+  | { type: 'drop_column'; column: string }
+  /** Text with commas becomes a list. */
+  | { type: 'split'; column: string }
+  | { type: 'array_remove'; column: string; value: string }
+  /** One row per item of a list, in a new column. `outer` keeps rows whose list is empty or missing. */
+  | { type: 'explode'; column: string; as: string; outer: boolean }
   | { type: 'fill_null'; column: string; value: number }
-  | { type: 'distinct' }
+  /** Rows are repeats when they agree on every column, or only on the columns in `on`. */
+  | { type: 'distinct'; on?: string[] }
+  /** One row per group. `aggs` holds the SQL of each new column, such as "count(*)". */
+  | { type: 'aggregate'; by: string[]; aggs: Record<string, string> }
   /** Gates bring in the table of their side road. */
   | { type: 'union'; as: string; byName: boolean }
   | { type: 'join'; as: string; how: JoinType; left: 'road' | 'side'; on: string[]; take: string[] };
@@ -31,7 +42,8 @@ export type JoinType = 'inner' | 'left' | 'right' | 'full' | 'cross';
 /** Something the player chooses on a station. Each option fills in a part of the operation. */
 export interface Setting {
   name: string;
-  options: { id: string; name: string; set: Record<string, unknown> }[];
+  /** `cost` is added to the cost of the station. */
+  options: { id: string; name: string; set: Record<string, unknown>; cost?: number }[];
   /** The option of the first setting that makes this one meaningless: a cross join has no key. */
   notFor?: string;
 }
@@ -61,7 +73,7 @@ export interface Input {
   gate?: number;
 }
 
-export interface SilverColumn {
+export interface StoreColumn {
   name: string;
   type: ColumnType;
   required: boolean;
@@ -71,7 +83,7 @@ export interface Shipment {
   name: string;
   /** The rows of every input, with values in the order of its columns. */
   rows: Value[][][];
-  /** Values in the order of the silver columns. The first one identifies the row. */
+  /** Values in the order of the store's columns. The first one identifies the row. */
   expected: Value[][];
 }
 
@@ -84,7 +96,8 @@ export interface Round {
   stations: string[];
   budget?: number;
   hints?: string[];
-  silver: SilverColumn[];
+  /** What the store at the end of the road accepts. */
+  store: StoreColumn[];
   shipments: Shipment[];
 }
 
@@ -95,6 +108,8 @@ export interface Level {
   target: string;
   stations: Station[];
   rounds: Round[];
+  /** Read before the level starts. It explains the job and what is new, but not the trap. */
+  briefing: { story: string; learn: string; tips: string[] };
   /** The third star: what would one change do to the last shipment of the last round? */
   prediction: { question: string; options: string[]; answer: number; explanation: string; build: Build };
   recap: { text: string[]; code: string; docs: { name: string; url: string }[]; exercise: string };
@@ -107,9 +122,9 @@ export interface Level {
 export type Build = (string | null)[];
 
 /** `stopped` rows were fine, but another row's error ended the run. */
-export type Status = 'passed' | 'changed' | 'dropped' | 'error' | 'stopped' | 'copied' | 'used';
+export type Status = 'passed' | 'changed' | 'dropped' | 'error' | 'stopped' | 'copied' | 'used' | 'merged';
 
-/** `copied` rows are extra copies made here. `used` rows came in from the side, and only their values travel on. */
+/** `copied` rows are extra copies made here. `used` rows came in from the side, and only their values travel on. `merged` rows became part of the group in `after`. */
 export interface Outcome {
   status: Status;
   /** The input it comes from, when it enters the road here. */
@@ -128,7 +143,7 @@ export interface Step {
 
 export interface Issue {
   kind: 'error' | 'type' | 'lost' | 'empty' | 'invented' | 'unexpected' | 'changed' | 'repeated' | 'no_order';
-  /** The step that caused it. A number equal to `steps.length` means the silver gate. */
+  /** The step that caused it. A number equal to `steps.length` means the store. */
   step: number;
   row?: string;
   rowName?: string;
@@ -139,9 +154,11 @@ export interface Issue {
 export interface Run {
   inputs: { rows: Row[]; types: Types; gate?: number }[];
   steps: Step[];
-  /** The rows at the silver gate. Empty when an error stopped the run. */
+  /** The rows at the store. Empty when an error stopped the run. */
   output: Row[];
   stopped: boolean;
+  /** The plot whose station Spark refused before any row moved, because its column is missing or has the wrong type. */
+  refusedAt?: number;
   /** In the order they happened. No issues means the shipment is correct. */
   issues: Issue[];
 }
@@ -153,8 +170,16 @@ export function stationById(level: Level, id: string): Station {
   if (!station) throw new Error(`Level ${level.id} has no station "${name}"`);
   if (!station.settings) return station;
   const chosen = choices.split(',');
-  const sets = station.settings.map(({ options }, i) => options.find((option) => option.id === chosen[i])?.set);
-  return { ...station, op: Object.assign({}, station.op, ...sets) as Op };
+  const options = station.settings.map((setting, i) => setting.options.find((option) => option.id === chosen[i]));
+  const op = Object.assign({}, station.op, ...options.map((option) => option?.set)) as Op;
+  // Each aggregate is its own setting, so together they fill one list.
+  if (op.type === 'aggregate') op.aggs = Object.assign({}, (station.op as typeof op).aggs, ...options.map((option) => option?.set.aggs));
+  return { ...station, op, cost: options.reduce((sum, option) => sum + (option?.cost ?? 0), station.cost) };
+}
+
+/** Where the pipeline ends, for sentences: "Silver" or "Gold". */
+export function storeName({ target }: Level): string {
+  return target[0].toUpperCase() + target.slice(1, target.indexOf('.'));
 }
 
 /** Whether every setting on this plot has been chosen. */
@@ -174,7 +199,7 @@ export function choose(level: Level, id: string, setting: number, option: string
 
 export function run(level: Level, round: Round, build: Build, shipment: Shipment): Run {
   const inputs = round.inputs.map((input, i) => ({ rows: toRows(input, shipment.rows[i], i), types: typesOf(input.columns), gate: input.gate }));
-  // A gate without settings can't run yet, so everything waits at the start.
+  // A station without its settings can't run yet, so everything waits at the start.
   if (!build.every((id) => isReady(level, id))) return { inputs, steps: [], output: [], stopped: false, issues: [] };
 
   const steps: Step[] = [];
@@ -184,24 +209,36 @@ export function run(level: Level, round: Round, build: Build, shipment: Shipment
     if (id === null) continue;
     const side = inputs.findIndex(({ gate }) => gate === plot);
     const station = stationById(level, id);
+    const problem = planProblem(station, types);
+    if (problem) {
+      // Spark checks the whole plan first, so not even the stations before this one do any work.
+      return { inputs, steps: [], output: [], stopped: true, refusedAt: plot, issues: [{ kind: 'error', step: 0, message: problem }] };
+    }
     const step = side < 0 ? work(station, plot, rows, types) : meet(station, plot, rows, types, inputs[side], side);
     steps.push(step);
     types = step.types;
-    rows = step.outcomes.filter(({ status }) => status !== 'dropped' && status !== 'used').map(({ after }) => after);
+    // A set, because all the rows of a group leave as the same row.
+    rows = [...new Set(step.outcomes.filter(({ status }) => status !== 'dropped' && status !== 'used').map(({ after }) => after))];
     stopped = step.outcomes.some(({ status }) => status === 'error');
     if (stopped) break;
   }
 
   const result = { inputs, steps, output: stopped ? [] : rows, stopped };
-  return { ...result, issues: findIssues(round, result, types, shipment.expected) };
+  return { ...result, issues: findIssues(level, round, result, types, shipment.expected) };
 }
 
-/** The way of one crystal back to where it came from: its source, and what each step did to it. */
-export function trace(run: Omit<Run, 'issues'>, id: string): { input: number; source: Row; visits: { step: number; outcome: Outcome }[] } {
+/**
+ * The way of one crystal back to where it came from: its source, and what each step did to it.
+ * A group starts at the step that made it, and `parts` are the rows it was made of.
+ */
+export function trace(run: Omit<Run, 'issues'>, id: string): { input: number; source: Row; parts?: Row[]; visits: { step: number; outcome: Outcome }[] } {
   const visits: { step: number; outcome: Outcome }[] = [];
   let current = id;
   for (let step = run.steps.length - 1; step >= 0; step--) {
-    const outcome = run.steps[step].outcomes.find(({ after }) => after.id === current);
+    const { outcomes } = run.steps[step];
+    const outcome = outcomes.find(({ status, before, after }) => (status === 'merged' ? before : after).id === current);
+    const parts = outcomes.filter(({ status, after }) => status === 'merged' && after.id === current);
+    if (parts.length) return { input: 0, source: parts[0].after, parts: parts.map(({ before }) => before), visits };
     if (!outcome) continue;
     visits.unshift({ step, outcome });
     current = outcome.before.id;
@@ -219,13 +256,16 @@ function typesOf(columns: { name: string; type: ColumnType }[]): Types {
 }
 
 function toRows({ noun, nameColumn, columns }: Input, rows: Value[][], input: number): Row[] {
+  const seen: string[] = [];
   return rows.map((row) => {
     const values = Object.fromEntries(columns.map(({ name }, i) => [name, row[i]]));
     const label = String(values[nameColumn]);
+    const repeats = seen.filter((other) => other === label).length;
+    seen.push(label);
     return {
-      // Two mines can send the same order, so the later tables need their own ids.
-      id: input === 0 ? label : `${label}@${input}`,
-      name: `${noun} ${label}`,
+      // Two mines can send the same order, so the later tables need their own ids. One mine can also send it twice.
+      id: `${label}${repeats ? `#${repeats + 1}` : ''}${input ? `@${input}` : ''}`,
+      name: `${noun} ${label}${repeats ? ' (again)' : ''}`,
       tag: typeof values[nameColumn] === 'number' ? label : label[0],
       values,
     };
@@ -237,14 +277,44 @@ function work(station: Station, plot: number, rows: Row[], types: Types): Step {
   if (op.type === 'distinct') {
     const seen = new Set<string>();
     const outcomes = rows.map((row): Outcome => {
-      const content = JSON.stringify(Object.keys(types).map((column) => row.values[column]));
+      const content = JSON.stringify((op.on ?? Object.keys(types)).map((column) => row.values[column]));
       const repeat = seen.has(content);
       seen.add(content);
       return { status: repeat ? 'dropped' : 'passed', before: row, after: row };
     });
     return { plot, station, outcomes, types };
   }
+  if (op.type === 'aggregate') {
+    const groups = Map.groupBy(rows, ({ values }) => JSON.stringify(op.by.map((column) => values[column])));
+    const outcomes = new Map<Row, Outcome>(); // by row, to keep the order in which they arrive
+    for (const row of rows) outcomes.set(row, { status: 'merged', before: row, after: row });
+    for (const members of groups.values()) {
+      const keys = op.by.map((column) => members[0].values[column]);
+      const values = Object.fromEntries([
+        ...op.by.map((column, i) => [column, keys[i]]),
+        ...Object.entries(op.aggs).map(([name, expression]) => [name, aggregate(expression, members)]),
+      ]);
+      const group = { id: `group ${keys.join(', ')}`, name: keys.join(', '), tag: keys.map((key) => String(key)[0]).join(''), values };
+      for (const member of members) outcomes.get(member)!.after = group;
+    }
+    return { plot, station, outcomes: [...outcomes.values()], types: typesAfter(op, types) };
+  }
   if (op.type === 'union' || op.type === 'join') throw new Error(`"${station.id}" needs a second road`);
+  if (op.type === 'explode') {
+    const outcomes = rows.flatMap((row): Outcome[] => {
+      const list = row.values[op.column] as string[] | null;
+      const items: Value[] = list?.length ? list : op.outer ? [null] : [];
+      if (!items.length) return [{ status: 'dropped', before: row, after: row }];
+      const [name] = row.name.split(': ');
+      return items.map((item, i) => ({
+        status: i ? 'copied' : 'changed',
+        before: row,
+        // The plot is part of the id, because a list can be exploded twice.
+        after: { ...row, id: i ? `${row.id}*${plot + 1}.${i + 1}` : row.id, name: item === null ? name : `${name}: ${item}`, values: { ...row.values, [op.as]: item } },
+      }));
+    });
+    return { plot, station, outcomes, types: typesAfter(op, types) };
+  }
   const outcomes = rows.map((row) => workOnRow(op, row, types));
   if (outcomes.some(({ status }) => status === 'error')) {
     // Spark fails the whole write, so no row moves on.
@@ -253,7 +323,72 @@ function work(station: Station, plot: number, rows: Row[], types: Types): Step {
     }
     return { plot, station, outcomes, types };
   }
-  return { plot, station, outcomes, types: op.type === 'cast' ? { ...types, [op.column]: op.to } : types };
+  return { plot, station, outcomes, types: typesAfter(op, types) };
+}
+
+/** The function and the column of an aggregate such as "count(DISTINCT customer)". */
+function readAggregate(expression: string): { name: string; distinct: boolean; column: string } {
+  const [, name, distinct, column] = /^(\w+)\((DISTINCT )?(\*|\w+)\)$/.exec(expression)!;
+  return { name, distinct: Boolean(distinct), column };
+}
+
+function aggregate(expression: string, rows: Row[]): number | null {
+  const { name, distinct, column } = readAggregate(expression);
+  if (column === '*') return rows.length;
+  // Every aggregate of a column skips its NULLs.
+  const values = rows.map((row) => row.values[column]).filter((value) => value !== null);
+  // The estimate is exact on a handful of rows.
+  if (name === 'approx_count_distinct' || distinct) return new Set(values).size;
+  if (name === 'count') return values.length;
+  const sum = (values as number[]).reduce((total, value) => total + value, 0);
+  return !values.length ? null : name === 'avg' ? sum / values.length : sum;
+}
+
+/** What Spark would say about a station before it moves any row. */
+function planProblem({ name, op }: Station, types: Types): string | undefined {
+  if (op.type === 'distinct') {
+    const missing = op.on?.find((column) => !types[column]);
+    // Spark's own error code here is an internal one, so there is none to show.
+    return missing && `"${name}" compares the column ${missing}, which does not exist at that point.`;
+  }
+  if (op.type !== 'split' && op.type !== 'array_remove' && op.type !== 'explode' && op.type !== 'not_equal' && op.type !== 'fill_null') return undefined;
+  const type = types[op.column];
+  if (!type) return `UNRESOLVED_COLUMN: "${name}" needs the column ${op.column}, which does not exist at that point.`;
+  const needsList = op.type === 'array_remove' || op.type === 'explode';
+  if (needsList && type !== 'ARRAY<STRING>') return `DATATYPE_MISMATCH: "${name}" needs ${op.column} to be a list, but at that point it is still ${type}.`;
+  if (op.type === 'split' && type !== 'STRING') return `DATATYPE_MISMATCH: "${name}" needs ${op.column} to be text, but at that point it is ${type}.`;
+  return undefined;
+}
+
+function typesAfter(op: Op, types: Types): Types {
+  switch (op.type) {
+    case 'cast':
+      return { ...types, [op.column]: op.to };
+    case 'split':
+      return { ...types, [op.column]: 'ARRAY<STRING>' };
+    case 'explode':
+      return { ...types, [op.as]: 'STRING' };
+    case 'rename':
+      return renamed(types, op.column, op.to);
+    case 'drop_column':
+      return without(types, op.column);
+    case 'aggregate':
+      return Object.fromEntries([
+        ...op.by.map((column) => [column, types[column]]),
+        ...Object.entries(op.aggs).map(([name, expression]) => [name, readAggregate(expression).name === 'avg' ? 'DOUBLE' : 'BIGINT']),
+      ]);
+    default:
+      return types;
+  }
+}
+
+/** Keeps the order of the columns, as Spark does. */
+function renamed<T>(columns: Record<string, T>, from: string, to: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(columns).map(([name, value]) => [name === from ? to : name, value]));
+}
+
+function without<T>(columns: Record<string, T>, column: string): Record<string, T> {
+  return Object.fromEntries(Object.entries(columns).filter(([name]) => name !== column));
 }
 
 /** A gate: the rows on the road meet the rows of a side road. */
@@ -300,7 +435,7 @@ function meet(station: Station, plot: number, rows: Row[], types: Types, other: 
   return { plot, station, outcomes, types: { ...types, ...Object.fromEntries(op.take.map((column) => [column, other.types[column]])) } };
 }
 
-function workOnRow(op: Exclude<Op, { type: 'distinct' | 'union' | 'join' }>, row: Row, types: Types): Outcome {
+function workOnRow(op: Exclude<Op, { type: 'distinct' | 'aggregate' | 'union' | 'join' | 'explode' }>, row: Row, types: Types): Outcome {
   const keep: Outcome = { status: 'passed', before: row, after: row };
   const set = (column: string, value: Value): Outcome =>
     value === row.values[column]
@@ -322,7 +457,7 @@ function workOnRow(op: Exclude<Op, { type: 'distinct' | 'union' | 'join' }>, row
     case 'not_equal': {
       const value = row.values[op.column];
       // Comparing with NULL is never true, so a filter drops the row.
-      if (value === null) return { ...keep, status: 'dropped' };
+      if (value === null) return op.orNull ? keep : { ...keep, status: 'dropped' };
       // Against a number column, Spark converts the text to a number first.
       const other = typeof value === 'number' ? parse(op.value, 'DECIMAL(10,2)') : op.value;
       if (other === null) return { ...keep, status: 'error' };
@@ -331,6 +466,18 @@ function workOnRow(op: Exclude<Op, { type: 'distinct' | 'union' | 'join' }>, row
     case 'fill_null': {
       if (row.values[op.column] !== null) return keep;
       return set(op.column, types[op.column] === 'STRING' ? String(op.value) : op.value);
+    }
+    case 'rename':
+      return { status: 'changed', before: row, after: { ...row, values: renamed(row.values, op.column, op.to) } };
+    case 'drop_column':
+      return { status: 'changed', before: row, after: { ...row, values: without(row.values, op.column) } };
+    case 'split': {
+      const text = row.values[op.column] as string | null;
+      return set(op.column, text === null ? null : text.split(','));
+    }
+    case 'array_remove': {
+      const list = row.values[op.column] as string[] | null;
+      return list?.includes(op.value) ? set(op.column, list.filter((item) => item !== op.value)) : keep;
     }
   }
 }
@@ -341,10 +488,11 @@ function parse(text: string, type: ColumnType): Value {
   return /^\s*[+-]?\d+(\.\d+)?\s*$/.test(text) ? Number(Number(text).toFixed(2)) : null;
 }
 
-/** Compares what reached silver with what should have, and finds the station behind each difference. */
-function findIssues(round: Round, result: Omit<Run, 'issues'>, types: Types, expected: Value[][]): Issue[] {
+/** Compares what reached the store with what should have, and finds the station behind each difference. */
+function findIssues(level: Level, round: Round, result: Omit<Run, 'issues'>, types: Types, expected: Value[][]): Issue[] {
   const { steps, output, stopped } = result;
   const gate = steps.length;
+  const store = storeName(level);
 
   if (stopped) {
     const step = gate - 1;
@@ -358,7 +506,7 @@ function findIssues(round: Round, result: Omit<Run, 'issues'>, types: Types, exp
         step,
         row: before.id,
         rowName: before.name,
-        message: `CAST_INVALID_INPUT: "${station.name}" could not turn '${bad}' into a number, so the whole run stopped. No rows reached silver.`,
+        message: `CAST_INVALID_INPUT: "${station.name}" could not turn '${bad}' into a number, so the whole run stopped. No rows reached ${store.toLowerCase()}.`,
       },
     ];
   }
@@ -366,14 +514,30 @@ function findIssues(round: Round, result: Omit<Run, 'issues'>, types: Types, exp
   const issues: Issue[] = [];
   const add = (kind: Issue['kind'], step: number, row: Row, message: string) => issues.push({ kind, step, row: row.id, rowName: row.name, message });
 
-  for (const { name, type } of round.silver) {
-    if (types[name] !== type) {
-      issues.push({ kind: 'type', step: gate, message: `Silver expects ${name} as ${type}, but it is still ${types[name]}.` });
+  for (const { name, type } of round.store) {
+    if (!types[name]) {
+      issues.push({ kind: 'type', step: gate, message: `${store} expects a column ${name}, and it did not arrive.` });
+    } else if (types[name] !== type) {
+      issues.push({ kind: 'type', step: gate, message: `${store} expects ${name} as ${type}, but it is still ${types[name]}.` });
     }
   }
 
-  const key = round.silver[0].name;
-  const columns = round.silver.filter(({ name, type }) => types[name] === type).map(({ name }) => name);
+  const grouping = steps.find(({ station }) => station.op.type === 'aggregate')?.station;
+  for (const name of Object.keys(types)) {
+    if (round.store.some((column) => column.name === name)) continue;
+    const message =
+      grouping?.op.type === 'aggregate' && grouping.op.by.includes(name)
+        ? `${store} wants one row per ${round.store[0].name}, but "${grouping.name}" made one per ${grouping.op.by.join(' and ')}.`
+        : `${store} has no column ${name}, but it is still there.`;
+    issues.push({ kind: 'type', step: gate, message });
+  }
+  if (grouping) return issues.length ? issues : findGroupIssues(level, round, result, expected);
+  // Without all of the store's columns there is nothing to compare the rows by.
+  if (round.store.some(({ name }) => !types[name])) return issues;
+  if (steps.some(({ station }) => station.op.type === 'explode')) return [...findItemIssues(round, result, expected), ...issues];
+
+  const key = round.store[0].name;
+  const columns = round.store.filter(({ name, type }) => types[name] === type).map(({ name }) => name);
 
   /** The last step that changed this value, or undefined when it is as the mine sent it. */
   const lastChange = (id: string, column: string): number | undefined =>
@@ -381,7 +545,7 @@ function findIssues(round: Round, result: Omit<Run, 'issues'>, types: Types, exp
 
   const expectedKeys = new Set(expected.map(([value]) => value));
   for (const values of expected) {
-    const wanted = Object.fromEntries(round.silver.map(({ name }, i) => [name, values[i]]));
+    const wanted = Object.fromEntries(round.store.map(({ name }, i) => [name, values[i]]));
     const arrived = output.filter((row) => row.values[key] === wanted[key]);
     if (!arrived.length) {
       const step = steps.findIndex(({ outcomes }) => outcomes.some(({ status, before }) => status === 'dropped' && before.values[key] === wanted[key]));
@@ -411,7 +575,7 @@ function findIssues(round: Round, result: Omit<Run, 'issues'>, types: Types, exp
     }
   }
 
-  const required = round.silver.filter((column) => column.required).map(({ name }) => name);
+  const required = round.store.filter((column) => column.required).map(({ name }) => name);
   for (const row of output) {
     if (expectedKeys.has(row.values[key])) continue;
     const { id } = row;
@@ -436,8 +600,104 @@ function findIssues(round: Round, result: Omit<Run, 'issues'>, types: Types, exp
       );
       add('invented', step < 0 ? gate : step, row, `Orders with no real ${changed} arrived with an invented ${changed} of ${row.values[changed]}.`);
     } else {
-      add('unexpected', gate, row, 'These orders should not have reached silver.');
+      add('unexpected', gate, row, `These orders should not have reached ${store.toLowerCase()}.`);
     }
+  }
+  return issues.sort((a, b) => a.step - b.step);
+}
+
+/** After an aggregation, a wrong value comes from the rows behind it: some were repeated, lost or filled in, or the function counts them differently. */
+function findGroupIssues(level: Level, round: Round, { inputs, steps, output }: Omit<Run, 'issues'>, expected: Value[][]): Issue[] {
+  const issues: Issue[] = [];
+  const add = (kind: Issue['kind'], step: number, row: Row, message: string) => issues.push({ kind, step, row: row.id, rowName: row.name, message });
+  const store = storeName(level);
+  const key = round.store[0].name;
+  const identity = round.inputs[0].nameColumn;
+  const at = steps.findIndex(({ station }) => station.op.type === 'aggregate');
+  const { station, outcomes } = steps[at];
+  const { aggs } = station.op as Extract<Op, { type: 'aggregate' }>;
+
+  for (const row of output) {
+    if (!expected.some(([value]) => value === row.values[key])) add('unexpected', steps.length, row, `${store} did not ask for these rows.`);
+  }
+  for (const values of expected) {
+    const group = output.find((row) => row.values[key] === values[0]);
+    if (!group) {
+      issues.push({ kind: 'lost', step: steps.length, message: `No row arrived for the ${key} ${values[0]}.` });
+      continue;
+    }
+    const wrong = round.store.filter(({ name }, i) => group.values[name] !== values[i]).map(({ name }) => name);
+    if (!wrong.length) continue;
+
+    const members = outcomes.filter(({ after }) => after.id === group.id).map(({ before }) => before);
+    const found = issues.length;
+    for (const [i, member] of members.entries()) {
+      if (members.findIndex((other) => other.values[identity] === member.values[identity]) < i) {
+        add('repeated', at, member, `"${station.name}" counted these orders more than once, because they were delivered twice.`);
+      }
+      const step = steps.findIndex(({ station: { op }, outcomes }) => op.type === 'fill_null' && outcomes.some(({ status, before }) => status === 'changed' && before.id === member.id));
+      if (step >= 0) {
+        const { name, op } = steps[step].station as Station & { op: Extract<Op, { type: 'fill_null' }> };
+        add('invented', step, member, `"${name}" wrote ${op.value} where ${op.column} was empty, and the average counts that as a real value.`);
+      }
+    }
+    const gone = new Map<Value, Row>();
+    for (const source of inputs[0].rows) {
+      if (source.values[key] === values[0] && !members.some((member) => member.values[identity] === source.values[identity]) && !gone.has(source.values[identity])) gone.set(source.values[identity], source);
+    }
+    for (const { id } of gone.values()) {
+      const step = steps.findIndex(({ outcomes }) => outcomes.some(({ status, before }) => status === 'dropped' && before.id === id));
+      add('lost', step, steps[step].outcomes.find(({ before }) => before.id === id)!.before, `"${steps[step].station.name}" removed orders that ${store.toLowerCase()} still has to count.`);
+    }
+    if (issues.length === found) {
+      // The right rows were counted, so the function is the wrong one.
+      for (const name of wrong) {
+        const { column } = readAggregate(aggs[name]);
+        const tooMany = (group.values[name] as number) > (values[round.store.findIndex((other) => other.name === name)] as number);
+        add('changed', at, group, `${aggs[name]} ${tooMany ? `counts every row, even when the ${column} is the same` : `skips the rows where ${column} is NULL`}. That is not what ${name} means.`);
+      }
+    } else {
+      add('changed', at, group, `So ${wrong.join(' and ')} came out wrong.`);
+    }
+  }
+  return issues.sort((a, b) => a.step - b.step);
+}
+
+/** After an explode several rows share a key, so whole rows are compared. */
+function findItemIssues(round: Round, { steps, output }: Omit<Run, 'issues'>, expected: Value[][]): Issue[] {
+  const issues: Issue[] = [];
+  const add = (kind: Issue['kind'], step: number, row: Row, message: string) => issues.push({ kind, step, row: row.id, rowName: row.name, message });
+  const content = (values: Value[]) => JSON.stringify(values);
+  const wanted = expected.map(content);
+  const missing = [...wanted];
+  const sourceOf = ({ id }: Row) => id.split('*')[0];
+  const explodes = steps.flatMap(({ station }, i) => (station.op.type === 'explode' ? [i] : []));
+  const itemColumn = round.store.at(-1)!.name;
+  const extras = new Set<string>();
+
+  for (const row of output) {
+    const arrived = content(round.store.map(({ name }) => row.values[name]));
+    const place = missing.indexOf(arrived);
+    if (place >= 0) {
+      missing.splice(place, 1);
+      continue;
+    }
+    extras.add(sourceOf(row));
+    if (wanted.includes(arrived)) add('repeated', explodes.at(-1)!, row, `"${steps[explodes.at(-1)!].station.name}" opened the same list a second time, so items arrived more than once.`);
+    else add('unexpected', steps.length, row, `Silver does not want rows with the ${itemColumn} '${row.values[itemColumn]}'.`);
+  }
+
+  for (const source of new Set(expected.filter((values) => missing.includes(content(values))).map(([key]) => String(key)))) {
+    // An unwanted item that arrived in its place is already reported.
+    if (extras.has(source)) continue;
+    const step = steps.findLastIndex(({ outcomes }) => outcomes.some(({ status, before }) => status === 'dropped' && sourceOf(before) === source));
+    const { station, outcomes } = steps[step];
+    const { before } = outcomes.find((outcome) => outcome.status === 'dropped' && sourceOf(outcome.before) === source)!;
+    const { op } = station;
+    add('lost', step, before,
+      op.type === 'explode' ? `"${station.name}" made no row for crates with nothing in their list, so they are gone.`
+      : op.type === 'not_equal' && before.values[op.column] === null ? `"${station.name}" dropped crates with an empty ${op.column}, because comparing with NULL is never true.`
+      : `"${station.name}" dropped the last row these crates had.`);
   }
   return issues.sort((a, b) => a.step - b.step);
 }
@@ -453,7 +713,11 @@ function swapped({ before, after }: Outcome): string {
 export function show(value: Value | undefined, type: ColumnType): string {
   if (value === undefined) return '';
   if (value === null) return 'NULL';
-  return typeof value === 'number' && type === 'DECIMAL(10,2)' ? value.toFixed(2) : String(value);
+  if (Array.isArray(value)) return `[${value.join(', ')}]`;
+  if (typeof value !== 'number') return value;
+  // Two decimals are enough to read an average.
+  if (type === 'DOUBLE') return Number.isInteger(value) ? value.toFixed(1) : String(Number(value.toFixed(2)));
+  return type === 'DECIMAL(10,2)' ? value.toFixed(2) : String(value);
 }
 
 export interface CodeLine {
@@ -466,12 +730,18 @@ export function toCode(level: Level, round: Round, build: Build): CodeLine[] {
   const write = (variable: string) => ({ text: `${variable}.write.mode("overwrite").saveAsTable("${level.target}")` });
   const { inputs } = round;
   if (inputs.length === 1) {
+    const variable = storeName(level).toLowerCase();
     return [
-      { text: 'silver = (' },
+      { text: `${variable} = (` },
       { text: `    spark.read.table("${inputs[0].table}")` },
-      ...build.flatMap((id, plot) => (id === null ? [] : [{ text: `    ${methodFor(stationById(level, id).op)}`, plot }])),
+      ...build.flatMap((id, plot) => {
+        if (id === null) return [];
+        const { name, op } = stationById(level, id);
+        const code = isReady(level, id) ? methodFor(op) : `# "${name}" still needs its settings`;
+        return code.split('\n').map((line) => ({ text: `    ${line}`, plot }));
+      }),
       { text: ')' },
-      write('silver'),
+      write(variable),
     ];
   }
 
@@ -507,8 +777,10 @@ export function toCode(level: Level, round: Round, build: Build): CodeLine[] {
 
 /** The code of one station, without the names around it. */
 export function codeFor(op: Op): string {
-  // The wrapper around a cast is the same for every column, and it would push the part that matters off the card.
-  return op.type === 'cast' ? castFor(op) : methodFor(op);
+  // The wrapper around a new column would push the part that matters off the card.
+  if (op.type === 'cast') return castFor(op);
+  if (op.type === 'aggregate' && !Object.values(op.aggs).every(Boolean)) return '.groupBy(…).agg(…)';
+  return op.type === 'split' || op.type === 'array_remove' || op.type === 'explode' ? listFunctionFor(op) : methodFor(op);
 }
 
 function methodFor(op: Op): string {
@@ -518,16 +790,39 @@ function methodFor(op: Op): string {
     case 'drop_nulls':
       return op.column === undefined ? '.na.drop()' : `.filter("${op.column} IS NOT NULL")`;
     case 'not_equal':
-      return `.filter("${op.column} <> '${op.value}'")`;
+      return `.filter("${op.orNull ? `${op.column} IS NULL OR ` : ''}${op.column} <> '${op.value}'")`;
     case 'fill_null':
       return `.na.fill({"${op.column}": ${op.value}})`;
+    case 'rename':
+      return `.withColumnRenamed("${op.column}", "${op.to}")`;
+    case 'drop_column':
+      return `.drop("${op.column}")`;
+    case 'split':
+    case 'array_remove':
+      return `.withColumn("${op.column}", ${listFunctionFor(op)})`;
+    case 'explode':
+      return `.withColumn("${op.as}", ${listFunctionFor(op)})`;
     case 'distinct':
-      return '.distinct()';
+      return op.on ? `.dropDuplicates([${quoted(op.on)}])` : '.distinct()';
+    case 'aggregate': {
+      const columns = Object.entries(op.aggs).map(([name, expression]) => `expr("${expression} AS ${name}")`);
+      return `.groupBy(${quoted(op.by)}).agg(${columns.length > 1 ? `\n${columns.map((column) => `    ${column},\n`).join('')}` : columns[0]})`;
+    }
     case 'union':
       return op.byName ? '.unionByName(…)' : '.union(…)';
     case 'join':
       return '.join(…)';
   }
+}
+
+function quoted(names: string[]): string {
+  return names.map((name) => `"${name}"`).join(', ');
+}
+
+function listFunctionFor(op: Extract<Op, { type: 'split' | 'array_remove' | 'explode' }>): string {
+  if (op.type === 'split') return `split("${op.column}", ",")`;
+  if (op.type === 'array_remove') return `array_remove("${op.column}", "${op.value}")`;
+  return `${op.outer ? 'explode_outer' : 'explode'}("${op.column}")`;
 }
 
 function castFor({ column, to, strict }: Extract<Op, { type: 'cast' }>): string {

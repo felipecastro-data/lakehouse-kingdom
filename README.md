@@ -8,7 +8,7 @@ A medieval browser game for people studying for the Databricks Certified Data En
 
 There are no quizzes to click through. You drag stations onto the road, press Run and watch every row. When a row is lost or damaged, the game shows which one, and which station did it.
 
-> **Status:** early. The first two levels are playable, with art, animation and sound. The [roadmap](#roadmap) shows what comes next.
+> **Status:** early. The first four levels are playable, with a menu, art, animation and sound. The [roadmap](#roadmap) shows what comes next.
 
 ## Play it
 
@@ -65,6 +65,7 @@ TypeScript, [Vite](https://vite.dev) and [Phaser](https://phaser.io). It is a st
 | [`src/playback.ts`](src/playback.ts) | Works out where each crystal is at any moment of a recorded run |
 | [`src/checker.ts`](src/checker.ts) | Tries every possible pipeline |
 | [`src/BoardScene.ts`](src/BoardScene.ts) | Draws the board with Phaser |
+| [`src/progress.ts`](src/progress.ts) | Saves stars in the browser, or in a file |
 | [`src/sound.ts`](src/sound.ts) | Makes every sound in the browser, without audio files |
 | [`art/render.py`](art/render.py) | Renders the 3D models to 2D images with Blender |
 | [`src/game.ts`](src/game.ts) | The page around the board: building, run controls, data and code |
@@ -82,7 +83,9 @@ npm run build   # type-check and build the static site into dist/
 - [x] Marketplace level 1: clean bronze into silver
 - [x] Level 1's art, animation and sound
 - [x] Marketplace level 2: joins and unions, with stars, hints and a recap
-- [ ] Levels 3 and 4: columns and rows, deduplication and aggregation, with saved progress
+- [x] Start menu and instructions for every level
+- [x] Marketplace level 3: columns, rows and structures
+- [x] Marketplace level 4: deduplication and aggregation, and saved progress
 - [ ] Levels 5 to 7 and the boss: tuning, gold objects, data quality rules
 - [ ] Island map, and the same finish everywhere
 - [ ] Six more regions, one for each other section of the exam

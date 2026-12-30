@@ -27,7 +27,7 @@ function expectSamePoint(actual: Point, expected: Point) {
 
 describe('road', () => {
   it('fits on the board for every number of plots, with a straight leg between stops', () => {
-    for (const plots of [1, 2, 3, 4]) {
+    for (const plots of [1, 2, 3, 4, 5]) {
       const stops = roadStops(plots);
       expect(stops).toHaveLength(plots + 2);
       for (const { col, row } of stops) {

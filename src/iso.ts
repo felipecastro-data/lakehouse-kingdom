@@ -38,7 +38,7 @@ const LEG = 3;
 
 /**
  * The stops of a level: the mine, its plots and the silver gate.
- * The road zigzags so it crosses the screen from left to right, which leaves room for the names. Up to 4 plots fit.
+ * The road zigzags so it crosses the screen from left to right, which leaves room for the names. Up to 5 plots fit.
  */
 export function roadStops(plots: number): Tile[] {
   const legs = plots + 1;
