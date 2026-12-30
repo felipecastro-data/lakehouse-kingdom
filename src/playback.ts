@@ -1,7 +1,11 @@
 // Where every crystal is at one moment of a recorded run. The screen only draws the answer,
 // so pausing, stepping and jumping are just a different moment.
+import type { Counter } from './gold';
 import type { Row, Run } from './simulation';
 import type { Stage } from './tuning';
+
+/** How a crystal looks. Damage changes its shape as well as its color. */
+export type Look = 'whole' | 'broken' | 'lost' | 'wrong';
 
 export interface Crystal {
   row: Row;
@@ -17,6 +21,10 @@ export interface Crystal {
   pile: number;
   /** 1 when left out. */
   size?: number;
+  /** Set in a round with counters: the crystal lies at this input, and not on a road. */
+  source?: number;
+  /** Set in a round with counters, where a row can be right for one customer and wrong for another. */
+  look?: Look;
 }
 
 /** A place in the line of crystals on the road. */
@@ -32,11 +40,12 @@ interface Place {
 
 /** Moments of a run: 0 is before it starts, and each step ends on a whole number. The store is the last step. */
 export function lastMoment(run: Run): number {
-  return run.steps.length + (run.stopped ? 0 : 1);
+  return run.steps.length + (run.stopped || run.start ? 0 : 1);
 }
 
 export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[] {
   const time = Math.min(Math.max(moment, 0), lastMoment(run));
+  if (run.start) return countersAt(run, time);
   if (run.steps[0]?.stage) return blocksAt(run, time, gateStop);
   const done = Math.floor(time);
   const progress = smooth(time - done);
@@ -133,6 +142,46 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
     });
   }
   return order.flatMap((id) => out.get(id) ?? []);
+}
+
+/** A round with counters: the rows in silver, those that each counter holds, and those on their way between them. */
+function countersAt(run: Run, time: number): Crystal[] {
+  const done = Math.floor(time);
+  const part = time - done;
+  const before = done ? run.steps[done - 1].scene! : run.start!;
+  const now = part ? run.steps[done].scene! : before;
+  const size = 0.85;
+  const crystals = now.sources.flatMap((rows, source) => rows.map((row, pile): Crystal => ({ row, state: 'accepted', road: 0, distance: 0, lane: 0, pile, size, source, look: 'whole' })));
+
+  for (const [road, counter] of now.counters.entries()) {
+    const old = before.counters[road];
+    const goals = held(counter, road);
+    const there = new Map(held(old, road).map((item) => [item.row.id, item]));
+    // Mistakes only show once the answer is given.
+    const arriving = goals.filter(({ row, look }) => !there.has(row.id) && look !== 'lost');
+    for (const [pile, goal] of goals.entries()) {
+      const at = { road, lane: 0, pile, size };
+      const stays = there.get(goal.row.id);
+      if (stays) {
+        crystals.push({ ...at, ...stays, distance: 2 });
+      } else if (goal.look !== 'lost') {
+        const wait = arriving.indexOf(goal) / arriving.length / 3;
+        const progress = Math.min(1, Math.max(0, part * 1.4 - wait));
+        const { row } = goal;
+        crystals.push({ ...at, row, distance: 2 * smooth(progress), look: 'whole', state: progress < 1 ? 'moving' : goal.state });
+      }
+    }
+  }
+  return crystals;
+}
+
+/** What lies on a counter, with the rows that should have been there and the one that broke its refresh. */
+function held({ rows, wrong, missing, failedOn }: Counter, road: number): Pick<Required<Crystal>, 'row' | 'state' | 'look'>[] {
+  return [
+    ...rows.map((row) => ({ row, state: 'accepted' as const, look: wrong.has(row.id) ? ('wrong' as const) : ('whole' as const) })),
+    ...missing.map((row) => ({ row, state: 'accepted' as const, look: 'lost' as const })),
+    ...(failedOn ? [{ row: { ...failedOn, id: `${road} failed` }, state: 'error' as const, look: 'whole' as const }] : []),
+  ];
 }
 
 /** How often a block that does not fit goes out to the yard and back. */

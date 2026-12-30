@@ -1,4 +1,5 @@
 // The level checker: tries every possible build of a round and lists the ones that win.
+import { hasCounters } from './gold';
 import { type Build, type Level, type Round, choose, costOf, isReady, run, stationById } from './simulation';
 
 export interface Check {
@@ -12,7 +13,7 @@ export interface Check {
 }
 
 export function checkRound(level: Level, round: Round): Check {
-  const builds = round.road ? allSettings(level, round.start[0]!).map((id) => [id]) : round.inputs.length === 1 ? allBuilds(round.stations, round.start.length).flatMap((build) => withSettings(level, build)) : allGateBuilds(level, round);
+  const builds = hasCounters(round) ? withSettings(level, round.start) : round.road ? allSettings(level, round.start[0]!).map((id) => [id]) : round.inputs.length === 1 ? allBuilds(round.stations, round.start.length).flatMap((build) => withSettings(level, build)) : allGateBuilds(level, round);
   const isCorrect = (build: Build, shipment: number) => run(level, round, build, round.shipments[shipment]).issues.length === 0;
   const todayRight = builds.filter((build) => isCorrect(build, 0));
   const winners = todayRight.filter((build) => round.shipments.every((_, i) => isCorrect(build, i)));

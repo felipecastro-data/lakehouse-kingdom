@@ -1,5 +1,6 @@
 // Runs a pipeline on a shipment and records every step. Nothing here uses Phaser or the page.
 // It copies Spark's behaviour with ANSI mode on, the default from Databricks Runtime 17.
+import { type Gold, type Happens, type Scene, goldCode, goldRun, hasCounters } from './gold';
 import { type Load, type Stage, type Tuning, tunedRun, tuningCode } from './tuning';
 
 export type ColumnType = 'INT' | 'STRING' | 'BIGINT' | 'DECIMAL(10,2)' | 'DOUBLE' | 'ARRAY<STRING>';
@@ -39,7 +40,9 @@ export type Op =
   | { type: 'join'; as: string; how: JoinType; left: 'road' | 'side'; on: string[]; take: string[] }
   /** Only on the fixed road of a tuning round. */
   | { type: 'read' }
-  | Tuning;
+  | Tuning
+  /** Only behind a counter. */
+  | Gold;
 
 export type JoinType = 'inner' | 'left' | 'right' | 'full' | 'cross';
 
@@ -73,6 +76,8 @@ export interface Input {
   columns: { name: string; type: ColumnType }[];
   /** The building it comes from. */
   art: 'mine' | 'mine_south' | 'town';
+  /** The folder it is read from, when it is a set of files and not a table. */
+  path?: string;
   /** The plot where its road meets the main one. */
   gate?: number;
 }
@@ -91,6 +96,8 @@ export interface Shipment {
   expected: Value[][];
   /** Instead of rows, in a tuning round. */
   load?: Load;
+  /** What happens during this day, in a round with counters. The next day goes on where this one ended. */
+  day?: Happens[];
 }
 
 export interface Round {
@@ -151,12 +158,16 @@ export interface Step {
   types: Types;
   /** In a tuning round: how long the work took, and how it was shared out. */
   stage?: Stage;
+  /** In a round with counters: everything on the board after this event. */
+  scene?: Scene;
 }
 
 export interface Issue {
   kind: 'error' | 'type' | 'lost' | 'empty' | 'invented' | 'unexpected' | 'changed' | 'repeated' | 'no_order' | 'late' | 'slow' | 'refused_broadcast';
   /** The step that caused it. A number equal to `steps.length` means the store. */
   step: number;
+  /** The counter it is about. */
+  plot?: number;
   row?: string;
   rowName?: string;
   /** The same for every row with the same problem, so they can be listed together. */
@@ -173,6 +184,8 @@ export interface Run {
   refusedAt?: number;
   /** In the order they happened. No issues means the shipment is correct. */
   issues: Issue[];
+  /** In a round with counters: the board before the first event. */
+  start?: Scene;
 }
 
 /** The station on a plot, with the chosen settings filled in. */
@@ -215,6 +228,7 @@ export function run(level: Level, round: Round, build: Build, shipment: Shipment
   if (round.road && shipment.load && isReady(level, build[0])) {
     return tunedRun(stationById(level, build[0]!).op as Tuning, shipment.load, round.road.map((id) => stationById(level, id)));
   }
+  if (hasCounters(round)) return goldRun(round, build.map((id) => stationById(level, id!)), round.shipments.indexOf(shipment));
   const inputs = round.inputs.map((input, i) => ({ rows: toRows(input, shipment.rows[i], i), types: typesOf(input.columns), gate: input.gate }));
   // A station without its settings can't run yet, so everything waits at the start.
   if (!build.every((id) => isReady(level, id))) return { inputs, steps: [], output: [], stopped: false, issues: [] };
@@ -318,6 +332,7 @@ function work(station: Station, plot: number, rows: Row[], types: Types): Step {
   }
   if (op.type === 'union' || op.type === 'join') throw new Error(`"${station.id}" needs a second road`);
   if (op.type === 'read' || op.type === 'tune') throw new Error(`"${station.id}" only works in a tuning round`);
+  if (op.type === 'gold') throw new Error(`"${station.id}" only works behind a counter`);
   if (op.type === 'explode') {
     const outcomes = rows.flatMap((row): Outcome[] => {
       const list = row.values[op.column] as string[] | null;
@@ -453,7 +468,7 @@ function meet(station: Station, plot: number, rows: Row[], types: Types, other: 
   return { plot, station, outcomes, types: { ...types, ...Object.fromEntries(op.take.map((column) => [column, other.types[column]])) } };
 }
 
-function workOnRow(op: Exclude<Op, { type: 'distinct' | 'aggregate' | 'union' | 'join' | 'explode' | 'read' | 'tune' }>, row: Row, types: Types): Outcome {
+function workOnRow(op: Exclude<Op, { type: 'distinct' | 'aggregate' | 'union' | 'join' | 'explode' | 'read' | 'tune' | 'gold' }>, row: Row, types: Types): Outcome {
   const keep: Outcome = { status: 'passed', before: row, after: row };
   const set = (column: string, value: Value): Outcome =>
     value === row.values[column]
@@ -746,6 +761,7 @@ export interface CodeLine {
 /** The pipeline as PySpark, one line or block per station. */
 export function toCode(level: Level, round: Round, build: Build): CodeLine[] {
   if (round.road) return tuningCode(isReady(level, build[0]) ? (stationById(level, build[0]!).op as Tuning) : undefined, level.target, round.inputs.length > 1);
+  if (hasCounters(round)) return goldCode(level, build.map((id) => stationById(level, id!)));
   const write = (variable: string) => ({ text: `${variable}.write.mode("overwrite").saveAsTable("${level.target}")` });
   const { inputs } = round;
   if (inputs.length === 1) {
@@ -835,6 +851,8 @@ function methodFor(op: Op): string {
       return 'spark.read.table(…)';
     case 'tune':
       return 'spark.conf.set(…)';
+    case 'gold':
+      return 'CREATE …';
   }
 }
 

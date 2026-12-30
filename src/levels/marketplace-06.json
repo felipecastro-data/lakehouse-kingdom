@@ -1,0 +1,322 @@
+{
+  "id": "marketplace-06",
+  "region": "Marketplace",
+  "building": "town",
+  "title": "Gold objects",
+  "target": "gold.market",
+  "stations": [
+    {
+      "id": "guard_first",
+      "name": "Gate guard",
+      "cost": 0,
+      "op": {"type": "gold", "target": "gold.yard", "from": "silver.orders", "select": ["order_id", "ore"], "needs": "now"},
+      "settings": [
+        {
+          "name": "gold.yard",
+          "options": [
+            {"id": "view", "name": "view", "set": {"object": "view"}, "cost": 1},
+            {"id": "mv", "name": "materialized view", "set": {"object": "materialized view"}, "cost": 3}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "score_first",
+      "name": "Score board",
+      "cost": 0,
+      "op": {"type": "gold", "target": "gold.crates_per_ore", "from": "silver.orders", "select": ["ore"], "sum": "crates", "needs": "bell"},
+      "settings": [
+        {
+          "name": "gold.crates_per_ore",
+          "options": [
+            {"id": "view", "name": "view", "set": {"object": "view"}, "cost": 12},
+            {"id": "mv", "name": "materialized view", "set": {"object": "materialized view"}, "cost": 3}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "guard",
+      "name": "Gate guard",
+      "cost": 0,
+      "op": {"type": "gold", "target": "gold.yard", "from": "silver.orders", "select": ["order_id", "ore"], "needs": "now"},
+      "settings": [
+        {
+          "name": "gold.yard",
+          "options": [
+            {"id": "view", "name": "view", "set": {"object": "view"}, "cost": 1},
+            {"id": "mv", "name": "materialized view", "set": {"object": "materialized view"}, "cost": 3},
+            {"id": "st", "name": "streaming table", "set": {"object": "streaming table"}, "cost": 2},
+            {"id": "table", "name": "table", "set": {"object": "table"}, "cost": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "name": "Score board",
+      "cost": 0,
+      "op": {"type": "gold", "target": "gold.crates_per_ore", "from": "silver.orders", "select": ["ore"], "sum": "crates", "needs": "bell"},
+      "settings": [
+        {
+          "name": "gold.crates_per_ore",
+          "options": [
+            {"id": "view", "name": "view", "set": {"object": "view"}, "cost": 12},
+            {"id": "mv", "name": "materialized view", "set": {"object": "materialized view"}, "cost": 3},
+            {"id": "st", "name": "streaming table", "set": {"object": "streaming table"}, "cost": 2},
+            {"id": "table", "name": "table", "set": {"object": "table"}, "cost": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "name": "Royal auditor",
+      "cost": 0,
+      "op": {
+        "type": "gold",
+        "target": "gold.closed_book",
+        "from": "silver.orders",
+        "select": ["order_id", "crates"],
+        "where": {"column": "month", "value": "May"},
+        "needs": "opening"
+      },
+      "settings": [
+        {
+          "name": "gold.closed_book",
+          "options": [
+            {"id": "view", "name": "view", "set": {"object": "view"}, "cost": 1},
+            {"id": "mv", "name": "materialized view", "set": {"object": "materialized view"}, "cost": 3},
+            {"id": "st", "name": "streaming table", "set": {"object": "streaming table"}, "cost": 2},
+            {"id": "table", "name": "table", "set": {"object": "table"}, "cost": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "board",
+      "name": "Delivery board",
+      "cost": 0,
+      "op": {
+        "type": "gold",
+        "target": "gold.delivery_board",
+        "from": "silver.deliveries",
+        "select": ["delivery_id", "customer", "town"],
+        "join": {"table": "silver.customers", "on": "customer"},
+        "needs": "bell"
+      },
+      "settings": [
+        {
+          "name": "gold.delivery_board",
+          "options": [
+            {"id": "view", "name": "view", "set": {"object": "view"}, "cost": 8},
+            {"id": "mv", "name": "materialized view", "set": {"object": "materialized view"}, "cost": 3},
+            {"id": "st", "name": "streaming table", "set": {"object": "streaming table"}, "cost": 2},
+            {"id": "table", "name": "table", "set": {"object": "table"}, "cost": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "name": "Weighbridge log",
+      "cost": 0,
+      "op": {"type": "gold", "target": "gold.weigh_log", "from": "scrolls", "select": ["scroll", "crates"], "needs": "ever"},
+      "settings": [
+        {
+          "name": "gold.weigh_log",
+          "options": [
+            {"id": "view", "name": "view", "set": {"object": "view"}, "cost": 1},
+            {"id": "mv", "name": "materialized view", "set": {"object": "materialized view"}, "cost": 3},
+            {"id": "st", "name": "streaming table", "set": {"object": "streaming table"}, "cost": 2},
+            {"id": "table", "name": "table", "set": {"object": "table"}, "cost": 1}
+          ]
+        }
+      ]
+    }
+  ],
+  "rounds": [
+    {
+      "name": "Repair",
+      "intro": "Both customers read a materialized view. Press Run and compare what they get with what they need.",
+      "goals": ["Gate guard: every order, up to this second. Asks 5 times a day", "Score board: crates per ore, as of the last bell. Asks 60 times a day"],
+      "inputs": [
+        {
+          "table": "silver.orders",
+          "variable": "orders",
+          "name": "silver.orders",
+          "noun": "Order",
+          "nameColumn": "order_id",
+          "art": "mine",
+          "columns": [{"name": "order_id", "type": "INT"}, {"name": "month", "type": "STRING"}, {"name": "ore", "type": "STRING"}, {"name": "crates", "type": "INT"}]
+        }
+      ],
+      "start": ["guard_first:mv", "score_first:mv"],
+      "stations": [],
+      "store": [],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [[[1, "May", "iron", 10], [2, "May", "coal", 4], [3, "June", "iron", 6]]],
+          "expected": [],
+          "day": [
+            {"time": "8:00", "name": "The market opens. The objects are created", "open": true},
+            {"time": "9:30", "name": "Order 4 arrives", "add": {"silver.orders": [[4, "June", "tin", 5]]}},
+            {"time": "10:00", "name": "The bell rings. Stored results refresh", "bell": true},
+            {"time": "10:30", "name": "The score board asks", "ask": ["bell"]},
+            {"time": "10:40", "name": "Order 5 arrives", "add": {"silver.orders": [[5, "June", "coal", 7]]}},
+            {"time": "10:45", "name": "The gate guard asks", "ask": ["now"]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Build",
+      "intro": "Five customers, and nothing chosen yet. You can use an object more than once. Your objects stay in place for tomorrow, with everything they stored.",
+      "goals": [
+        "Gate guard: every order, up to this second. Asks 5 times a day",
+        "Score board: crates per ore, as of the last bell. Asks 60 times a day",
+        "Royal auditor: the orders of May, exactly as they were at today's opening. Asks 5 times a day",
+        "Delivery board: every delivery with the customer's current town, as of the last bell. Asks 40 times a day",
+        "Weighbridge log: every scroll ever received, as of the last bell. Asks 5 times a day",
+        "Tomorrow: order 2 is corrected from 4 to 9 crates, Mara moves from Ashford to Dunmoor, and the old scroll files are swept away"
+      ],
+      "inputs": [
+        {
+          "table": "silver.orders",
+          "variable": "orders",
+          "name": "silver.orders",
+          "noun": "Order",
+          "nameColumn": "order_id",
+          "art": "mine",
+          "columns": [{"name": "order_id", "type": "INT"}, {"name": "month", "type": "STRING"}, {"name": "ore", "type": "STRING"}, {"name": "crates", "type": "INT"}]
+        },
+        {
+          "table": "silver.deliveries",
+          "variable": "deliveries",
+          "name": "silver.deliveries",
+          "noun": "Delivery",
+          "nameColumn": "delivery_id",
+          "art": "mine_south",
+          "columns": [{"name": "delivery_id", "type": "INT"}, {"name": "customer", "type": "STRING"}]
+        },
+        {
+          "table": "scrolls",
+          "variable": "scrolls",
+          "name": "Scroll files",
+          "noun": "Scroll",
+          "nameColumn": "scroll",
+          "art": "town",
+          "path": "/Volumes/kingdom/landing/scrolls",
+          "columns": [{"name": "scroll", "type": "STRING"}, {"name": "crates", "type": "INT"}]
+        },
+        {
+          "table": "silver.customers",
+          "variable": "customers",
+          "name": "silver.customers",
+          "noun": "Customer",
+          "nameColumn": "customer",
+          "art": "town",
+          "columns": [{"name": "customer", "type": "STRING"}, {"name": "town", "type": "STRING"}]
+        }
+      ],
+      "start": ["guard", "score", "audit", "board", "log"],
+      "stations": [],
+      "budget": 10,
+      "hints": [
+        "Go through tomorrow's three events. Which counters read something that changed, and which of them should notice?",
+        "Who needs an answer newer than the last bell? Whose source forgets? Who needs an answer that never changes?",
+        "A view for the guard, materialized views for the two busy boards, a streaming table for the log and a table for the auditor."
+      ],
+      "store": [],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [
+            [[1, "May", "iron", 10], [2, "May", "coal", 4], [3, "June", "iron", 6]],
+            [[71, "Mara"], [72, "Odo"]],
+            [["A", 3], ["B", 5]],
+            [["Mara", "Ashford"], ["Odo", "Brim"]]
+          ],
+          "expected": [],
+          "day": [
+            {"time": "8:00", "name": "The market opens. The objects are created", "open": true},
+            {
+              "time": "9:30",
+              "name": "Order 4, delivery 73 and scroll C arrive",
+              "add": {"silver.orders": [[4, "June", "tin", 5]], "silver.deliveries": [[73, "Mara"]], "scrolls": [["C", 2]]}
+            },
+            {"time": "10:00", "name": "The bell rings. Stored results refresh", "bell": true},
+            {"time": "10:30", "name": "Everyone but the guard asks", "ask": ["bell"]},
+            {"time": "10:40", "name": "Order 5 arrives", "add": {"silver.orders": [[5, "June", "coal", 7]]}},
+            {"time": "10:45", "name": "The gate guard asks", "ask": ["now"]}
+          ]
+        },
+        {
+          "name": "Tomorrow",
+          "rows": [],
+          "expected": [],
+          "day": [
+            {
+              "time": "7:00",
+              "name": "Order 2 is corrected, Mara moves, and the old scrolls are swept away",
+              "update": [{"table": "silver.orders", "key": 2, "set": {"crates": 9}}, {"table": "silver.customers", "key": "Mara", "set": {"town": "Dunmoor"}}],
+              "sweep": ["scrolls"]
+            },
+            {
+              "time": "9:30",
+              "name": "Order 6, delivery 74 and scroll D arrive",
+              "add": {"silver.orders": [[6, "June", "iron", 3]], "silver.deliveries": [[74, "Odo"]], "scrolls": [["D", 4]]}
+            },
+            {"time": "10:00", "name": "The bell rings. Stored results refresh", "bell": true},
+            {"time": "10:30", "name": "Everyone but the guard asks", "ask": ["bell"]},
+            {"time": "10:40", "name": "Order 7 arrives", "add": {"silver.orders": [[7, "June", "salt", 8]]}},
+            {"time": "10:45", "name": "The gate guard asks", "ask": ["now"]}
+          ]
+        }
+      ]
+    }
+  ],
+  "briefing": {
+    "story": "Silver is clean, and the customers line up at the counters. Each of them wants something different from the same data, and the last clerk served everyone the same way.",
+    "learn": "Choose between a view, a materialized view, a streaming table and a table by what the reader needs.",
+    "tips": [
+      "There is no pipeline to build. Each customer has a counter, the query is given, and you choose the object behind it.",
+      "A view stores only the query. It runs again for every question, so crystals come from silver each time.",
+      "A materialized view stores the result, and works it out again when the bell rings.",
+      "A streaming table stores its result too, but at the bell it reads only the rows that are new.",
+      "A table is written once, at the opening. Nobody rebuilds it here, although a job could.",
+      "Click a name on the board to see its rows. The clock at the bottom left shows what is happening.",
+      "Credits are invented: a view costs 1 for every 5 questions a day, a materialized view 3, a streaming table 2 and a table 1. In reality, Databricks can reuse the result of a repeated question."
+    ]
+  },
+  "prediction": {
+    "question": "Take the objects that work within the budget. Now make the delivery board a streaming table, which joins silver.customers. What does it show tomorrow?",
+    "options": [
+      "Nothing new. Its refresh fails, because a customer was changed.",
+      "Every delivery with the right town.",
+      "Deliveries 71 and 73 with Mara's old town, and no error.",
+      "Only delivery 74."
+    ],
+    "answer": 2,
+    "explanation": "Only deliveries is read as a stream, so the change in customers does not stop it. Each delivery is joined once, when it arrives. A materialized view would have gone back to correct the town.",
+    "build": ["guard:view", "score:mv", "audit:table", "board:st", "log:st"]
+  },
+  "recap": {
+    "text": [
+      "A view stores only the query. It is always current, and every question pays for the work.",
+      "A materialized view stores the result. Each refresh brings it in line with the source, including changed and deleted rows. On serverless, Databricks refreshes only what changed when it can and finds it cheaper. The result is the same.",
+      "A streaming table handles each new row once, so it keeps what its source forgets. It does not go back when a joined table changes, and it fails when a row it already streamed is changed. A stream can skip those changes with skipChangeCommits, or apply them with AUTO CDC.",
+      "A table changes only when someone writes to it.",
+      "The log read files straight into gold to keep the level small. In a real lakehouse, a bronze streaming table would do that."
+    ],
+    "code": "CREATE VIEW gold.yard AS\nSELECT order_id, ore FROM silver.orders;\n\nCREATE MATERIALIZED VIEW gold.crates_per_ore\n  TRIGGER ON UPDATE\nAS SELECT ore, sum(crates) AS crates\nFROM silver.orders GROUP BY ore;\n\nCREATE OR REFRESH STREAMING TABLE gold.weigh_log\n  SCHEDULE EVERY 1 HOUR\nAS SELECT * FROM STREAM read_files(\n  '/Volumes/kingdom/landing/scrolls', format => 'json');\n\nCREATE TABLE gold.closed_book AS\nSELECT order_id, crates FROM silver.orders\nWHERE month = 'May';",
+    "docs": [
+      {"name": "Tables and views", "url": "https://docs.databricks.com/aws/en/data-engineering/tables-views"},
+      {"name": "When to use each one", "url": "https://docs.databricks.com/aws/en/ldp/concepts/index#when-to-use-views-mvs-and-sts"},
+      {"name": "Streaming tables", "url": "https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables"},
+      {"name": "Incremental refresh", "url": "https://docs.databricks.com/aws/en/ldp/incremental-refresh"}
+    ],
+    "exercise": "In Databricks Free Edition, create the four objects on a small table. Insert a row, update another, refresh the two that need it one after the other, and compare the four answers."
+  }
+}

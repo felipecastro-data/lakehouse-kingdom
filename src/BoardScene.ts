@@ -16,7 +16,8 @@ import {
   wheelZoom,
   worldToScreen,
 } from './iso';
-import type { Crystal } from './playback';
+import type { GoldObject } from './gold';
+import type { Crystal, Look } from './playback';
 import type { Input, Op, Row } from './simulation';
 import boardUrl from './assets/marketplace-board.webp';
 import spritesData from './assets/marketplace-sprites.json';
@@ -45,9 +46,6 @@ const HOP_GAP_MS = 80;
 const CLICK_DISTANCE = 5;
 /** How close a click must be to a crystal, in world units. */
 const CRYSTAL_REACH = 24;
-
-/** How a crystal looks. Damage changes its shape as well as its color. */
-export type Look = 'whole' | 'broken' | 'lost' | 'wrong';
 
 /** Something worth a sound, for the page to play. `order` counts crystals that arrive together. */
 export type Happening = 'worked' | 'broke' | 'dropped' | 'lost' | 'failed' | 'accepted' | 'refused';
@@ -96,6 +94,10 @@ export class BoardScene extends Phaser.Scene {
   private stops: Tile[] = [];
   /** The main road, then the side roads. */
   private roads: Tile[][] = [];
+  /** Where the stations stand. */
+  private plots: Tile[] = [];
+  /** In a round with counters, the building of every table. */
+  private sources: { art: Art; at: Tile }[] = [];
   private scenery: Phaser.GameObjects.GameObject[] = [];
   private buildings: Building[] = [];
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -188,21 +190,10 @@ export class BoardScene extends Phaser.Scene {
   /** Draws the road for a round, with the mine at one end and the store at the other. */
   setRoad(stops: Tile[], inputs: Input[]): void {
     const sides = inputs.slice(1).map(({ gate }) => [sideStart(stops[gate! + 1]), stops[gate! + 1]]);
-    this.roads = [stops, ...sides];
     this.stops = [...stops, ...sides.map(([start]) => start)];
-    for (const item of this.scenery) item.destroy();
-    for (const { body } of this.crystals.values()) body.destroy();
-    this.crystals.clear();
-    this.scenery = [
-      this.drawRoad(),
-      this.addArt('store', tileToWorld(stops.at(-1)!)),
-      ...inputs.map(({ art }, i) => this.addArt(art, tileToWorld(this.roads[i][0]))),
-    ];
-    for (const { image, smoke } of this.buildings) {
-      image.destroy();
-      smoke?.destroy();
-    }
-    this.buildings = [];
+    this.plots = stops.slice(1, -1);
+    this.sources = [];
+    this.layRoads([stops, ...sides], [{ art: 'store', at: stops.at(-1)! }, ...inputs.map(({ art }, i) => ({ art, at: i ? sides[i - 1][0] : stops[0] }))]);
     // Starts close enough to fill the screen with the road, and a little low to leave room for messages above it.
     const roadWidth = tileToWorld(stops.at(-1)!).x - tileToWorld(stops[0]).x;
     const scale = BOARD_SIZE.width / (roadWidth + 200);
@@ -216,6 +207,29 @@ export class BoardScene extends Phaser.Scene {
     );
   }
 
+  /** Draws a round with counters: the tables, and a road to each counter. Its stops are the tables, then the counters. */
+  setCounters(sources: Tile[], roads: Tile[][], inputs: Input[]): void {
+    this.plots = roads.map((road) => road.at(-1)!);
+    this.stops = [...sources, ...this.plots];
+    this.sources = sources.map((at, i) => ({ art: inputs[i].art, at }));
+    this.layRoads(roads, this.sources);
+    this.show({ center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 25 }, scale: 1 });
+  }
+
+  /** Clears the board, and draws new roads with the buildings that never change. */
+  private layRoads(roads: Tile[][], fixed: { art: Art; at: Tile }[]): void {
+    this.roads = roads;
+    for (const item of this.scenery) item.destroy();
+    for (const { body } of this.crystals.values()) body.destroy();
+    this.crystals.clear();
+    this.scenery = [this.drawRoad(), ...fixed.map(({ art, at }) => this.addArt(art, tileToWorld(at)))];
+    for (const { image, smoke } of this.buildings) {
+      image.destroy();
+      smoke?.destroy();
+    }
+    this.buildings = [];
+  }
+
   /** One operation per plot, or null for an empty plot. Only plots that changed are drawn again. */
   setBuildings(ops: (Op | null)[]): void {
     const isNewRoad = this.buildings.length === 0;
@@ -226,7 +240,7 @@ export class BoardScene extends Phaser.Scene {
       old?.image.destroy();
       old?.smoke?.destroy();
 
-      const at = tileToWorld(this.stops[i + 1]);
+      const at = tileToWorld(this.plots[i]);
       const image = this.addArt(art, at);
       const isForge = art === 'forge' || art === 'forge_strict';
       if (!isNewRoad && op && !this.calm) {
@@ -261,7 +275,7 @@ export class BoardScene extends Phaser.Scene {
       if (old?.row !== crystal.row) this.drawDots(sprite, crystal.row);
       if (playing && old) this.showChange(sprite, old, crystal, now);
       else if (!playing && old && (old.state !== crystal.state || old.distance !== crystal.distance)) sprite.hop = undefined;
-      else if (playing && !old && crystal.distance > 0.9) this.burst(0xbdf4ff, 7, target.x, target.y - 14);
+      else if (playing && !old && (crystal.distance > 0.9 || crystal.source !== undefined)) this.burst(0xbdf4ff, 7, target.x, target.y - 14);
       sprite.crystal = crystal;
 
       let { x, y } = target;
@@ -328,7 +342,12 @@ export class BoardScene extends Phaser.Scene {
     this.sparks.setParticleTint(color).explode(count, x, y);
   }
 
-  private crystalPoint({ state, road, distance, lane, pile, size = 1 }: Crystal): Point {
+  private crystalPoint({ state, road, distance, lane, pile, size = 1, source }: Crystal): Point {
+    if (this.sources.length && state !== 'moving') {
+      const { art, at } = source === undefined ? { art: this.buildings[road].art, at: this.plots[road] } : this.sources[source];
+      const { x, y } = tileToWorld(at);
+      return { x: x + ((pile % 5) - 2) * 36 * size, y: y - spritesData.frames[art].height + 4 - Math.floor(pile / 5) * 36 * size };
+    }
     const { x, y } = pointOnRoad(this.roads[road], distance);
     if (state === 'moving' || state === 'refused') {
       return { x, y: y + lane * 11 };
@@ -502,6 +521,9 @@ interface Building {
   smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
 }
 
+/** A lookout, a market stall that is filled again, a stall where two roads feed one, and a storehouse. */
+const COUNTER_ART: Record<GoldObject, Art> = { view: 'tower', 'materialized view': 'market', 'streaming table': 'join', table: 'distinct' };
+
 function artFor(op: Op | null): Art {
   switch (op?.type) {
     case undefined:
@@ -509,6 +531,8 @@ function artFor(op: Op | null): Art {
       return 'plot';
     case 'read':
       return 'forge';
+    case 'gold':
+      return op.object ? COUNTER_ART[op.object] : 'plot';
     case 'cast':
       return op.strict ? 'forge_strict' : 'forge';
     case 'drop_nulls':

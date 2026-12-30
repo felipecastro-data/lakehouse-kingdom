@@ -317,6 +317,10 @@ button.primary:hover {
   font-variant-numeric: tabular-nums;
 }
 
+#event {
+  max-width: 270px;
+}
+
 #clock.late,
 .report .bad {
   color: var(--bad);
@@ -638,6 +642,7 @@ tr.passed .status {
 
 .gate-card .cost {
   color: var(--gold);
+  white-space: nowrap;
 }
 
 .setting > div {
@@ -664,6 +669,55 @@ tr.passed .status {
 
 .setting button:last-child {
   border-radius: 0 6px 6px 0;
+}
+
+/* One column per counter, with its objects below each other, so the prices are easy to compare. */
+#gates.counters {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.counters .gate-card {
+  display: grid;
+  align-items: start;
+  padding: 6px 8px;
+}
+
+.counters .gate-card p {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.counters .setting > span {
+  display: none;
+}
+
+.counters .setting > div {
+  display: grid;
+}
+
+.counters .setting button {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin: -1px 0 0;
+  padding: 2px 8px;
+  text-align: left;
+  border-radius: 0;
+}
+
+.counters .setting button:first-child {
+  border-radius: 6px 6px 0 0;
+}
+
+.counters .setting button:last-child {
+  border-radius: 0 0 6px 6px;
+}
+
+.counters [aria-pressed='true'] .cost {
+  color: inherit;
 }
 
 .hints {
