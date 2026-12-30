@@ -3,7 +3,7 @@
 2D isometric medieval browser game that teaches the Databricks Certified Data Engineer Associate exam topics.
 Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before starting a phase or a level.
 
-**Current phase: 2. Phase 1 is approved. Level 1's art, sound and animation are published. Levels 2 to 4 are published, with stars, prediction, hints, recap, a start menu, instructions (`briefing` in each level file) and saved progress. The Marketplace path (`src/path.ts`), moved forward from Phase 4, is published. Levels 5 (tuning) and 6 (gold objects), Phase 3, are published. Level 7 (data quality rules) is being designed and is not built. The boss is not started. The island map, town and locked regions stay in Phase 4. Phase 2 ends in a decision point (brief, section 10).** Update this line when a phase is approved or finished.
+**Current phase: 2. Phase 1 is approved. Level 1's art, sound and animation are published. Levels 2 to 4 are published, with stars, prediction, hints, recap, a start menu, instructions (`briefing` in each level file) and saved progress. The Marketplace path (`src/path.ts`), moved forward from Phase 4, is published. Levels 5 (tuning), 6 (gold objects) and 7 (data quality rules), Phase 3, are published. The boss is being designed and waits for the owner's approval before it is built. The island map, town and locked regions stay in Phase 4. Phase 2 ends in a decision point (brief, section 10).** Update this line when a phase is approved or finished.
 
 ## How to work
 

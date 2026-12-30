@@ -5,6 +5,7 @@ import marketplace03 from './levels/marketplace-03.json';
 import marketplace04 from './levels/marketplace-04.json';
 import marketplace05 from './levels/marketplace-05.json';
 import marketplace06 from './levels/marketplace-06.json';
+import marketplace07 from './levels/marketplace-07.json';
 
 // TypeScript reads the JSON's words as plain text, not as station types. The level checker test covers the content.
 export const MARKETPLACE_01 = marketplace01 as unknown as Level;
@@ -13,10 +14,10 @@ export const MARKETPLACE_03 = marketplace03 as unknown as Level;
 export const MARKETPLACE_04 = marketplace04 as unknown as Level;
 export const MARKETPLACE_05 = marketplace05 as unknown as Level;
 export const MARKETPLACE_06 = marketplace06 as unknown as Level;
-export const LEVELS = [MARKETPLACE_01, MARKETPLACE_02, MARKETPLACE_03, MARKETPLACE_04, MARKETPLACE_05, MARKETPLACE_06];
+export const MARKETPLACE_07 = marketplace07 as unknown as Level;
+export const LEVELS = [MARKETPLACE_01, MARKETPLACE_02, MARKETPLACE_03, MARKETPLACE_04, MARKETPLACE_05, MARKETPLACE_06, MARKETPLACE_07];
 
 /** The rest of the region: on the path, but not built yet. The boss waits in the castle. */
 export const UPCOMING = [
-  { title: 'Data quality rules', building: 'plot' },
   { title: 'Boss: the full pipeline', building: 'store' },
 ];

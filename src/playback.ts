@@ -1,7 +1,7 @@
 // Where every crystal is at one moment of a recorded run. The screen only draws the answer,
 // so pausing, stepping and jumping are just a different moment.
 import type { Counter } from './gold';
-import type { Row, Run } from './simulation';
+import type { Row, Run, Step } from './simulation';
 import type { Stage } from './tuning';
 
 /** How a crystal looks. Damage changes its shape as well as its color. */
@@ -93,7 +93,7 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
         const at = failing ? Math.min(distance, stop) : start;
         out.set(before.id, { row: before, road: 0, distance: at, lane: laneOf(from), pile: 0, state: failing && reached ? 'error' : 'moving' });
       } else if (status === 'dropped' && reached) {
-        out.set(before.id, { row: before, road: 0, distance: stop, lane: 0, pile: nextInPile(stop), state: 'dropped' });
+        out.set(before.id, { row: before, road: 0, distance: stop, lane: 0, pile: nextInPile(stop), state: isShelf(step) ? 'accepted' : 'dropped' });
       } else if (index < done) {
         if (status !== 'used') arrivals.push([after.id, to]);
       } else if (reached ? status !== 'used' : status !== 'copied') {
@@ -246,9 +246,14 @@ function workOf({ tasks, cores, waves, broadcast }: Stage, block: number, blocks
   return [Math.floor(first / cores) / waves, (Math.floor(last / cores) + 1) / waves];
 }
 
-/** A wrong column type makes the store refuse the whole shipment. Other problems only affect their own row. */
+/** A wrong column type makes the store refuse the whole shipment. Other problems only affect their own row, and a wrong count none. */
 function isAccepted(run: Run, id: string): boolean {
-  return !run.issues.some(({ kind, row }) => kind === 'type' || row === id);
+  return !run.issues.some(({ kind, row }) => kind === 'type' || (row === id && kind !== 'count'));
+}
+
+/** Quarantined rows are kept, on top of the inspector's storehouse. */
+function isShelf({ station: { op } }: Step): boolean {
+  return op.type === 'expect' && op.action === 'quarantine';
 }
 
 /** Crystals wait in line on the road after a stop, the first one furthest ahead. */

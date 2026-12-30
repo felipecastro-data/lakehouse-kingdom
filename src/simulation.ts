@@ -1,6 +1,7 @@
 // Runs a pipeline on a shipment and records every step. Nothing here uses Phaser or the page.
 // It copies Spark's behaviour with ANSI mode on, the default from Databricks Runtime 17.
 import { type Gold, type Happens, type Scene, goldCode, goldRun, hasCounters } from './gold';
+import { type Expect, hasRules, qualityCode, qualityRun } from './quality';
 import { type Load, type Stage, type Tuning, tunedRun, tuningCode } from './tuning';
 
 export type ColumnType = 'INT' | 'STRING' | 'BIGINT' | 'DECIMAL(10,2)' | 'DOUBLE' | 'ARRAY<STRING>';
@@ -42,7 +43,9 @@ export type Op =
   | { type: 'read' }
   | Tuning
   /** Only behind a counter. */
-  | Gold;
+  | Gold
+  /** Only at the gate of a round with rules. */
+  | Expect;
 
 export type JoinType = 'inner' | 'left' | 'right' | 'full' | 'cross';
 
@@ -98,6 +101,10 @@ export interface Shipment {
   load?: Load;
   /** What happens during this day, in a round with counters. The next day goes on where this one ended. */
   day?: Happens[];
+  /** In a round with rules: the keys of the rows that each rule has to report, or null when nobody asked. */
+  report?: (Value[] | null)[];
+  /** The right result of this shipment is a stopped update. */
+  stops?: boolean;
 }
 
 export interface Round {
@@ -139,9 +146,9 @@ export interface Level {
 export type Build = (string | null)[];
 
 /** `stopped` rows were fine, but another row's error ended the run. */
-export type Status = 'passed' | 'changed' | 'dropped' | 'error' | 'stopped' | 'copied' | 'used' | 'merged';
+export type Status = 'passed' | 'changed' | 'dropped' | 'error' | 'stopped' | 'copied' | 'used' | 'merged' | 'counted';
 
-/** `copied` rows are extra copies made here. `used` rows came in from the side, and only their values travel on. `merged` rows became part of the group in `after`. */
+/** `copied` rows are extra copies made here. `used` rows came in from the side, and only their values travel on. `merged` rows became part of the group in `after`. `counted` rows broke a rule and went on. */
 export interface Outcome {
   status: Status;
   /** The input it comes from, when it enters the road here. */
@@ -160,10 +167,12 @@ export interface Step {
   stage?: Stage;
   /** In a round with counters: everything on the board after this event. */
   scene?: Scene;
+  /** In a round with rules: every row that broke this one. */
+  broke?: Row[];
 }
 
 export interface Issue {
-  kind: 'error' | 'type' | 'lost' | 'empty' | 'invented' | 'unexpected' | 'changed' | 'repeated' | 'no_order' | 'late' | 'slow' | 'refused_broadcast';
+  kind: 'error' | 'type' | 'lost' | 'empty' | 'invented' | 'unexpected' | 'changed' | 'repeated' | 'no_order' | 'late' | 'slow' | 'refused_broadcast' | 'count';
   /** The step that caused it. A number equal to `steps.length` means the store. */
   step: number;
   /** The counter it is about. */
@@ -232,6 +241,7 @@ export function run(level: Level, round: Round, build: Build, shipment: Shipment
   const inputs = round.inputs.map((input, i) => ({ rows: toRows(input, shipment.rows[i], i), types: typesOf(input.columns), gate: input.gate }));
   // A station without its settings can't run yet, so everything waits at the start.
   if (!build.every((id) => isReady(level, id))) return { inputs, steps: [], output: [], stopped: false, issues: [] };
+  if (hasRules(round)) return qualityRun(round, build.map((id) => stationById(level, id!)), shipment, inputs);
 
   const steps: Step[] = [];
   let { rows, types } = inputs[0];
@@ -333,6 +343,7 @@ function work(station: Station, plot: number, rows: Row[], types: Types): Step {
   if (op.type === 'union' || op.type === 'join') throw new Error(`"${station.id}" needs a second road`);
   if (op.type === 'read' || op.type === 'tune') throw new Error(`"${station.id}" only works in a tuning round`);
   if (op.type === 'gold') throw new Error(`"${station.id}" only works behind a counter`);
+  if (op.type === 'expect') throw new Error(`"${station.id}" only works in a round with rules`);
   if (op.type === 'explode') {
     const outcomes = rows.flatMap((row): Outcome[] => {
       const list = row.values[op.column] as string[] | null;
@@ -468,7 +479,7 @@ function meet(station: Station, plot: number, rows: Row[], types: Types, other: 
   return { plot, station, outcomes, types: { ...types, ...Object.fromEntries(op.take.map((column) => [column, other.types[column]])) } };
 }
 
-function workOnRow(op: Exclude<Op, { type: 'distinct' | 'aggregate' | 'union' | 'join' | 'explode' | 'read' | 'tune' | 'gold' }>, row: Row, types: Types): Outcome {
+function workOnRow(op: Exclude<Op, { type: 'distinct' | 'aggregate' | 'union' | 'join' | 'explode' | 'read' | 'tune' | 'gold' | 'expect' }>, row: Row, types: Types): Outcome {
   const keep: Outcome = { status: 'passed', before: row, after: row };
   const set = (column: string, value: Value): Outcome =>
     value === row.values[column]
@@ -762,6 +773,7 @@ export interface CodeLine {
 export function toCode(level: Level, round: Round, build: Build): CodeLine[] {
   if (round.road) return tuningCode(isReady(level, build[0]) ? (stationById(level, build[0]!).op as Tuning) : undefined, level.target, round.inputs.length > 1);
   if (hasCounters(round)) return goldCode(level, build.map((id) => stationById(level, id!)));
+  if (hasRules(round)) return qualityCode(level, round, build.map((id) => stationById(level, id!)));
   const write = (variable: string) => ({ text: `${variable}.write.mode("overwrite").saveAsTable("${level.target}")` });
   const { inputs } = round;
   if (inputs.length === 1) {
@@ -853,6 +865,8 @@ function methodFor(op: Op): string {
       return 'spark.conf.set(…)';
     case 'gold':
       return 'CREATE …';
+    case 'expect':
+      return 'EXPECT (…)';
   }
 }
 

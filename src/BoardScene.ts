@@ -18,6 +18,7 @@ import {
 } from './iso';
 import type { GoldObject } from './gold';
 import type { Crystal, Look } from './playback';
+import type { Action } from './quality';
 import type { Input, Op, Row } from './simulation';
 import boardUrl from './assets/marketplace-board.webp';
 import spritesData from './assets/marketplace-sprites.json';
@@ -524,6 +525,9 @@ interface Building {
 /** A lookout, a market stall that is filled again, a stall where two roads feed one, and a storehouse. */
 const COUNTER_ART: Record<GoldObject, Art> = { view: 'tower', 'materialized view': 'market', 'streaming table': 'join', table: 'distinct' };
 
+/** Towers watch the road, the strict forge stops everything as it does for a cast, and the storehouse keeps rows. */
+const RULE_ART: Record<Action, Art> = { warn: 'tower', drop: 'tower_all', where: 'tower_word', fail: 'forge_strict', quarantine: 'distinct' };
+
 function artFor(op: Op | null): Art {
   switch (op?.type) {
     case undefined:
@@ -533,6 +537,8 @@ function artFor(op: Op | null): Art {
       return 'forge';
     case 'gold':
       return op.object ? COUNTER_ART[op.object] : 'plot';
+    case 'expect':
+      return op.action ? RULE_ART[op.action] : 'plot';
     case 'cast':
       return op.strict ? 'forge_strict' : 'forge';
     case 'drop_nulls':

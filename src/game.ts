@@ -6,6 +6,7 @@ import { roadStops, tileToWorld } from './iso';
 import { UPCOMING } from './levels';
 import { LEVEL_STOPS, roadPath } from './path';
 import { type Crystal, type Look, crystalsAt, lastMoment } from './playback';
+import { hasRules, ruleOf } from './quality';
 import { type Progress, STARS, type Stars, loadFromBrowser, readProgress, saveToBrowser, writeProgress } from './progress';
 import {
   type Build,
@@ -452,7 +453,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
   function lookOf({ row, state }: Crystal): Look {
     const issue = run.issues.find((candidate) => candidate.row === row.id);
-    if (state === 'dropped' && issue?.kind === 'lost') return 'lost';
+    if ((state === 'dropped' || state === 'accepted') && issue?.kind === 'lost') return 'lost'; // a quarantined row is kept, but silver still misses it
     if (issue && ['invented', 'changed', 'repeated', 'no_order'].includes(issue.kind) && moment >= issue.step + 1) return 'wrong';
     return round.store.some(({ name, required }) => required && row.values[name] === null) ? 'broken' : 'whole';
   }
@@ -474,6 +475,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     if (step === drawnStep) return;
     drawnStep = step;
     drawData();
+    if (hasRules(round)) element('data').prepend(...stewardReport());
     drawCode();
   }
 
@@ -545,6 +547,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
         if (id === null) return h('div', { class: 'stop empty', 'data-stop': String(plot + 1) }, h('span', { class: 'name' }, `Plot ${plot + 1 - round.inputs.filter(({ gate }) => gate! < plot).length}`));
         const { name } = stationById(level, id);
         if (round.road) return stop(plot + 1, name, 'gate');
+        if (hasRules(round)) return stop(plot + 1, `${name}${actionName(id) ? `: ${actionName(id)}` : ''}`, !isReady(level, id) ? 'gate unset' : finished && run.issues.some(({ step, kind }) => step === plot && kind !== 'unexpected') ? 'gate refused' : 'gate');
         if (inputAt(plot)) return stop(plot + 1, name, isReady(level, id) ? 'gate' : 'gate unset');
         const label = stop(
           plot + 1,
@@ -587,6 +590,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   function drawGates(): void {
     const waiting = round.stations.filter((id) => !isPlaced(id));
     element('gates').classList.toggle('counters', hasCounters(round));
+    element('gates').classList.toggle('rules', hasRules(round));
     element('gates').replaceChildren(
       ...[...build, ...waiting].flatMap((id, plot) => {
         if (id === null) return [];
@@ -685,7 +689,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     element('goal').replaceChildren(
       h('h2', {}, hasCounters(round) ? 'What the customers need' : `What ${lower(storeName(level))} needs`),
       h('ul', {}, ...round.goals.map((goal) => h('li', {}, goal))),
-      ...(round.road || hasCounters(round) ? [] : [table(
+      ...(round.road || hasCounters(round) || hasRules(round) ? [] : [table(
         types,
         round.shipments[0].expected.slice(0, 2).map((values) => ({
           cells: values.map((value, i) => show(value, round.store[i].type)),
@@ -743,7 +747,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
     const title = step ? `Rows after "${step.station.name}"` : `Rows at the ${lower(storeName(level))} store`;
     const types = (step ?? run.steps.at(-1))?.types ?? run.inputs[0].types;
-    const refused = new Set(run.issues.map(({ row }) => row));
+    const refused = new Set(run.issues.filter(({ kind }) => kind !== 'count').map(({ row }) => row));
     const refuseAll = run.issues.some(({ kind }) => kind === 'type');
 
     const rows: TableRow[] =
@@ -756,7 +760,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
               const old = cells(before, types)[i];
               return cell === old || old === '' ? cell : `${old} → ${cell}`;
             }),
-            status: STATUS_TEXT[status],
+            status: statusText(status, step.station),
             kind: status,
           }))
         : run.output.map((row) => {
@@ -888,6 +892,36 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     ];
   }
 
+  /** How many rows broke each rule so far, as the event log would show it. */
+  function stewardReport(): HTMLElement[] {
+    const head = ['Rule', 'Action', 'Broke the rule'].map((name) => h('th', { scope: 'col' }, name));
+    const isOver = run.stopped && moment === lastMoment(run);
+    return [
+      h('h2', {}, "The steward's report"),
+      h(
+        'table',
+        { class: 'report' },
+        h('thead', {}, h('tr', {}, ...head)),
+        h(
+          'tbody',
+          {},
+          ...build.map((id, plot) => {
+            const broke = moment >= plot + 1 ? run.steps.at(plot)?.broke : undefined;
+            const text = isOver ? 'not recorded' : !broke ? '–' : ruleOf(stationById(level, id!)).action === 'where' ? 'not measured' : `${broke.length} ${broke.length === 1 ? 'order' : 'orders'}`;
+            const bad = finished && run.issues.some(({ kind, step }) => kind === 'count' && step === plot);
+            return h('tr', {}, h('td', {}, stationById(level, id!).name), h('td', {}, actionName(id!) ?? '–'), h('td', { class: bad ? 'bad' : '' }, text));
+          }),
+        ),
+      ),
+    ];
+  }
+
+  /** The chosen action of a rule, as its button says. */
+  function actionName(id: string): string | undefined {
+    const { op, settings } = stationById(level, id);
+    return settings!.at(-1)!.options.find(({ set }) => op.type === 'expect' && set.action === op.action)?.name;
+  }
+
   /** What each stage did so far, and the earlier attempts to compare it with. */
   function drawReport(): void {
     const { load } = round.shipments[shipment];
@@ -977,12 +1011,12 @@ export function startGame(levels: Level[], scene: BoardScene): void {
         .map((column) => `${column}: ${column in before.values ? `${show(before.values[column], types[column])} → ` : ''}${show(after.values[column], step.types[column])}`);
       changes.push(...Object.keys(types).filter((column) => !(column in step.types)).map((column) => `${column} removed`));
       if (status === 'copied') changes.unshift(STATUS_TEXT.copied);
-      list.push(h('li', { class: status }, `${step.station.name}: `, h('code', {}, changes.join(', ') || STATUS_TEXT[status] || 'no change')));
+      list.push(h('li', { class: status }, `${step.station.name}: `, h('code', {}, changes.join(', ') || statusText(status, step.station) || 'no change')));
       types = step.types;
       gone = status === 'used' || status === 'dropped' || status === 'error' || status === 'stopped';
     }
     if (!gone && done > run.steps.length) {
-      const refused = run.issues.some(({ kind, row }) => kind === 'type' || row === id);
+      const refused = run.issues.some(({ kind, row }) => kind === 'type' || (row === id && kind !== 'count'));
       list.push(h('li', { class: refused ? 'error' : 'passed' }, `${storeName(level)} store: ${refused ? 'refused' : 'accepted'}`));
     }
     element('data').replaceChildren(
@@ -996,7 +1030,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     const counter = hasCounters(round) && inspected && 'stop' in inspected ? inspected.stop - round.inputs.length : undefined;
     const active = counter !== undefined ? counter : finished && run.refusedAt !== undefined ? run.refusedAt : moment > 0 ? run.steps[Math.ceil(moment) - 1]?.plot : undefined;
     element('code').replaceChildren(
-      h('h2', {}, hasCounters(round) ? 'Your objects in SQL' : `Your ${work()} in PySpark`),
+      h('h2', {}, hasCounters(round) ? 'Your objects in SQL' : hasRules(round) ? 'Your rules in SQL' : `Your ${work()} in PySpark`),
       h('pre', {}, ...toCode(level, round, build).map(({ text, plot }) => h('code', { class: plot !== undefined && plot === active ? 'active' : '' }, `${text}\n`))),
     );
   }
@@ -1022,7 +1056,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
     if (!finished) {
       banner.className = 'intro';
-      banner.replaceChildren(h('p', {}, message || (predicted === undefined && moment === 0 && !playing ? (shipment === 0 ? round.intro : hasCounters(round) ? 'The same objects, one day later. They still hold what they stored.' : `The same ${work()}, with tomorrow's shipment.`) : '')));
+      banner.replaceChildren(h('p', {}, message || (predicted === undefined && moment === 0 && !playing ? (shipment === 0 ? round.intro : hasCounters(round) ? 'The same objects, one day later. They still hold what they stored.' : `The same ${work()}, with ${lower(name)}'s shipment.`) : '')));
       return;
     }
 
@@ -1032,7 +1066,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       banner.replaceChildren(
         h('h2', {}, run.refusedAt !== undefined ? 'Spark refused this pipeline' : run.stopped ? 'The run stopped' : round.road ? `${name}'s shipment is late` : hasCounters(round) ? `${name}, not every answer is right` : `${name}'s shipment is not right yet`),
         ...(run.refusedAt !== undefined ? [h('p', {}, 'It checks every column before it starts, so no row moved.')] : []),
-        ...(shipment > 0 ? [h('p', {}, `${work() === 'pipeline' ? 'This' : 'These'} ${work()} worked today, but not tomorrow.`)] : []),
+        ...(shipment > 0 ? [h('p', {}, `${work() === 'pipeline' ? 'This' : 'These'} ${work()} worked ${shipment > 1 ? 'on the first two days, but not on the third' : 'today, but not tomorrow'}.`)] : []),
         h(
           'ul',
           {},
@@ -1058,10 +1092,11 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       ? 'Every customer got the right answer.'
       : load
       ? `The orders arrived after ${minutesOf(run.steps.map(({ stage }) => stage!)).toFixed(1)} minutes, before the deadline of ${load.deadline}.`
-      : `All ${run.output.length} expected rows reached ${lower(storeName(level))}, and nothing else did.`;
+      : `All ${run.output.length} expected rows reached ${lower(storeName(level))}, and nothing else did.${hasRules(round) ? ' The report is right too.' : ''}`;
+    const following = isLastShipment ? '' : lower(round.shipments[shipment + 1].name);
     const [title, text, action, next]: [string, string, string, () => void] = isLastShipment
       ? ['Repaired', arrived, `Go to round ${roundIndex + 2}`, () => openRound(roundIndex + 1)]
-      : [hasCounters(round) ? `${name}, every answer is right` : `${name}'s shipment is correct`, `${arrived} Now the same ${work()} ${work() === 'pipeline' ? 'meets' : 'meet'} tomorrow${hasCounters(round) ? '' : "'s shipment"}.`, hasCounters(round) ? 'Go to tomorrow' : "Run tomorrow's shipment", () => { openShipment(shipment + 1); playOrPause(); }];
+      : [hasCounters(round) ? `${name}, every answer is right` : `${name}'s shipment is correct`, `${arrived} Now the same ${work()} ${work() === 'pipeline' ? 'meets' : 'meet'} ${following}${hasCounters(round) ? '' : "'s shipment"}.`, hasCounters(round) ? 'Go to tomorrow' : `Run ${following}'s shipment`, () => { openShipment(shipment + 1); playOrPause(); }];
     banner.className = 'won';
     banner.replaceChildren(h('h2', {}, title), h('p', {}, text), h('button', { class: 'primary', 'data-key': 'next', onclick: next }, action));
   }
@@ -1079,7 +1114,8 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     banner.className = 'won';
     banner.replaceChildren(
       h('h2', {}, 'Level complete'),
-      h('p', {}, `Your ${work()} survived both ${hasCounters(round) ? 'days' : 'shipments'} for ${cost} credits, ${inBudget ? 'within the budget' : `over the budget of ${round.budget}. ${round.road ? 'Use fewer or smaller workers' : hasCounters(round) ? 'Find a counter that pays for the same work again and again' : 'Remove what it does not need'} to earn the second star`}.`),
+      ...(run.stopped ? [h('p', {}, `The update stopped at ${run.steps.at(-1)!.outcomes.find(({ status }) => status === 'error')!.before.name}, and ${lower(storeName(level))} kept what it had. This time that is the right result.`)] : []),
+      h('p', {}, `Your ${work()} survived ${round.shipments.length > 2 ? 'all three' : 'both'} ${hasCounters(round) ? 'days' : 'shipments'} for ${cost} credits, ${inBudget ? 'within the budget' : `over the budget of ${round.budget}. ${round.road ? 'Use fewer or smaller workers' : hasCounters(round) ? 'Find a counter that pays for the same work again and again' : hasRules(round) ? 'Find a rule that stores more than anyone asked for' : 'Remove what it does not need'} to earn the second star`}.`),
       h('button', { class: 'primary', 'data-key': 'predict', onclick: openPrediction }, answered || stars.predicted ? 'Predict again' : hintsShown ? 'Predict what one change does' : 'Predict for the third star'),
       ' ',
       h('button', { 'data-key': 'recap', onclick: openRecap }, 'Skip to the recap'),
@@ -1153,7 +1189,11 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   }
 }
 
-const STATUS_TEXT: Record<Status, string> = { passed: '', copied: 'extra row', used: 'matched here, or not needed', merged: 'became part of a group', changed: 'changed', dropped: 'dropped', error: 'failed here', stopped: 'stopped' };
+const STATUS_TEXT: Record<Status, string> = { passed: '', copied: 'extra row', used: 'matched here, or not needed', merged: 'became part of a group', changed: 'changed', dropped: 'dropped', error: 'failed here', stopped: 'stopped', counted: 'broke the rule, kept' };
+
+function statusText(status: Status, { op }: Station): string {
+  return status === 'dropped' && op.type === 'expect' && op.action === 'quarantine' ? 'quarantined' : STATUS_TEXT[status];
+}
 
 interface TableRow {
   id?: string;

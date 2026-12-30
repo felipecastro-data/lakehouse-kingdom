@@ -504,7 +504,7 @@ td.status {
   text-align: right;
 }
 
-tr.changed .status {
+tr:is(.changed, .counted) .status {
   color: var(--gold);
 }
 
@@ -718,6 +718,46 @@ tr.passed .status {
 
 .counters [aria-pressed='true'] .cost {
   color: inherit;
+}
+
+/* One column per rule: its conditions below each other, then its actions. */
+#gates.rules {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.rules .gate-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 6px 8px;
+}
+
+.rules .gate-card p {
+  display: flex;
+  justify-content: space-between;
+}
+
+.rules .setting > span {
+  display: none;
+}
+
+.rules .setting > div {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.rules .setting button {
+  margin: 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+
+.rules .setting:nth-last-child(2) button {
+  width: 100%;
+  font: 11px/1.5 var(--mono);
+  text-align: left;
 }
 
 .hints {

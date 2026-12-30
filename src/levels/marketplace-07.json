@@ -1,0 +1,350 @@
+{
+  "id": "marketplace-07",
+  "region": "Marketplace",
+  "building": "tower_all",
+  "title": "Data quality rules",
+  "target": "silver.orders",
+  "stations": [
+    {
+      "id": "customer",
+      "name": "Customer",
+      "cost": 1,
+      "op": {"type": "expect", "rule": "has_customer", "checks": [{"column": "customer", "is": "IS NOT NULL", "values": []}]},
+      "settings": [
+        {
+          "name": "Action",
+          "options": [
+            {"id": "warn", "name": "EXPECT", "set": {"action": "warn"}},
+            {"id": "drop", "name": "DROP ROW", "set": {"action": "drop"}},
+            {"id": "fail", "name": "FAIL UPDATE", "set": {"action": "fail"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "town",
+      "name": "Town",
+      "cost": 1,
+      "op": {"type": "expect", "rule": "has_town", "checks": [{"column": "town", "is": "IS NOT NULL", "values": []}]},
+      "settings": [
+        {
+          "name": "Action",
+          "options": [
+            {"id": "warn", "name": "EXPECT", "set": {"action": "warn"}},
+            {"id": "drop", "name": "DROP ROW", "set": {"action": "drop"}},
+            {"id": "fail", "name": "FAIL UPDATE", "set": {"action": "fail"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crates",
+      "name": "Crates",
+      "cost": 1,
+      "op": {"type": "expect", "rule": "has_crates"},
+      "settings": [
+        {
+          "name": "Condition",
+          "options": [
+            {"id": "none", "name": "crates <= 0", "set": {"checks": [{"column": "crates", "is": "<=", "values": [0]}]}},
+            {"id": "positive", "name": "crates > 0", "set": {"checks": [{"column": "crates", "is": ">", "values": [0]}]}},
+            {
+              "id": "range",
+              "name": "crates BETWEEN 1 AND 50",
+              "set": {"checks": [{"column": "crates", "is": "BETWEEN", "values": [1, 50]}]}
+            }
+          ]
+        },
+        {
+          "name": "Action",
+          "options": [
+            {"id": "warn", "name": "EXPECT", "set": {"action": "warn"}},
+            {"id": "drop", "name": "DROP ROW", "set": {"action": "drop"}},
+            {"id": "fail", "name": "FAIL UPDATE", "set": {"action": "fail"}},
+            {"id": "where", "name": "WHERE", "set": {"action": "where"}},
+            {"id": "quarantine", "name": "Quarantine", "set": {"action": "quarantine"}, "cost": 2}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "price",
+      "name": "Price",
+      "cost": 1,
+      "op": {"type": "expect", "rule": "has_price"},
+      "settings": [
+        {
+          "name": "Condition",
+          "options": [
+            {"id": "positive", "name": "price > 0", "set": {"checks": [{"column": "price", "is": ">", "values": [0]}]}},
+            {
+              "id": "bad",
+              "name": "price = 0 AND kind <> 'gift'",
+              "set": {
+                "checks": [{"column": "price", "is": "=", "values": [0]}, {"column": "kind", "is": "<>", "values": ["gift"]}],
+                "combine": "AND"
+              }
+            },
+            {
+              "id": "gift",
+              "name": "price > 0 OR kind = 'gift'",
+              "set": {
+                "checks": [{"column": "price", "is": ">", "values": [0]}, {"column": "kind", "is": "=", "values": ["gift"]}],
+                "combine": "OR"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Action",
+          "options": [
+            {"id": "warn", "name": "EXPECT", "set": {"action": "warn"}},
+            {"id": "drop", "name": "DROP ROW", "set": {"action": "drop"}},
+            {"id": "fail", "name": "FAIL UPDATE", "set": {"action": "fail"}},
+            {"id": "where", "name": "WHERE", "set": {"action": "where"}},
+            {"id": "quarantine", "name": "Quarantine", "set": {"action": "quarantine"}, "cost": 2}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ore",
+      "name": "Ore",
+      "cost": 1,
+      "op": {"type": "expect", "rule": "known_ore"},
+      "settings": [
+        {
+          "name": "Condition",
+          "options": [
+            {"id": "filled", "name": "ore IS NOT NULL", "set": {"checks": [{"column": "ore", "is": "IS NOT NULL", "values": []}]}},
+            {
+              "id": "known",
+              "name": "ore IN ('iron', 'coal', 'tin')",
+              "set": {"checks": [{"column": "ore", "is": "IN", "values": ["iron", "coal", "tin"]}]}
+            },
+            {
+              "id": "new",
+              "name": "ore NOT IN ('iron', 'coal', 'tin')",
+              "set": {"checks": [{"column": "ore", "is": "NOT IN", "values": ["iron", "coal", "tin"]}]}
+            }
+          ]
+        },
+        {
+          "name": "Action",
+          "options": [
+            {"id": "warn", "name": "EXPECT", "set": {"action": "warn"}},
+            {"id": "drop", "name": "DROP ROW", "set": {"action": "drop"}},
+            {"id": "fail", "name": "FAIL UPDATE", "set": {"action": "fail"}},
+            {"id": "where", "name": "WHERE", "set": {"action": "where"}},
+            {"id": "quarantine", "name": "Quarantine", "set": {"action": "quarantine"}, "cost": 2}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seal",
+      "name": "Seal",
+      "cost": 1,
+      "op": {"type": "expect", "rule": "crown_seal"},
+      "settings": [
+        {
+          "name": "Condition",
+          "options": [
+            {"id": "crown", "name": "seal = 'crown'", "set": {"checks": [{"column": "seal", "is": "=", "values": ["crown"]}]}},
+            {
+              "id": "filled",
+              "name": "seal IS NOT NULL",
+              "set": {"checks": [{"column": "seal", "is": "IS NOT NULL", "values": []}]}
+            },
+            {"id": "forged", "name": "seal <> 'crown'", "set": {"checks": [{"column": "seal", "is": "<>", "values": ["crown"]}]}}
+          ]
+        },
+        {
+          "name": "Action",
+          "options": [
+            {"id": "warn", "name": "EXPECT", "set": {"action": "warn"}},
+            {"id": "drop", "name": "DROP ROW", "set": {"action": "drop"}},
+            {"id": "fail", "name": "FAIL UPDATE", "set": {"action": "fail"}},
+            {"id": "where", "name": "WHERE", "set": {"action": "where"}},
+            {"id": "quarantine", "name": "Quarantine", "set": {"action": "quarantine"}, "cost": 2}
+          ]
+        }
+      ]
+    }
+  ],
+  "rounds": [
+    {
+      "name": "Repair",
+      "intro": "Four orders came in, and silver is still empty. Press Run to see which inspector is too strict.",
+      "goals": [
+        "An order without a customer can't be delivered to anyone. Keep it out, and report how many there were",
+        "An order without a town is still a good order, because the customer collects it. Report how many there were"
+      ],
+      "inputs": [
+        {
+          "table": "bronze.orders",
+          "variable": "orders",
+          "name": "Order yard",
+          "noun": "Order",
+          "nameColumn": "order_id",
+          "art": "mine",
+          "columns": [{"name": "order_id", "type": "INT"}, {"name": "customer", "type": "STRING"}, {"name": "town", "type": "STRING"}]
+        }
+      ],
+      "start": ["customer:fail", "town:fail"],
+      "stations": [],
+      "store": [
+        {"name": "order_id", "type": "INT", "required": true},
+        {"name": "customer", "type": "STRING", "required": false},
+        {"name": "town", "type": "STRING", "required": false}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [[[1, "Mara", "Ashford"], [2, null, "Brim"], [3, "Odo", null], [4, "Petra", "Ashford"]]],
+          "expected": [[1, "Mara", "Ashford"], [3, "Odo", null], [4, "Petra", "Ashford"]],
+          "report": [[2], [3]]
+        }
+      ]
+    },
+    {
+      "name": "Build",
+      "intro": "Now write the rules yourself. They must hold for three days, and the last two bring surprises.",
+      "goals": [
+        "An order needs at least one crate. The buyers must never see the others, and the steward wants to know how many there were",
+        "An order without a price (0.00) still ships, and the bill is settled later. The steward wants the number of unpriced orders. Gifts have no price, and that is fine",
+        "We trade iron, coal and tin. Merchants may bring a new ore at any time, and it is welcome. The steward wants to know how many orders had one",
+        "Every order carries the crown's seal. One forged seal means the cart was opened on the road, and nothing on it can be trusted until someone has looked"
+      ],
+      "inputs": [
+        {
+          "table": "bronze.orders",
+          "variable": "orders",
+          "name": "Order yard",
+          "noun": "Order",
+          "nameColumn": "order_id",
+          "art": "mine",
+          "columns": [
+            {"name": "order_id", "type": "INT"},
+            {"name": "ore", "type": "STRING"},
+            {"name": "kind", "type": "STRING"},
+            {"name": "crates", "type": "INT"},
+            {"name": "price", "type": "DECIMAL(10,2)"},
+            {"name": "seal", "type": "STRING"}
+          ]
+        }
+      ],
+      "start": ["crates", "price", "ore", "seal"],
+      "stations": [],
+      "budget": 4,
+      "hints": [
+        "Read each rule aloud as \"a good order has…\". Does it still make sense?",
+        "For each rule, ask what one bad row says about the others. Is it one bad order, a good order with something missing, or a bad cart?",
+        "Drop orders without crates, only count unpriced orders and new ores, and stop the update for a forged seal."
+      ],
+      "store": [
+        {"name": "order_id", "type": "INT", "required": true},
+        {"name": "ore", "type": "STRING", "required": false},
+        {"name": "kind", "type": "STRING", "required": false},
+        {"name": "crates", "type": "INT", "required": false},
+        {"name": "price", "type": "DECIMAL(10,2)", "required": false},
+        {"name": "seal", "type": "STRING", "required": false}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [
+            [
+              [501, "iron", "sale", 10, 12.5, "crown"],
+              [502, "coal", "sale", 0, 3, "crown"],
+              [503, "tin", "sale", 5, 0, "crown"],
+              [504, "coal", "sale", 8, 3, "crown"],
+              [505, "iron", "sale", 20, 12.5, "crown"]
+            ]
+          ],
+          "expected": [
+            [501, "iron", "sale", 10, 12.5, "crown"],
+            [503, "tin", "sale", 5, 0, "crown"],
+            [504, "coal", "sale", 8, 3, "crown"],
+            [505, "iron", "sale", 20, 12.5, "crown"]
+          ],
+          "report": [[502], [503], [], null]
+        },
+        {
+          "name": "Tomorrow",
+          "rows": [
+            [
+              [601, "iron", "sale", 80, 12.5, "crown"],
+              [602, "salt", "sale", 6, 4, "crown"],
+              [603, "tin", "gift", 3, 0, "crown"],
+              [604, "coal", "sale", -2, 3, "crown"],
+              [605, "coal", "sale", 4, 0, "crown"],
+              [606, "iron", "sale", 9, 12.5, "crown"]
+            ]
+          ],
+          "expected": [
+            [601, "iron", "sale", 80, 12.5, "crown"],
+            [602, "salt", "sale", 6, 4, "crown"],
+            [603, "tin", "gift", 3, 0, "crown"],
+            [605, "coal", "sale", 4, 0, "crown"],
+            [606, "iron", "sale", 9, 12.5, "crown"]
+          ],
+          "report": [[604], [605], [602], null]
+        },
+        {
+          "name": "The third day",
+          "rows": [
+            [
+              [701, "iron", "sale", 12, 12.5, "crown"],
+              [702, "coal", "sale", 7, 3, "fox"],
+              [703, "tin", "sale", 0, 7, "crown"],
+              [704, "iron", "sale", 4, 12.5, "crown"]
+            ]
+          ],
+          "expected": [],
+          "report": [null, null, null, null],
+          "stops": true
+        }
+      ]
+    }
+  ],
+  "briefing": {
+    "story": "Orders now go straight from the yard into silver, and the buyers complain about what they find there. The steward puts inspectors at the gate. Each one holds a single rule.",
+    "learn": "Write rules for good rows, and decide what one bad row deserves.",
+    "tips": [
+      "The inspectors stand on the road already. Choose what each one checks, and what happens to an order that breaks the rule.",
+      "EXPECT describes an order that is fine. DROP ROW and FAIL UPDATE are added to it with ON VIOLATION. WHERE filters in the query, without a rule. Quarantine keeps orders in a table of their own.",
+      "The orders enter silver together, after the last inspector. If the update is stopped, silver keeps what it had.",
+      "The steward's report shows how many orders broke each rule. It has to be right too.",
+      "The credits are invented. Quarantine costs more, because it stores the orders one more time."
+    ]
+  },
+  "prediction": {
+    "question": "Take the rules that work. Now change the seal rule from FAIL UPDATE to DROP ROW. What happens on the third day?",
+    "options": [
+      "The update still stops.",
+      "Orders 701 and 704 enter silver, and nothing raises an alarm.",
+      "Orders 701, 703 and 704 enter silver.",
+      "Nothing enters silver, but the run succeeds."
+    ],
+    "answer": 1,
+    "explanation": "DROP ROW judges one row at a time. It removes order 702, the crates rule removes 703, and the rest of the opened cart walks in. The run succeeds, so nobody looks.",
+    "build": ["crates:positive,drop", "price:gift,warn", "ore:known,warn", "seal:crown,drop"]
+  },
+  "recap": {
+    "text": [
+      "An expectation describes a good row. On its own it keeps the bad rows and counts them. DROP ROW removes and counts them. FAIL UPDATE rolls the update back, so nothing from that run is written.",
+      "In a triggered pipeline FAIL UPDATE stops only this flow, and the others go on. It records no counts, and someone has to fix the data or the pipeline before the next run.",
+      "An expectation sees one row at a time. To find duplicates or missing rows, count them in a separate validation table and put the expectation there.",
+      "Quarantine is a pattern, not an action: flag the rows, store them, and send the good and the bad ones different ways. It is worth it when someone will repair the rows.",
+      "In Python the three are @dp.expect, @dp.expect_or_drop and @dp.expect_or_fail. Outside pipelines, Delta tables have NOT NULL and CHECK constraints, which reject the whole write."
+    ],
+    "code": "CREATE OR REFRESH STREAMING TABLE silver.orders (\n  CONSTRAINT has_crates EXPECT (crates > 0) ON VIOLATION DROP ROW,\n  CONSTRAINT has_price  EXPECT (price > 0 OR kind = 'gift'),\n  CONSTRAINT known_ore  EXPECT (ore IN ('iron', 'coal', 'tin')),\n  CONSTRAINT crown_seal EXPECT (seal = 'crown') ON VIOLATION FAIL UPDATE\n) AS SELECT * FROM STREAM bronze.orders;",
+    "docs": [
+      {"name": "Expectations", "url": "https://docs.databricks.com/aws/en/ldp/expectations"},
+      {"name": "Advanced patterns", "url": "https://docs.databricks.com/aws/en/ldp/expectation-patterns"},
+      {"name": "Table constraints", "url": "https://docs.databricks.com/aws/en/tables/constraints"}
+    ],
+    "exercise": "In Databricks Free Edition, create this table in a pipeline from a few rows, run it, and look at its Expectations tab. Then add a forged seal and run it again."
+  }
+}

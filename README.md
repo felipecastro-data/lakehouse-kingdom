@@ -8,7 +8,7 @@ A medieval browser game for people studying for the Databricks Certified Data En
 
 There are no quizzes to click through. You drag stations onto the road, press Run and watch every row. When a row is lost or damaged, the game shows which one, and which station did it.
 
-> **Status:** early. The first six levels are playable, with a level path, art, animation and sound. The [roadmap](#roadmap) shows what comes next.
+> **Status:** early. The first seven levels are playable, with a level path, art, animation and sound. The [roadmap](#roadmap) shows what comes next.
 
 ## Play it
 
@@ -64,6 +64,7 @@ TypeScript, [Vite](https://vite.dev) and [Phaser](https://phaser.io). It is a st
 | [`src/simulation.ts`](src/simulation.ts) | Runs a pipeline, records every step and finds what went wrong where |
 | [`src/tuning.ts`](src/tuning.ts) | Works out how long a run takes with the chosen Spark settings |
 | [`src/gold.ts`](src/gold.ts) | Replays a day of new rows, refreshes and questions for views, materialized views, streaming tables and tables |
+| [`src/quality.ts`](src/quality.ts) | Checks rows against data quality rules that count, drop, quarantine or stop |
 | [`src/playback.ts`](src/playback.ts) | Works out where each crystal is at any moment of a recorded run |
 | [`src/checker.ts`](src/checker.ts) | Tries every possible pipeline |
 | [`src/BoardScene.ts`](src/BoardScene.ts) | Draws the board with Phaser |
@@ -90,7 +91,8 @@ npm run build   # type-check and build the static site into dist/
 - [x] Marketplace level 4: deduplication and aggregation, and saved progress
 - [x] Marketplace level 5: tuning, with a clock, workers and a time model
 - [x] Marketplace level 6: gold objects, with a counter per customer and a clock
-- [ ] Level 7 and the boss: data quality rules
+- [x] Marketplace level 7: data quality rules, with a report and a third day
+- [ ] The Marketplace boss: the full pipeline
 - [x] The Marketplace as a winding path of levels
 - [ ] Island map, and the same finish everywhere
 - [ ] Six more regions, one for each other section of the exam
