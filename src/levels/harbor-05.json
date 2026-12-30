@@ -201,7 +201,7 @@
       "A JDBC connection in Unity Catalog keeps the driver, the address and the password in one place, with permissions. An ODBC client in a notebook, such as pyodbc, reads on the driver alone, so it suits small tables.",
       "REST services work the same way in a notebook: read page by page, respect their limits, keep the token in a secret scope, and let a job start it. If a connector exists for the source, use that first."
     ],
-    "code": "(spark.read.format(\"jdbc\")\n  .option(\"dbtable\", \"deliveries\")\n  .option(\"password\", dbutils.secrets.get(\"mill\", \"password\"))\n  .option(\"partitionColumn\", \"delivery_id\")\n  .option(\"lowerBound\", 1)\n  .option(\"upperBound\", 8000000)\n  .option(\"numPartitions\", 8)\n  .load())",
+    "code": "(spark.read.format(\"jdbc\")\n  .option(\"url\", \"jdbc:db2://mill:50000/flour\")\n  .option(\"dbtable\", \"deliveries\")\n  .option(\"user\", \"reader\")\n  .option(\"password\", dbutils.secrets.get(\"mill\", \"password\"))\n  .option(\"partitionColumn\", \"delivery_id\")\n  .option(\"lowerBound\", 1)\n  .option(\"upperBound\", 8000000)\n  .option(\"numPartitions\", 8)\n  .load())",
     "docs": [{"name":"JDBC connection","url":"https://docs.databricks.com/aws/en/connect/jdbc-connection"}]
   }
 }

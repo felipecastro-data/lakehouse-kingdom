@@ -73,13 +73,13 @@
       "id": "sum",
       "name": "Task \"rank\"",
       "options": [
-        {"id":"workers","name":"16 workers","cost":12,"code":"num_workers: 16\n.groupBy(\"guild\").applyInPandas(top10, schema)"},
+        {"id":"workers","name":"16 workers","cost":12,"code":"# num_workers: 16\norders.groupBy(\"guild\").applyInPandas(top10, schema)"},
         {"id":"iron","name":"Ironworks apart","cost":1,"code":"iron = orders.filter(\"guild = 'Ironworks'\")..."},
         {
           "id": "salt",
           "name": "Salt the guild",
           "cost": 1,
-          "code": ".withColumn(\"salt\", (rand() * 64).cast(\"int\"))\n.groupBy(\"guild\", \"salt\").applyInPandas(top10, schema)\n.groupBy(\"guild\").applyInPandas(top10, schema)"
+          "code": "(orders\n  .withColumn(\"salt\", (rand() * 64).cast(\"int\"))\n  .groupBy(\"guild\", \"salt\").applyInPandas(top10, schema)\n  .groupBy(\"guild\").applyInPandas(top10, schema))"
         },
         {"id":"aqe","name":"AQE skew join on","code":"spark.sql.adaptive.skewJoin.enabled = true"}
       ]
@@ -247,7 +247,7 @@
     "Salt the guild, clustering by day with predictive optimization, write a table instead of collect, and warn when it is slow."
   ],
   "codeTitle": "The treatment",
-  "code": "-- table crown.silver.orders\n{layout}\n-- {care}\n\n# task \"rank\"\ndef top10(rows):\n  return rows.nlargest(10, \"price\")[schema.names]\n{sum}\n\n# task \"send\"\n{send}\n\n# job\n{warn}",
+  "code": "-- table crown.silver.orders\n{layout}\n-- {care}\n\n# task \"rank\"\nschema = orders.schema\ndef top10(rows):\n  return rows.nlargest(10, \"price\")[schema.names]\n{sum}\n\n# task \"send\"\n{send}\n\n# job\n{warn}",
   "prediction": {
     "question": "You treat the Ironworks apart instead of salting. What does the stage page show on the night of the feast?",
     "options": ["One slow task again, now with the bakers.","All tasks take about the same time.","Every task spills."],
@@ -261,7 +261,7 @@
       "One slow task is skew. All tasks slow and spilling is too little memory per partition. Many files read for a small question is a matter of layout. A driver out of memory is a collect.",
       "Treat the kind of problem, not today's name for it. Salting fits when partial results can be combined, such as a top ten or a sum."
     ],
-    "code": "Sign                                 First thought\nSlowest task far above the median    Skew: AQE for joins, salt for groupBy\nAll tasks spill                      More partitions, or auto\nBoth sides of a join shuffled        Broadcast the small one\nMost files read, few rows used       Clustering by the filter column\nDriver out of memory                 collect, toPandas, large broadcast",
+    "code": "Sign                      First thought\nOne task far slower       Skew: AQE (join), salt (groupBy)\nAll tasks spill           More partitions, or auto\nBoth join sides shuffled  Broadcast the small one\nMany files, few rows      Cluster by the filter\nDriver out of memory      collect, toPandas",
     "docs": [
       {"name":"Spark UI guide","url":"https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/"},
       {"name":"Liquid clustering","url":"https://docs.databricks.com/aws/en/delta/clustering"}

@@ -244,7 +244,8 @@
     "text": [
       "Start at the first task that says \"Failed\" in the graph. \"Upstream failed\" tasks never ran, and get well by themselves.",
       "\"Skipped\" means that a run was not started, for example because the last one was still busy. With queueing turned on, it waits as \"Queued\" instead. \"Timed Out\" means that it ran longer than its limit.",
-      "A run can be \"Succeeded with failures\" when a task failed but the last tasks were set to run anyway. Look at the tasks, not only at the run."
+      "A run can be \"Succeeded with failures\" when a task failed but the last tasks were set to run anyway. Look at the tasks, not only at the run.",
+      "To see how often a job fails, open its Runs tab. The matrix shows every task in the last runs. A task that is red again and again has a cause to find, and a repair won't cure it."
     ],
     "code": "max_concurrent_runs: 1\ntimeout_seconds: 14400\nhealth:\n  rules:\n    - metric: RUN_DURATION_SECONDS\n      op: GREATER_THAN\n      value: 9000\nemail_notifications:\n  on_failure: [watch@kingdom.example]\n  on_duration_warning_threshold_exceeded: [watch@kingdom.example]",
     "docs": [

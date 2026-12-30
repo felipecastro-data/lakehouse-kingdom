@@ -265,6 +265,7 @@
   "recap": {
     "text": [
       "A left join keeps every row of the left table and fills the gaps with NULL. If the key is not unique on the other side, the join multiplies rows.",
+      "A cross join pairs every row of one table with every row of the other: 1,000 rows and 1,000 rows become a million. Use it only when you want every combination.",
       "PySpark union matches columns by position and keeps duplicates, like SQL UNION ALL. Plain SQL UNION removes them. unionByName matches columns by name."
     ],
     "code": "orders = north.unionByName(south).distinct()\norders.join(customers, [\"town\", \"customer_no\"], \"left\")",

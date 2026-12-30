@@ -1,4 +1,4 @@
-// Every sound is made here with the browser's own synthesizer, so there are no audio files to load or credit.
+// Every sound of the game is made here with the browser's own synthesizer. Only the tutorial video has recorded sound.
 import type { Happening } from './BoardScene';
 import { playTunes } from './music';
 
@@ -61,6 +61,7 @@ const MUSIC_VOLUME = 0.2;
 let studio: Studio | undefined;
 let muted = false;
 let musicOn = true;
+let musicHeld = false;
 let tunesStarted = false;
 const lastPlayed = new Map<Sound, number>();
 
@@ -80,7 +81,17 @@ export function isMusicOn(): boolean {
 
 export function setMusicOn(value: boolean): void {
   musicOn = value;
-  studio?.music.gain.setTargetAtTime(value ? MUSIC_VOLUME : 0, studio.audio.currentTime, 0.15);
+  studio?.music.gain.setTargetAtTime(musicVolume(), studio.audio.currentTime, 0.15);
+}
+
+/** Silences the music while the tutorial plays, whatever the player's own choice is. */
+export function holdMusic(value: boolean): void {
+  musicHeld = value;
+  setMusicOn(musicOn);
+}
+
+function musicVolume(): number {
+  return musicOn && !musicHeld ? MUSIC_VOLUME : 0;
 }
 
 /** Starts the music, if it is on. Browsers only allow sound after a click or key press, so call this from one. */
@@ -114,7 +125,7 @@ function openStudio(): Studio {
       node.connect(new GainNode(audio, { gain: inHall })).connect(hall);
       return node;
     };
-    studio = { audio, effects: channel(1, 0.25), music: channel(MUSIC_VOLUME, 0.5) };
+    studio = { audio, effects: channel(1, 0.25), music: channel(musicVolume(), 0.5) };
     // No music from a tab that nobody looks at.
     document.addEventListener('visibilitychange', () => void (document.hidden ? audio.suspend() : audio.resume()));
   }

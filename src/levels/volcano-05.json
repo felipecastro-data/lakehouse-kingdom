@@ -67,7 +67,7 @@
       "name": "Crew 1 gets",
       "options": [
         {"id":"again","name":"The same again, every 5 min.","code":"node_type_id: r6id.32xlarge   # retry until it works"},
-        {"id":"other","name":"Another type, any zone","code":"node_type_id: r6id.8xlarge  # more of them\n  zone_id: auto"},
+        {"id":"other","name":"Another type, any zone","code":"node_type_id: r6id.8xlarge  # more of them\naws_attributes:\n  zone_id: auto"},
         {"id":"big","name":"A bigger machine","cost":3,"code":"node_type_id: r6id.metal"}
       ]
     },

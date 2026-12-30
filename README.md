@@ -18,7 +18,7 @@ In the other six regions you read the clues at each building, choose the setting
 
 ## Play it
 
-**[Play Lakehouse Kingdom](https://felipecastro-data.github.io/lakehouse-kingdom/)** in a desktop browser, with a mouse. It is free, and there is nothing to install. [How to play](docs/HOW_TO_PLAY.md) explains the rest.
+**[Play Lakehouse Kingdom](https://felipecastro-data.github.io/lakehouse-kingdom/)** in a desktop browser, with a mouse. It is free, and there is nothing to install. The map has a 2-minute video tutorial, and [How to play](docs/HOW_TO_PLAY.md) explains the rest.
 
 To run it on your own computer, you need [Node.js](https://nodejs.org) 24 and a desktop browser.
 

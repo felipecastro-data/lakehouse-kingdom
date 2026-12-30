@@ -6,7 +6,7 @@ You look after the data work of a medieval kingdom. The island has seven regions
 
 ## Start
 
-Open https://felipecastro-data.github.io/lakehouse-kingdom/ in a desktop browser. You start on the map of the island. **How to play** opens the short version of this page.
+Open https://felipecastro-data.github.io/lakehouse-kingdom/ in a desktop browser. You start on the map of the island. **How to play** opens the short version of this page, and **Watch the tutorial** shows a level of each kind being played, in 2 minutes.
 
 1. Click **Start with Town Keep 1**. Or click a region, and then a building on its path. Every level is open, and a floating crystal marks the next one.
 2. Read the short story, and press **To the board**.

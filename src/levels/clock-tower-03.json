@@ -74,7 +74,7 @@
       "id": "totals",
       "name": "Start the totals",
       "options": [
-        {"id":"clock","name":"Every night at 04:00","cost":1,"code":"schedule:\n    quartz_cron_expression: \"0 0 4 * * ?\"\n    timezone_id: UTC"},
+        {"id":"clock","name":"Every night at 04:00","cost":1,"code":"schedule:\n    quartz_cron_expression: \"0 0 4 * * ?\"\n    timezone_id: Europe/Paris"},
         {"id":"any","name":"Any table is updated","cost":1,"code":"trigger:\n    table_update:\n      table_names: [crown.silver.orders, crown.silver.customers]\n      condition: ANY_UPDATED\n      {wait}"},
         {"id":"all","name":"All tables are updated","cost":1,"code":"trigger:\n    table_update:\n      table_names: [crown.silver.orders, crown.silver.customers]\n      condition: ALL_UPDATED\n      {wait}"}
       ]

@@ -55,6 +55,7 @@
           <div class="actions">
             <span id="menu-play"></span>
             <button data-key="how-to">How to play</button>
+            <button data-key="tutorial">Watch the tutorial</button>
           </div>
         </div>
         <div>
@@ -117,7 +118,21 @@
         </section>
       </div>
       <p class="hint">Drag the ground to move the board, and scroll to zoom. Double-click the ground to see the whole level again. With the keyboard, use the arrow keys on a station to move it and Delete to remove it. The sound and the music have their own switches, on the map and below the board.</p>
-      <form method="dialog" class="actions"><button class="primary" autofocus>Got it</button></form>
+      <form method="dialog" class="actions">
+        <button class="primary" autofocus>Got it</button>
+        <button type="button" data-key="tutorial-help">Watch the tutorial (2 minutes)</button>
+      </form>
+    </dialog>
+    <dialog id="tutorial" aria-labelledby="tutorial-title">
+      <h2 id="tutorial-title">Tutorial</h2>
+      <!-- Loads only when somebody opens it. -->
+      <video src="/tutorial.mp4" width="1920" height="1080" controls playsinline preload="none">
+        <track kind="captions" src="/tutorial.vtt" srclang="en" label="English" />
+      </video>
+      <form method="dialog" class="actions">
+        <button class="primary">Close</button>
+        <span class="hint">2 minutes, with captions in the player's menu. Voice, music and sounds made with ElevenLabs.</span>
+      </form>
     </dialog>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <script type="module" src="/src/main.ts"></script>

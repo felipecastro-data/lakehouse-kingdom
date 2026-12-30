@@ -2,7 +2,7 @@
 import type { BoardScene } from './BoardScene';
 import { createCaseBoard } from './case-board';
 import { type Scene, counterRoads, goldOf, hasCounters } from './gold';
-import { isMusicOn, isMuted, play, setMusicOn, setMuted, startMusic } from './sound';
+import { holdMusic, isMusicOn, isMuted, play, setMusicOn, setMuted, startMusic } from './sound';
 import { type Tile, roadStops, tileToWorld } from './iso';
 import { isMedallion } from './medallion';
 import { type AnyLevel, REGIONS, type Region, isCase } from './levels';
@@ -146,6 +146,11 @@ export function startGame(scene: BoardScene): void {
     { passive: false },
   );
   document.querySelector('#menu [data-key=how-to]')!.addEventListener('click', openHelp);
+  for (const button of document.querySelectorAll('[data-key=tutorial], [data-key=tutorial-help]')) button.addEventListener('click', openTutorial);
+  element('tutorial').addEventListener('close', () => {
+    document.querySelector('video')!.pause();
+    holdMusic(false);
+  });
   element('export').addEventListener('click', exportProgress);
   element('import').addEventListener('click', () => element('import-file').click());
   element('import-file').addEventListener('change', importProgress);
@@ -286,6 +291,13 @@ export function startGame(scene: BoardScene): void {
     const help = element('help') as HTMLDialogElement;
     help.showModal();
     help.scrollTop = 0;
+  }
+
+  function openTutorial(): void {
+    (element('tutorial') as HTMLDialogElement).showModal();
+    holdMusic(true);
+    // If the browser refuses to start it, the player's own play button is there.
+    document.querySelector('video')!.play().catch(() => {});
   }
 
   /** What the level is about and what is new in it. */

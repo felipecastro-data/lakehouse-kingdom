@@ -73,8 +73,8 @@
       "id": "kind",
       "name": "The table is",
       "options": [
-        {"id":"managed","name":"Managed","code":";  -- managed: no LOCATION"},
-        {"id":"external","name":"External, at our own path","code":"LOCATION 's3://crown-archive/orders';"}
+        {"id":"managed","name":"Managed","code":"-- no LOCATION: a managed table"},
+        {"id":"external","name":"External, at our own path","code":"LOCATION 's3://crown-archive/orders'"}
       ]
     },
     {
@@ -199,7 +199,7 @@
     "Automatic clustering, a managed table, and predictive optimization."
   ],
   "codeTitle": "The archive in SQL",
-  "code": "CREATE TABLE crown.gold.orders (\n  order_id BIGINT, customer_id INT, ore STRING, day DATE)\n{layout}\n{kind}\n\n-- maintenance\n{care}",
+  "code": "CREATE TABLE crown.gold.orders (\n  order_id BIGINT, customer_id INT, ore STRING, day DATE)\n{kind}\n{layout};\n\n-- maintenance\n{care}",
   "prediction": {
     "question": "You cluster by customer_id yourself, instead of automatically. What happens when people start to ask about ores?",
     "options": ["The keys follow the questions.","The questions fail, because ore is not a key.","The questions work, but read almost everything."],

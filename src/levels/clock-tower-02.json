@@ -62,7 +62,7 @@
     {
       "id": "refine",
       "name": "Refine starts after",
-      "options": [{"id":"nothing","name":"Nothing","code":"depends_on: []"},{"id":"load","name":"Load files","code":"depends_on: [load_files]"}]
+      "options": [{"id":"nothing","name":"Nothing","code":"depends_on: []"},{"id":"load","name":"Load files","code":"depends_on: [{ task_key: load_files }]"}]
     },
     {
       "id": "refineas",
@@ -76,9 +76,9 @@
       "id": "totals",
       "name": "Totals start after",
       "options": [
-        {"id":"refine","name":"Refine","code":"depends_on: [refine]"},
-        {"id":"load","name":"Load files","code":"depends_on: [load_files]"},
-        {"id":"archive","name":"Archive copy","code":"depends_on: [archive]"}
+        {"id":"refine","name":"Refine","code":"depends_on: [{ task_key: refine }]"},
+        {"id":"load","name":"Load files","code":"depends_on: [{ task_key: load_files }]"},
+        {"id":"archive","name":"Archive copy","code":"depends_on: [{ task_key: archive }]"}
       ]
     },
     {
@@ -94,15 +94,15 @@
       "name": "Dashboard after totals",
       "options": [
         {"id":"open","name":"The king opens it","code":"# no task for the dashboard"},
-        {"id":"task","name":"Dashboard task","cost":1,"code":"dashboard_task: { dashboard_id, subscription }"}
+        {"id":"task","name":"Dashboard task","cost":1,"code":"depends_on: [{ task_key: totals }]\n    dashboard_task: { dashboard_id, subscription }"}
       ]
     },
     {
       "id": "archive",
       "name": "Archive starts after",
       "options": [
-        {"id":"load","name":"Load files","code":"depends_on: [load_files]"},
-        {"id":"king","name":"Refine and totals","code":"depends_on: [refine, totals]"}
+        {"id":"load","name":"Load files","code":"depends_on: [{ task_key: load_files }]"},
+        {"id":"king","name":"Refine and totals","code":"depends_on: [{ task_key: refine }, { task_key: totals }]"}
       ]
     }
   ],

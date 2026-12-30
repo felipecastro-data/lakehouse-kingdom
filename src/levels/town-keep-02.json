@@ -233,7 +233,8 @@
     "text": [
       "Serverless is the first choice for most work: it starts in seconds and you don't pay for idle machines. SQL warehouses are for SQL and dashboards.",
       "Use classic jobs compute when a job needs something that serverless lacks, such as the RDD API. It is created for one run and gone afterwards.",
-      "All-purpose compute is for people working together in notebooks. It costs more per hour than jobs compute, and people can change it under a running job."
+      "All-purpose compute is for people working together in notebooks. It costs more per hour than jobs compute, and people can change it under a running job.",
+      "The bill counts DBUs (Databricks units), a measure of processing per hour. A DBU has a different price for each kind of compute. With classic compute you also pay the cloud provider for the machines."
     ],
     "code": "# Many questions at once: more clusters (scale out)\n# One heavy question: a bigger size (scale up)\nwarehouse:\n  size: Small\n  min_num_clusters: 1\n  max_num_clusters: 4\n  auto_stop_mins: 10",
     "docs": [
