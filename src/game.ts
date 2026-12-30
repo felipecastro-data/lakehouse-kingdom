@@ -633,7 +633,7 @@ export function startGame(scene: BoardScene): void {
       h(
         'div',
         { class: `stop ${kind}`, 'data-stop': String(index) },
-        h('button', { class: 'name', 'data-key': `stop-${name}`, onclick: () => inspect(index) }, name),
+        h('button', { class: 'name', 'data-key': `stop-${name}`, onclick: () => inspect(index) }, ...(name.startsWith('silver.') ? [h('span', { class: 'schema' }, 'silver.'), name.slice(7)] : [name])),
         ...extra,
       );
     if (hasCounters(round)) {
@@ -642,7 +642,7 @@ export function startGame(scene: BoardScene): void {
         ...stationsOf(build).map((station, plot) => {
           const { object } = goldOf(station);
           const failed = finished && run.issues.some((issue) => issue.plot === plot);
-          return stop(round.inputs.length + plot, `${station.name}${object ? `: ${object}` : ''}`, !object ? 'gate unset' : failed ? 'gate refused' : 'gate');
+          return stop(round.inputs.length + plot, station.name, `counter ${!object ? 'gate unset' : failed ? 'gate refused' : 'gate'}`);
         }),
       );
       return placeLabels(scene);

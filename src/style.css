@@ -198,6 +198,30 @@ button.primary:hover {
   border-radius: 6px;
 }
 
+/* Beside its building, because the crystals of the next counter are below it. */
+.stop.counter .name {
+  top: 0;
+  left: calc(44px * var(--zoom));
+  translate: 0 -50%;
+}
+
+/* Nine names share the board, so they shrink with it. */
+#labels:has(.counter) .name {
+  padding: clamp(0px, 5px * var(--zoom) - 1px, 2px) 6px;
+  font-size: clamp(10px, 4px + 16px * var(--zoom), 12px);
+}
+
+/* A little to the left, away from the crystals of the front counters. */
+#labels:has(.counter) .end .name {
+  translate: -65% 0;
+}
+
+@media (max-width: 1150px), (max-height: 680px) {
+  #labels .schema {
+    display: none;
+  }
+}
+
 .stop.empty .name {
   color: var(--muted);
   border-style: dashed;
