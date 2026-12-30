@@ -76,8 +76,8 @@
       "id": "totals",
       "name": "Totals start after",
       "options": [
-        {"id":"load","name":"Load files","code":"depends_on: [load_files]"},
         {"id":"refine","name":"Refine","code":"depends_on: [refine]"},
+        {"id":"load","name":"Load files","code":"depends_on: [load_files]"},
         {"id":"archive","name":"Archive copy","code":"depends_on: [archive]"}
       ]
     },
@@ -85,8 +85,8 @@
       "id": "totalsas",
       "name": "Totals are a",
       "options": [
-        {"id":"sql","name":"SQL query task","cost":1,"code":"sql_task: { query, warehouse_id }"},
-        {"id":"notebook","name":"Notebook on a cluster","cost":3,"code":"notebook_task: { notebook_path: totals }"}
+        {"id":"notebook","name":"Notebook on a cluster","cost":3,"code":"notebook_task: { notebook_path: totals }"},
+        {"id":"sql","name":"SQL query task","cost":1,"code":"sql_task: { query, warehouse_id }"}
       ]
     },
     {

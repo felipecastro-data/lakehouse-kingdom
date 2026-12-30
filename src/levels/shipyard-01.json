@@ -73,8 +73,8 @@
       "id": "review",
       "name": "To main by",
       "options": [
-        {"id":"push","name":"Commit and push","code":"git push origin main"},
-        {"id":"pr","name":"A pull request","cost":1,"code":"git push origin ada/price-decimal\n# then open a pull request at the Git provider"}
+        {"id":"pr","name":"A pull request","cost":1,"code":"git push origin ada/price-decimal\n# then open a pull request at the Git provider"},
+        {"id":"push","name":"Commit and push","code":"git push origin main"}
       ]
     },
     {
@@ -191,11 +191,11 @@
   "prediction": {
     "question": "Everything is set up well, but Bo still updates production by pressing Pull. Ada's change is merged on Friday afternoon. What runs on Friday night?",
     "options": [
-      "The new version, because a merge updates all Git folders.",
       "The old version, until somebody pulls.",
+      "The new version, because a merge updates all Git folders.",
       "Nothing, because the folder is out of date."
     ],
-    "answer": 1,
+    "answer": 0,
     "explanation": "A Git folder doesn't follow its repository by itself. The night job runs what is in the folder, and doesn't warn you that it is old.",
     "choices": {"folder":"own","branch":"feature","review":"pr","prod":"person"}
   },

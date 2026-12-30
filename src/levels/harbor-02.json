@@ -59,20 +59,25 @@
       "id": "command",
       "name": "Load with",
       "options": [
-        {"id":"insert","name":"INSERT INTO","cost":1,"code":"INSERT INTO bronze.orders\nSELECT * FROM read_files('/Volumes/crown/harbor/orders')"},
-        {"id":"copy","name":"COPY INTO","cost":1,"code":"COPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'"},
+        {
+          "id": "insert",
+          "name": "INSERT INTO",
+          "cost": 1,
+          "code": "INSERT INTO bronze.orders\nSELECT * FROM read_files('/Volumes/crown/harbor/orders')\n-- and these options, as arguments of read_files:"
+        },
         {
           "id": "force",
           "name": "COPY INTO, force",
           "cost": 1,
           "code": "-- COPY_OPTIONS also has 'force' = 'true'\nCOPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'"
-        }
+        },
+        {"id":"copy","name":"COPY INTO","cost":1,"code":"COPY INTO bronze.orders\nFROM '/Volumes/crown/harbor/orders'"}
       ]
     },
     {
       "id": "files",
       "name": "Which files",
-      "options": [{"id":"all","name":"Everything in the folder","code":"-- no PATTERN"},{"id":"csv","name":"Only *.csv","code":"PATTERN = '*.csv'"}]
+      "options": [{"id":"csv","name":"Only *.csv","code":"PATTERN = '*.csv'"},{"id":"all","name":"Everything in the folder","code":"-- no PATTERN"}]
     },
     {
       "id": "header",
@@ -86,16 +91,16 @@
       "id": "merge",
       "name": "New columns",
       "options": [
-        {"id":"no","name":"Not allowed","code":"COPY_OPTIONS ('mergeSchema' = 'false')"},
-        {"id":"yes","name":"Add them to the table","code":"COPY_OPTIONS ('mergeSchema' = 'true')"}
+        {"id":"yes","name":"Add them to the table","code":"COPY_OPTIONS ('mergeSchema' = 'true')"},
+        {"id":"no","name":"Not allowed","code":"COPY_OPTIONS ('mergeSchema' = 'false')"}
       ]
     },
     {
       "id": "fix",
       "name": "A corrected file comes",
       "options": [
-        {"id":"same","name":"Under its old name","code":"-- corrections: tue-1.csv again"},
-        {"id":"new","name":"Under a new name","cost":1,"code":"-- corrections: tue-1-fixed.csv, then MERGE into silver"}
+        {"id":"new","name":"Under a new name","cost":1,"code":"-- corrections: tue-1-fixed.csv, then MERGE into silver"},
+        {"id":"same","name":"Under its old name","code":"-- corrections: tue-1.csv again"}
       ]
     }
   ],

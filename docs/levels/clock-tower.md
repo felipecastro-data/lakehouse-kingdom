@@ -22,7 +22,7 @@ Working with Lakeflow Jobs, 16% of the exam. These levels use the Case engine. *
 
 - **Learning goal:** Set up the three triggers of a job: scheduled, file arrival and table update, with their waiting times and time zone.
 - **Why guessing fails:** On a normal day in March a schedule in the local time zone and a fixed hour for the totals are right. The night the clocks change and a late team break them.
-- **Solution:** Tax report at 02:30: In UTC, at the same moment; Load a delivery: When a file arrives; After the last change: Wait 10 minutes; Start the totals: All tables are updated. It costs 3 of 6 credits.
+- **Solution:** Tax report at 02:30: In UTC, at 01:30; Load a delivery: When a file arrives; After the last change: Wait 10 minutes; Start the totals: All tables are updated. It costs 3 of 6 credits.
 - **Checker:** 1 of 54 choices win. 3 more only survive the first day.
 - **Sources:** [Triggers](https://docs.databricks.com/aws/en/jobs/triggers), [File arrival](https://docs.databricks.com/aws/en/jobs/file-arrival-triggers), [Table update](https://docs.databricks.com/aws/en/jobs/trigger-table-update)
 

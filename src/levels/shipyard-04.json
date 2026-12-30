@@ -62,21 +62,24 @@
       "name": "First",
       "options": [
         {"id":"nothing","name":"Start right away","code":""},
-        {"id":"validate","name":"bundle validate","cost":1,"code":"databricks bundle validate -t test"}
+        {"id":"validate","name":"bundle validate","cost":1,"code":"databricks bundle validate $TEST"}
       ]
     },
     {
       "id": "target",
       "name": "Every command has",
-      "options": [{"id":"none","name":"No target","code":"# no -t"},{"id":"flag","name":"-t test or -t prod","code":"# with -t test, then -t prod"}]
+      "options": [
+        {"id":"flag","name":"-t test or -t prod","code":"TEST=\"-t test\"\nPROD=\"-t prod\""},
+        {"id":"none","name":"No target","code":"TEST=\"\"\nPROD=\"\""}
+      ]
     },
     {
       "id": "try",
       "name": "After the deploy to test",
       "options": [
+        {"id":"run","name":"bundle run, wait for it","cost":2,"code":"databricks bundle run $TEST ore"},
         {"id":"nothing","name":"Go on to prod","code":"# go on"},
-        {"id":"run","name":"bundle run, wait for it","cost":2,"code":"databricks bundle run -t test ore"},
-        {"id":"summary","name":"bundle summary","code":"databricks bundle summary -t test"}
+        {"id":"summary","name":"bundle summary","code":"databricks bundle summary $TEST"}
       ]
     },
     {
@@ -96,7 +99,7 @@
     {
       "id": "fail",
       "name": "If a command fails",
-      "options": [{"id":"on","name":"Go on with the next one","code":"set +e"},{"id":"stop","name":"Stop","code":"set -e"}]
+      "options": [{"id":"stop","name":"Stop","code":"set -e"},{"id":"on","name":"Go on with the next one","code":"set +e"}]
     }
   ],
   "days": [
@@ -161,8 +164,8 @@
           "outcomes": [
             {
               "when": {"check":"nothing"},
-              "text": "The mistake shows up in the middle of the deployment.",
-              "problem": "validate reads all files and finds such mistakes in seconds, before anything is touched.",
+              "text": "The mistake shows up only when the machine wants to deploy.",
+              "problem": "validate reads all files and finds such mistakes in seconds, for example already on a pull request.",
               "rows": "V2!"
             },
             {
@@ -210,11 +213,11 @@
     "Validate first, always with -t, bundle run in test, a service principal from secrets, and stop at the first failure."
   ],
   "codeTitle": "The machine's script",
-  "code": "#!/bin/bash\n{fail}\n{login}\n\n{target}\n{check}\ndatabricks bundle deploy -t test\n{try}\ndatabricks bundle deploy -t prod",
+  "code": "#!/bin/bash\n{fail}\n{login}\n\n{target}\n{check}\ndatabricks bundle deploy $TEST\n{try}\ndatabricks bundle deploy $PROD",
   "prediction": {
     "question": "The script runs \"bundle summary\" in test, instead of \"bundle run\". A query divides by zero. Where does the mistake show up?",
-    "options": ["In test, because summary checks the job.","In prod.","In validate, because it reads the files."],
-    "answer": 1,
+    "options": ["In prod.","In test, because summary checks the job.","In validate, because it reads the files."],
+    "answer": 0,
     "explanation": "validate checks the shape of the files, and summary lists what is there. Neither of them runs the query. The first real run is the one in prod.",
     "choices": {"check":"validate","target":"flag","try":"summary","login":"sp","fail":"stop"}
   },

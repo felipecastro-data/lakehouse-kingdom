@@ -71,8 +71,8 @@
       "name": "Where the data lives",
       "options": [
         {"id":"copies","name":"Files, and copies in a warehouse","cost":4,"code":"-- two systems, with a copy every night"},
-        {"id":"delta","name":"One set of Delta tables","cost":2,"code":"CREATE TABLE ... USING DELTA"},
-        {"id":"private","name":"Every team keeps its own files","cost":1,"code":"-- one folder of files per team"}
+        {"id":"private","name":"Every team keeps its own files","cost":1,"code":"-- one folder of files per team"},
+        {"id":"delta","name":"One set of Delta tables","cost":2,"code":"CREATE TABLE ... USING DELTA"}
       ]
     },
     {
@@ -88,8 +88,8 @@
       "id": "mill",
       "name": "Read from the mill with",
       "options": [
-        {"id":"serverless","name":"Serverless jobs","cost":2,"code":"environment_key: default"},
         {"id":"jobs","name":"Classic jobs compute","cost":3,"code":"init_scripts: [install_mill_driver.sh]"},
+        {"id":"serverless","name":"Serverless jobs","cost":2,"code":"environment_key: default"},
         {"id":"sql","name":"SQL warehouse","cost":3,"code":"warehouse_id: reports"}
       ]
     },

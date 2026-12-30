@@ -278,7 +278,9 @@ export function startGame(scene: BoardScene): void {
   }
 
   function openHelp(): void {
-    (element('help') as HTMLDialogElement).showModal();
+    const help = element('help') as HTMLDialogElement;
+    help.showModal();
+    help.scrollTop = 0;
   }
 
   /** What the level is about and what is new in it. */
@@ -1117,7 +1119,7 @@ export function startGame(scene: BoardScene): void {
       banner.className = isRight ? 'won' : 'lost';
       banner.replaceChildren(
         h('h2', {}, isRight ? 'You predicted it' : 'That is not what happened'),
-        ...(isRight ? (hintsShown ? [h('p', {}, 'No third star, because you used a hint.')] : []) : [h('p', {}, `What happened: ${options[answer]}`)]),
+        ...(isRight ? (starsOf(level).predicted ? [] : [h('p', {}, hintsShown ? 'No third star, because you used a hint.' : 'No third star, because it only counts on the first try. Open the level again for a new try.')]) : [h('p', {}, `What happened: ${options[answer]}`)]),
         h('p', {}, explanation),
         h('button', { class: 'primary', 'data-key': 'recap', onclick: openRecap }, 'Go to the recap'),
       );
@@ -1201,6 +1203,8 @@ export function startGame(scene: BoardScene): void {
     const dialog = element('dialog') as HTMLDialogElement;
     dialog.replaceChildren(h('h2', { id: 'dialog-title' }, title), ...content);
     dialog.showModal();
+    // Focus on a button at the end must not hide the title.
+    dialog.scrollTop = 0;
     return dialog;
   }
 

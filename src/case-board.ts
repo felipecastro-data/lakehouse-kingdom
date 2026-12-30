@@ -12,7 +12,7 @@ import {
   routeTiles,
   runDay,
 } from './case';
-import { type Art, element, h, keepFocus, lower, placeLabels, plainTable } from './page';
+import { type Art, element, h, keepFocus, placeLabels, plainTable } from './page';
 import type { Crystal, Look } from './playback';
 import type { Stars } from './progress';
 import { isMuted, play } from './sound';
@@ -358,7 +358,7 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
       banner.className = right ? 'won' : 'lost';
       banner.replaceChildren(
         h('h2', {}, right ? 'You predicted it' : 'That is not what happened'),
-        ...(right ? (hintsShown ? [h('p', {}, 'No third star, because you used a hint.')] : []) : [h('p', {}, `What happened: ${options[answer]}`)]),
+        ...(right ? (host.stars().predicted ? [] : [h('p', {}, hintsShown ? 'No third star, because you used a hint.' : 'No third star, because it only counts on the first try. Open the level again for a new try.')]) : [h('p', {}, `What happened: ${options[answer]}`)]),
         h('p', {}, explanation),
         h('button', { class: 'primary', 'data-key': 'recap', onclick: host.openRecap }, 'Go to the recap'),
       );
@@ -367,7 +367,7 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
 
     if (!finished) {
       banner.className = 'intro';
-      banner.replaceChildren(h('p', {}, predicted === undefined && moment === 0 && !playing ? (day === 0 ? level.intro : `The same settings, on ${lower(name)}.`) : ''));
+      banner.replaceChildren(h('p', {}, predicted === undefined && moment === 0 && !playing ? (day === 0 ? level.intro : `The same settings. Now it is: ${name}.`) : ''));
       return;
     }
 
@@ -378,7 +378,7 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
       banner.className = 'lost';
       banner.replaceChildren(
         h('h2', {}, `${name} did not go well`),
-        ...(day > 0 ? [h('p', {}, `These settings worked on ${lower(level.days[0].name)}, but not on ${lower(name)}.`)] : []),
+        ...(day > 0 ? [h('p', {}, `"${level.days[0].name}" went well with these settings, but this did not.`)] : []),
         h('p', {}, h('strong', {}, `${shown.step.event.time}: `), shown.step.outcome.problem!),
         ...(problems.length > 1
           ? [h('ul', {}, h('li', {}, `${problems.length} problems: `, ...problems.map(({ step, i }) => h('button', { 'data-key': `issue-${i}`, 'aria-pressed': String(i === shown.i), title: step.event.name, onclick: () => goTo(i + 1) }, step.event.time))))]
@@ -393,8 +393,8 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
     banner.className = 'won';
     banner.replaceChildren(
       h('h2', {}, `${name} went well`),
-      h('p', {}, `Now the same settings have to survive ${lower(following)}.`),
-      h('button', { class: 'primary', 'data-key': 'next', onclick: () => { openDay(day + 1); playOrPause(); } }, `Run ${lower(following)}`),
+      h('p', {}, `Now the same settings have to survive this: ${following}.`),
+      h('button', { class: 'primary', 'data-key': 'next', onclick: () => { openDay(day + 1); playOrPause(); } }, `Next: ${following}`),
     );
   }
 

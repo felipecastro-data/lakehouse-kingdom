@@ -74,8 +74,8 @@
       "id": "bounds",
       "name": "Cut between",
       "options": [
-        {"id":"small","name":"1 and 1,000","code":"lowerBound = 1, upperBound = 1000"},
-        {"id":"full","name":"Lowest and highest value","code":"lowerBound = <min>, upperBound = <max>"}
+        {"id":"full","name":"Lowest and highest value","code":"lowerBound = <min>, upperBound = <max>"},
+        {"id":"small","name":"1 and 1,000","code":"lowerBound = 1, upperBound = 1000"}
       ]
     },
     {
@@ -90,8 +90,8 @@
       "id": "password",
       "name": "Password",
       "options": [
-        {"id":"text","name":"In the notebook","code":"password = \"flour123\""},
-        {"id":"secret","name":"In a secret scope","cost":1,"code":"password = dbutils.secrets.get(\"mill\", \"password\")"}
+        {"id":"secret","name":"In a secret scope","cost":1,"code":"password = dbutils.secrets.get(\"mill\", \"password\")"},
+        {"id":"text","name":"In the notebook","code":"password = \"flour123\""}
       ]
     }
   ],
@@ -134,7 +134,7 @@
             },
             {
               "when": {"column":"region"},
-              "text": "Seven connections are done, and one works until ten.",
+              "text": "The other connections are done, and one works until ten.",
               "problem": "90% of the rows have region 3, so one slice holds almost everything. Split by a column whose values are spread evenly.",
               "rows": "1 2 3? 4? 5? 6?"
             },
@@ -181,7 +181,7 @@
     "8 connections, split by delivery_id between its lowest and highest value, only changed rows, and the password in a secret scope."
   ],
   "codeTitle": "The notebook in PySpark",
-  "code": "{password}\n{number}\n{column}\n{bounds}\n{rows}\n\ndf = (spark.read.format(\"jdbc\")\n  .option(\"url\", \"jdbc:postgresql://mill/flour\")\n  .option(\"dbtable\", dbtable)\n  .option(\"user\", \"reader\")\n  .option(\"password\", password)\n  .option(\"partitionColumn\", partitionColumn)\n  .option(\"lowerBound\", lowerBound)\n  .option(\"upperBound\", upperBound)\n  .option(\"numPartitions\", numPartitions)\n  .load())",
+  "code": "{password}\n{number}\n{column}\n{bounds}\n{rows}\n\ndf = (spark.read.format(\"jdbc\")\n  .option(\"url\", \"jdbc:db2://mill:50000/flour\")\n  .option(\"dbtable\", dbtable)\n  .option(\"user\", \"reader\")\n  .option(\"password\", password)\n  .option(\"partitionColumn\", partitionColumn)\n  .option(\"lowerBound\", lowerBound)\n  .option(\"upperBound\", upperBound)\n  .option(\"numPartitions\", numPartitions)\n  .load())",
   "prediction": {
     "question": "You put the password back into the notebook as text. The load runs as before. What changes the next day?",
     "options": [

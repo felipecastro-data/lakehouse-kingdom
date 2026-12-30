@@ -85,8 +85,8 @@
       "name": "Account numbers",
       "options": [
         {"id":"drop","name":"Remove the column","code":"ALTER TABLE citizens DROP COLUMN account;"},
-        {"id":"mask","name":"A column mask","cost":1,"code":"ALTER TABLE citizens ALTER COLUMN account SET MASK hide_account;"},
-        {"id":"trust","name":"Ask people not to look","code":"COMMENT ON COLUMN citizens.account IS 'secret!';"}
+        {"id":"trust","name":"Ask people not to look","code":"COMMENT ON COLUMN citizens.account IS 'secret!';"},
+        {"id":"mask","name":"A column mask","cost":1,"code":"ALTER TABLE citizens ALTER COLUMN account SET MASK hide_account;"}
       ]
     },
     {

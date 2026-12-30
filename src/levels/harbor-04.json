@@ -72,8 +72,8 @@
       "id": "gateway",
       "name": "Reader of the change log",
       "options": [
-        {"id":"always","name":"Runs all the time","cost":2,"code":"continuous: true"},
-        {"id":"nightly","name":"Runs once a night","cost":1,"code":"schedule: \"0 2 * * *\""}
+        {"id":"nightly","name":"Runs once a night","cost":1,"code":"schedule: \"0 2 * * *\""},
+        {"id":"always","name":"Runs all the time","cost":2,"code":"continuous: true"}
       ]
     },
     {

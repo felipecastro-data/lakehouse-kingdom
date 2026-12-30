@@ -77,8 +77,8 @@
       "id": "scale",
       "name": "Warehouse clusters",
       "options": [
-        {"id":"one","name":"1, always","code":"min_num_clusters: 1, max_num_clusters: 1"},
-        {"id":"four","name":"1 to 4","cost":1,"code":"min_num_clusters: 1, max_num_clusters: 4"}
+        {"id":"four","name":"1 to 4","cost":1,"code":"min_num_clusters: 1, max_num_clusters: 4"},
+        {"id":"one","name":"1, always","code":"min_num_clusters: 1, max_num_clusters: 1"}
       ]
     },
     {
@@ -94,8 +94,8 @@
       "id": "mill",
       "name": "Old mill program",
       "options": [
-        {"id":"serverless","name":"Serverless jobs","cost":2,"code":"environment_key: default"},
         {"id":"jobs","name":"Classic jobs compute","cost":3,"code":"job_cluster_key: mill"},
+        {"id":"serverless","name":"Serverless jobs","cost":2,"code":"environment_key: default"},
         {"id":"sql","name":"SQL warehouse","cost":2,"code":"warehouse_id: reports"}
       ]
     },
@@ -103,8 +103,8 @@
       "id": "stop",
       "name": "When nobody works",
       "options": [
-        {"id":"idle","name":"Stop after 10 minutes","code":"auto_stop_mins: 10"},
-        {"id":"never","name":"Never stop","cost":5,"code":"auto_stop_mins: 0"}
+        {"id":"never","name":"Never stop","cost":5,"code":"auto_stop_mins: 0"},
+        {"id":"idle","name":"Stop after 10 minutes","code":"auto_stop_mins: 10"}
       ]
     }
   ],

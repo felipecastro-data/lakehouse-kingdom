@@ -35,7 +35,10 @@
       "name": "Tide sensors",
       "art": "clock",
       "at": "NE",
-      "clue": {"title":"The sensors","text":"Kafka messages, all the time. The bus keeps them for three days, so you can read them again."}
+      "clue": {
+        "title": "The sensors",
+        "text": "Kafka messages, all the time. The bus keeps them for three days. A reader without a bookmark is set to begin at the oldest one (startingOffsets = earliest)."
+      }
     },
     {
       "id": "harbor",
@@ -69,16 +72,26 @@
       "id": "bus",
       "name": "Tide sensors",
       "options": [
-        {"id":"stream","name":"Streaming, without a pause","cost":5,"code":"sensors: trigger(processingTime = \"5 seconds\")"},
-        {"id":"now","name":"Every hour, availableNow","cost":2,"code":"sensors: trigger(availableNow = True), hourly"}
+        {
+          "id": "now",
+          "name": "Every hour, availableNow",
+          "cost": 2,
+          "code": "sensors: startingOffsets = earliest\n         trigger(availableNow = True), hourly"
+        },
+        {
+          "id": "stream",
+          "name": "Streaming, without a pause",
+          "cost": 5,
+          "code": "sensors: startingOffsets = earliest\n         trigger(processingTime = \"5 seconds\")"
+        }
       ]
     },
     {
       "id": "retry",
       "name": "When a job stops",
       "options": [
-        {"id":"none","name":"Send a message","code":"max_retries: 0, email_notifications: watch"},
-        {"id":"retry","name":"Start it again, 3 times","cost":1,"code":"max_retries: 3"}
+        {"id":"retry","name":"Start it again, 3 times","cost":1,"code":"max_retries: 3"},
+        {"id":"none","name":"Send a message","code":"max_retries: 0, email_notifications: watch"}
       ]
     },
     {
@@ -86,8 +99,8 @@
       "name": "Checkpoints",
       "options": [
         {"id":"temp","name":"On the machine's own disk","code":"checkpoint: /tmp/<stream>"},
-        {"id":"volume","name":"In a volume, one per stream","cost":1,"code":"checkpoint: /Volumes/crown/harbor/checkpoints/<stream>"},
-        {"id":"one","name":"In a volume, one for all","cost":1,"code":"checkpoint: /Volumes/crown/harbor/checkpoints/all"}
+        {"id":"one","name":"In a volume, one for all","cost":1,"code":"checkpoint: /Volumes/crown/harbor/checkpoints/all"},
+        {"id":"volume","name":"In a volume, one per stream","cost":1,"code":"checkpoint: /Volumes/crown/harbor/checkpoints/<stream>"}
       ]
     }
   ],
@@ -207,7 +220,7 @@
             {
               "when": {"mark":"temp"},
               "text": "The whole bus is read again.",
-              "problem": "The checkpoint was on the disk of a machine that is gone. The new one starts at the beginning, and three days of messages arrive a second time.",
+              "problem": "The checkpoint was on the disk of a machine that is gone. The new one has no bookmark and starts at the oldest message, so three days of messages arrive a second time.",
               "rows": "T8 T8? T9 T9?"
             },
             {
@@ -230,20 +243,22 @@
   "codeTitle": "The harbor's settings",
   "code": "{files}\n{db}\n{bus}\n\n# every job\n{retry}\n{mark}",
   "prediction": {
-    "question": "You put the checkpoints on the machine's own disk. What happens after the lightning at two?",
-    "options": ["The streams continue where they stopped.","The messages of the last three days arrive again.","The messages during the restart are lost."],
-    "answer": 1,
-    "explanation": "The disk is gone together with the machine. Without its bookmark the stream starts at the oldest message that the bus still has.",
+    "question": "The checkpoints are on the machine's own disk, and startingOffsets is earliest. What happens after the lightning at two?",
+    "options": ["The messages of the last three days arrive again.","The streams continue where they stopped.","The messages during the restart are lost."],
+    "answer": 0,
+    "explanation": "The disk is gone together with the machine. Without its bookmark the stream follows startingOffsets: it begins at the oldest message that the bus still has. With the default, latest, it would lose messages instead.",
     "choices": {"files":"add","db":"always","bus":"stream","retry":"retry","mark":"temp"}
   },
   "recap": {
     "text": [
       "A path that survives the night needs three things: something that remembers (a checkpoint in lasting storage), something that starts it again (retries), and a source that still has the data.",
       "New columns: addNewColumns with retries. Changes in a database: read the log all the time. Messages: a stream with its own checkpoint.",
-      "Incremental loads lose rows or repeat rows when their memory is wrong. Whenever you see duplicates after a restart, look at the checkpoint first."
+      "Incremental loads lose rows or repeat rows when their memory is wrong. Whenever you see duplicates after a restart, look at the checkpoint first.",
+      "Without a checkpoint, a Kafka stream follows startingOffsets. The default for streams is latest, which skips what came while it was down. With earliest it repeats messages."
     ],
-    "code": "(spark.readStream.format(\"kafka\")\n  .option(\"kafka.bootstrap.servers\", \"tide:9092\")\n  .option(\"subscribe\", \"tide\")\n  .load()\n  .writeStream\n  .option(\"checkpointLocation\",\n          \"/Volumes/crown/harbor/checkpoints/tide\")\n  .trigger(processingTime=\"5 seconds\")\n  .toTable(\"crown.bronze.tide\"))",
+    "code": "(spark.readStream.format(\"kafka\")\n  .option(\"kafka.bootstrap.servers\", \"tide:9092\")\n  .option(\"subscribe\", \"tide\")\n  .option(\"startingOffsets\", \"earliest\")\n  .load()\n  .writeStream\n  .option(\"checkpointLocation\",\n          \"/Volumes/crown/harbor/checkpoints/tide\")\n  .trigger(processingTime=\"5 seconds\")\n  .toTable(\"crown.bronze.tide\"))",
     "docs": [
+      {"name":"Kafka options","url":"https://docs.databricks.com/aws/en/connect/streaming/kafka/options"},
       {"name":"Auto Loader in production","url":"https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/production"},
       {"name":"Streaming ingestion","url":"https://docs.databricks.com/aws/en/ingestion/streaming"}
     ]

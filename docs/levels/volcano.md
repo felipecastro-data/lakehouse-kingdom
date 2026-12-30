@@ -6,9 +6,9 @@ Troubleshooting, Monitoring, and Optimization, 10% of the exam. These levels use
 
 - **Learning goal:** Compare a run with its history, tell a trend from a single bad night, and set a warning that means something.
 - **Why guessing fails:** The highest number in the chart is the accident, and the real problem grows a minute at a time. More workers look like a cure for some weeks.
-- **Solution:** Compare a run with: The median of 30 runs; Work on: join; Treat it by: Reading only new orders; Warn when a run takes: 60 minutes; Old runs: Are copied to a table. It costs 3 of 4 credits.
+- **Solution:** Compare a run with: The median of 30 runs; Work on: join; Treat it by: Reading only new orders; Warn when a run takes: 60 minutes; Old runs: Are read from the system tables. It costs 3 of 4 credits.
 - **Checker:** 1 of 162 choices win. 17 more only survive the first day.
-- **Sources:** [Monitor jobs](https://docs.databricks.com/aws/en/jobs/monitor)
+- **Sources:** [Monitor jobs](https://docs.databricks.com/aws/en/jobs/monitor), [System tables for jobs](https://docs.databricks.com/aws/en/admin/system-tables/jobs)
 
 ## Level 2: Red lights on the wall
 
@@ -46,6 +46,6 @@ Troubleshooting, Monitoring, and Optimization, 10% of the exam. These levels use
 
 - **Learning goal:** Go from a slow job to its cause: history, graph, stage page, table layout and memory, one after the other.
 - **Why guessing fails:** The history points to Monday and to one task. Treating the Ironworks by name and a bigger driver both work tonight, and fail at the feast.
-- **Solution:** Task "sum": Salt the guild; Orders table: Clustering by day; Its maintenance: Predictive optimization; Task "send": Write a table, don't collect; From now on, warn: When it is slower than usual. It costs 5 of 9 credits.
+- **Solution:** Task "rank": Salt the guild; Orders table: Clustering by day; Its maintenance: Predictive optimization; Task "send": Write a table, don't collect; From now on, warn: When it is slower than usual. It costs 5 of 9 credits.
 - **Checker:** 1 of 64 choices win. 15 more only survive the first day.
 - **Sources:** [Spark UI guide](https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/), [Liquid clustering](https://docs.databricks.com/aws/en/delta/clustering)

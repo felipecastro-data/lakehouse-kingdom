@@ -73,8 +73,8 @@
       "id": "kind",
       "name": "The table is",
       "options": [
-        {"id":"external","name":"External, at our own path","code":"LOCATION 's3://crown-archive/orders'"},
-        {"id":"managed","name":"Managed","code":"-- managed: no LOCATION"}
+        {"id":"managed","name":"Managed","code":"-- managed: no LOCATION"},
+        {"id":"external","name":"External, at our own path","code":"LOCATION 's3://crown-archive/orders'"}
       ]
     },
     {

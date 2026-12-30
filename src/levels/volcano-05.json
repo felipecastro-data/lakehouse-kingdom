@@ -50,7 +50,7 @@
       "at": "SE",
       "clue": {
         "title": "Stage page",
-        "code": "BroadcastHashJoin  hint=broadcast\n  build side: customers, 9 GB\nExecutorLostFailure: container\nexceeded memory limits\n(executor memory: 8 GB)"
+        "code": "BroadcastHashJoin  hint=broadcast\n  build side: customers, 3 GB\nExecutorLostFailure: container\nexceeded memory limits\n(executor memory: 4 GB)"
       }
     },
     {
@@ -93,7 +93,7 @@
       "id": "exec",
       "name": "Crew 4",
       "options": [
-        {"id":"memory","name":"Workers with 32 GB","cost":3,"code":"node_type_id: 32 GB per executor\norders.join(broadcast(customers), \"id\")"},
+        {"id":"memory","name":"Executors with 8 GB","cost":3,"code":"node_type_id: 8 GB per executor\norders.join(broadcast(customers), \"id\")"},
         {"id":"hint","name":"Removes the hint","code":"orders.join(customers, \"id\")"},
         {"id":"more","name":"Gets more workers","cost":3,"code":"num_workers: 16\norders.join(broadcast(customers), \"id\")"}
       ]
@@ -219,7 +219,7 @@
           "outcomes": [
             {
               "when": {"exec":"memory"},
-              "text": "36 GB don't fit in 32.",
+              "text": "12 GB don't fit in 8.",
               "problem": "The hint forces a broadcast, whatever the size. Without it, Spark sees that the table is too big and shuffles both sides.",
               "rows": "C4x"
             },

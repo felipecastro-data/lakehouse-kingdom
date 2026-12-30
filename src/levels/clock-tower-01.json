@@ -47,7 +47,7 @@
       "at": "C",
       "clue": {
         "title": "On holidays",
-        "text": "There are no orders on a holiday. Building the report then takes an hour and gives an empty page. The load task knows how many new rows it wrote."
+        "text": "There are no orders on a holiday. Building the report then takes an hour and gives an empty page. A small task after the load, count_new, counts the new rows."
       }
     },
     {"id":"report","name":"Task: report","art":"market","at":"SE"},
@@ -75,8 +75,8 @@
       "id": "write",
       "name": "A load writes by",
       "options": [
-        {"id":"append","name":"Adding rows","cost":1,"code":"INSERT INTO bronze.orders"},
-        {"id":"replace","name":"Replacing the town's day","cost":1,"code":"INSERT INTO bronze.orders REPLACE WHERE day = :day AND town = :town"}
+        {"id":"replace","name":"Replacing the town's day","cost":1,"code":"INSERT INTO bronze.orders REPLACE WHERE day = :day AND town = :town"},
+        {"id":"append","name":"Adding rows","cost":1,"code":"INSERT INTO bronze.orders"}
       ]
     },
     {
@@ -92,13 +92,13 @@
       "id": "branch",
       "name": "Before the report",
       "options": [
-        {"id":"nothing","name":"Always build it","code":"# no condition task"},
         {
           "id": "ifelse",
           "name": "If/else: new rows > 0",
           "cost": 1,
-          "code": "condition_task: { op: GREATER_THAN, left: \"{{tasks.load.values.new_rows}}\", right: \"0\" }"
-        }
+          "code": "condition_task: { op: GREATER_THAN, left: \"{{tasks.count_new.values.new_rows}}\", right: \"0\" }"
+        },
+        {"id":"nothing","name":"Always build it","code":"# no condition task"}
       ]
     },
     {
@@ -211,7 +211,7 @@
     "3 retries, replace the town's day, For each with 6 at a time, If/else on new rows, and clean up when all are done."
   ],
   "codeTitle": "The job in YAML",
-  "code": "tasks:\n  - task_key: load\n    # {write}\n    {loop}\n    {retry}\n  - task_key: any_new\n    {branch}\n  - task_key: report\n    depends_on: [{ task_key: any_new, outcome: \"true\" }]\n  - task_key: clean_up\n    {clean}",
+  "code": "tasks:\n  - task_key: load\n    # {write}\n    {loop}\n    {retry}\n  - task_key: count_new\n    depends_on: [{ task_key: load }]\n  - task_key: any_new\n    depends_on: [{ task_key: count_new }]\n    {branch}\n  - task_key: report\n    depends_on: [{ task_key: any_new, outcome: \"true\" }]\n  - task_key: clean_up\n    {clean}",
   "prediction": {
     "question": "You leave the clean-up on \"All succeeded\". Town 9 fails all night. What happens to the clean-up?",
     "options": ["It runs anyway, because it is the last task.","It doesn't run, and is marked \"Upstream failed\".","It waits for the next night."],
@@ -226,7 +226,7 @@
       "Run if decides when a task runs after others: All succeeded (default), All done, None failed, At least one failed, and so on.",
       "When a run has failed, \"Repair run\" only runs the failed tasks and those after them. You don't have to start from the beginning."
     ],
-    "code": "- task_key: clean_up\n  depends_on:\n    - task_key: load\n  run_if: ALL_DONE\n\n- task_key: load_towns\n  for_each_task:\n    inputs: \"[\\\"Ashford\\\", \\\"Brim\\\", \\\"Colm\\\"]\"\n    concurrency: 6\n    task:\n      task_key: load_one\n      max_retries: 3",
+    "code": "- task_key: clean_up\n  depends_on:\n    - task_key: load_towns\n  run_if: ALL_DONE\n\n- task_key: load_towns\n  for_each_task:\n    inputs: \"[\\\"Ashford\\\", \\\"Brim\\\", \\\"Colm\\\"]\"\n    concurrency: 6\n    task:\n      task_key: load_one\n      max_retries: 3",
     "docs": [
       {"name":"Run if conditions","url":"https://docs.databricks.com/aws/en/jobs/run-if"},
       {"name":"For each","url":"https://docs.databricks.com/aws/en/jobs/for-each"},

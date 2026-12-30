@@ -68,13 +68,13 @@
       "name": "On every pull request",
       "options": [
         {"id":"read","name":"A review","cost":1,"code":"# review"},
+        {"id":"none","name":"Nothing, it is urgent","code":"# merge at once"},
         {
           "id": "ci",
           "name": "A review, validate and a run in test",
           "cost": 2,
           "code": "# review\ndatabricks bundle validate -t test\ndatabricks bundle deploy -t test\ndatabricks bundle run -t test ore"
-        },
-        {"id":"none","name":"Nothing, it is urgent","code":"# merge at once"}
+        }
       ]
     },
     {
@@ -98,8 +98,8 @@
       "id": "runas",
       "name": "Prod runs as",
       "options": [
-        {"id":"last","name":"Whoever deployed it","code":"# no run_as"},
-        {"id":"sp","name":"A service principal","cost":1,"code":"run_as: { service_principal_name: ore-prod }"}
+        {"id":"sp","name":"A service principal","cost":1,"code":"run_as: { service_principal_name: ore-prod }"},
+        {"id":"last","name":"Whoever deployed it","code":"# no run_as"}
       ]
     }
   ],

@@ -84,8 +84,8 @@
       "id": "task",
       "name": "Work on",
       "options": [
-        {"id":"load","name":"load","code":"task: load"},
         {"id":"join","name":"join","code":"task: join"},
+        {"id":"load","name":"load","code":"task: load"},
         {"id":"report","name":"report","code":"task: report"}
       ]
     },
@@ -94,8 +94,8 @@
       "name": "Treat it by",
       "options": [
         {"id":"workers","name":"Twice the workers","cost":4,"code":"num_workers: 8  # was 4"},
-        {"id":"new","name":"Reading only new orders","cost":2,"code":"read only the orders that are new since the last run"},
-        {"id":"restart","name":"Running it once more","cost":1,"code":"databricks jobs run-now"}
+        {"id":"restart","name":"Running it once more","cost":1,"code":"databricks jobs run-now"},
+        {"id":"new","name":"Reading only new orders","cost":2,"code":"read only the orders that are new since the last run"}
       ]
     },
     {
@@ -112,7 +112,7 @@
       "name": "Old runs",
       "options": [
         {"id":"ui","name":"Stay in the run history","code":"# nothing to do"},
-        {"id":"table","name":"Are copied to a table","cost":1,"code":"INSERT INTO ops.run_history SELECT ...  # every week"}
+        {"id":"table","name":"Are read from the system tables","cost":1,"code":"SELECT ... FROM system.lakeflow.job_run_timeline"}
       ]
     }
   ],
@@ -214,9 +214,9 @@
             {
               "when": {"keep":"ui"},
               "text": "The runs of last spring are gone.",
-              "problem": "The run history keeps 60 days. Whoever wants to compare with last year has to store it somewhere else."
+              "problem": "The run history shows 60 days. The system tables in system.lakeflow keep about a year, and you can query them."
             },
-            {"text":"The table has every run since then."}
+            {"text":"The system table still has those runs."}
           ]
         }
       ]
@@ -225,7 +225,7 @@
   "hints": [
     "Read the table by column. Which task changes a little every week, and which one only once?",
     "The warning must be longer than a normal night and shorter than the deadline. The run history forgets after 60 days.",
-    "Compare with the median, work on join, read only new orders, warn at 60 minutes, and copy old runs to a table."
+    "Compare with the median, work on join, read only new orders, warn at 60 minutes, and read old runs from the system tables."
   ],
   "codeTitle": "The doctor's notes",
   "code": "# what is usual\n{compare}\n\n# what to treat, and how\n{task}\n{fix}\n\n# the bell\n{warn}\n\n# the chart\n{keep}",
@@ -240,9 +240,12 @@
     "text": [
       "In the matrix view of a job's runs you see the total duration and every task, side by side. Look for the task whose bar grows.",
       "A trend (a little slower every time) points to growing data or a full read. A single high bar points to an accident.",
-      "Set an expected duration for a warning, and a timeout for the end. Runs are kept for 60 days."
+      "Set an expected duration for a warning, and a timeout for the end. The run history shows 60 days. The system table keeps 395 days, and what must last longer has to be copied."
     ],
-    "code": "SELECT date_trunc(\"week\", period_start_time) AS week,\n  percentile(run_duration_seconds, 0.5) / 60 AS median_minutes\nFROM system.lakeflow.job_run_timeline\nWHERE job_id = 42\nGROUP BY ALL\nORDER BY week;",
-    "docs": [{"name":"Monitor jobs","url":"https://docs.databricks.com/aws/en/jobs/monitor"}]
+    "code": "WITH runs AS (\n  SELECT run_id, min(period_start_time) AS started,\n    timestampdiff(MINUTE, min(period_start_time), max(period_end_time)) AS minutes\n  FROM system.lakeflow.job_run_timeline\n  WHERE job_id = 42\n  GROUP BY run_id)\nSELECT date_trunc(\"week\", started) AS week,\n  percentile(minutes, 0.5) AS median_minutes\nFROM runs\nGROUP BY ALL\nORDER BY week;",
+    "docs": [
+      {"name":"Monitor jobs","url":"https://docs.databricks.com/aws/en/jobs/monitor"},
+      {"name":"System tables for jobs","url":"https://docs.databricks.com/aws/en/admin/system-tables/jobs"}
+    ]
   }
 }

@@ -27,7 +27,7 @@
       "at": "NW",
       "clue": {
         "title": "Minutes per task",
-        "table": [["Run","read","sum","send"],["Usual","8","28","4"],["Monday","9","228","4"],["Tuesday","9","231","4"],["Tonight","9","235","Failed"]]
+        "table": [["Run","read","rank","send"],["Usual","8","28","4"],["Monday","9","228","4"],["Tuesday","9","231","4"],["Tonight","9","235","Failed"]]
       }
     },
     {
@@ -42,12 +42,12 @@
     },
     {
       "id": "stage",
-      "name": "Stage page of \"sum\"",
+      "name": "Stage page of \"rank\"",
       "art": "forge_strict",
       "at": "C",
       "clue": {
-        "title": "groupBy(\"guild\")",
-        "table": [["Per task","Median","Slowest"],["Duration","15 s","3.7 h"],["Shuffle read","60 MB","44 GB"],["Spill to disk","0","20 GB"]]
+        "title": "groupBy(\"guild\") with a Python function",
+        "table": [["Per task","Median","Slowest"],["Duration","15 s","3.7 h"],["Shuffle read","15 MB","14 GB"],["Spill to disk","0","9 GB"]]
       }
     },
     {
@@ -57,7 +57,7 @@
       "at": "NE",
       "clue": {
         "title": "Driver log",
-        "code": "rows = result.collect()\nfor row in rows: send(row)\n\njava.lang.OutOfMemoryError\n(result: 18 GB, driver: 16 GB)"
+        "code": "rows = todays_orders.collect()\nfor row in rows: send(row)\n\njava.lang.OutOfMemoryError\n(result: 18 GB, driver: 16 GB)"
       }
     },
     {
@@ -71,15 +71,15 @@
   "controls": [
     {
       "id": "sum",
-      "name": "Task \"sum\"",
+      "name": "Task \"rank\"",
       "options": [
-        {"id":"workers","name":"16 workers","cost":12,"code":"num_workers: 16\n.groupBy(\"guild\").agg(sum(\"price\"))"},
+        {"id":"workers","name":"16 workers","cost":12,"code":"num_workers: 16\n.groupBy(\"guild\").applyInPandas(top10, schema)"},
         {"id":"iron","name":"Ironworks apart","cost":1,"code":"iron = orders.filter(\"guild = 'Ironworks'\")..."},
         {
           "id": "salt",
           "name": "Salt the guild",
           "cost": 1,
-          "code": ".withColumn(\"salt\", (rand() * 64).cast(\"int\"))\n.groupBy(\"guild\", \"salt\").agg(sum(\"price\").alias(\"part\"))\n.groupBy(\"guild\").agg(sum(\"part\"))"
+          "code": ".withColumn(\"salt\", (rand() * 64).cast(\"int\"))\n.groupBy(\"guild\", \"salt\").applyInPandas(top10, schema)\n.groupBy(\"guild\").applyInPandas(top10, schema)"
         },
         {"id":"aqe","name":"AQE skew join on","code":"spark.sql.adaptive.skewJoin.enabled = true"}
       ]
@@ -88,8 +88,8 @@
       "id": "layout",
       "name": "Orders table",
       "options": [
-        {"id":"guild","name":"Partitions by guild","code":"PARTITIONED BY (guild)"},
-        {"id":"cluster","name":"Clustering by day","code":"CLUSTER BY (day)"}
+        {"id":"cluster","name":"Clustering by day","code":"CLUSTER BY (day)"},
+        {"id":"guild","name":"Partitions by guild","code":"PARTITIONED BY (guild)"}
       ]
     },
     {
@@ -104,8 +104,8 @@
       "id": "send",
       "name": "Task \"send\"",
       "options": [
-        {"id":"driver","name":"A driver with 32 GB","cost":3,"code":"driver: 32 GB\nrows = result.collect()"},
-        {"id":"spark","name":"Write a table, don't collect","cost":1,"code":"result.write.saveAsTable(\"crown.gold.guild_totals\")"}
+        {"id":"spark","name":"Write a table, don't collect","cost":1,"code":"todays_orders.write.saveAsTable(\"crown.gold.todays_orders\")"},
+        {"id":"driver","name":"A driver with 32 GB","cost":3,"code":"driver: 32 GB\nrows = todays_orders.collect()"}
       ]
     },
     {
@@ -138,7 +138,7 @@
         },
         {
           "time": "01:10",
-          "name": "The sums per guild are added up",
+          "name": "The ten best orders of each guild are chosen",
           "route": ["stage","send"],
           "rows": "S1 S2 S3",
           "outcomes": [
@@ -159,7 +159,7 @@
         },
         {
           "time": "01:40",
-          "name": "The result is sent",
+          "name": "The orders of the day are sent",
           "route": ["send","king"],
           "rows": "R1 R2",
           "outcomes": [
@@ -210,7 +210,7 @@
         },
         {
           "time": "01:40",
-          "name": "The result is twice as big",
+          "name": "There are twice as many orders to send",
           "route": ["send","king"],
           "rows": "R3 R4",
           "outcomes": [
@@ -243,15 +243,15 @@
   ],
   "hints": [
     "Which task grew on Monday, and what came on Monday? Look at the median and the slowest task.",
-    "Next week another guild is the big one, and the result will be twice as large. Which treatments still work then?",
+    "Next week another guild is the big one, and there will be twice as many orders to send. Which treatments still work then?",
     "Salt the guild, clustering by day with predictive optimization, write a table instead of collect, and warn when it is slow."
   ],
   "codeTitle": "The treatment",
-  "code": "-- table crown.silver.orders\n{layout}\n-- {care}\n\n# task \"sum\"\n{sum}\n\n# task \"send\"\n{send}\n\n# job\n{warn}",
+  "code": "-- table crown.silver.orders\n{layout}\n-- {care}\n\n# task \"rank\"\n{sum}\n\n# task \"send\"\n{send}\n\n# job\n{warn}",
   "prediction": {
     "question": "You treat the Ironworks apart instead of salting. What does the stage page show on the night of the feast?",
-    "options": ["All tasks take about the same time.","One slow task again, now with the bakers.","Every task spills."],
-    "answer": 1,
+    "options": ["One slow task again, now with the bakers.","All tasks take about the same time.","Every task spills."],
+    "answer": 0,
     "explanation": "The cure had a name in it. Skew comes from the shape of the data, and that changes. A salt spreads every key, also the next big one.",
     "choices": {"sum":"iron","layout":"cluster","care":"predictive","send":"spark","warn":"slow"}
   },

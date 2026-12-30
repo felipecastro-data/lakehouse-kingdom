@@ -14,8 +14,8 @@ Implementing CI/CD, 10% of the exam. These levels use the Case engine. **This pa
 
 - **Learning goal:** Use the variables and targets of a Declarative Automation Bundle, so that one codebase fits dev, test and prod.
 - **Why guessing fails:** A forgotten override doesn't fail: test silently gets the default. The default itself is the safety net, so it must be the harmless value.
-- **Solution:** Files: One bundle, three targets; Catalog in the code: ${var.catalog}; Default of the variable: ore_dev; Targets that set the catalog: test and prod; Warehouse size: Large for all; Dev is deployed as: mode: development. It costs 7 of 7 credits.
-- **Checker:** 2 of 144 choices win. 14 more only survive the first day.
+- **Solution:** Files: One bundle, three targets; Catalog in the code: ${var.catalog}; Default of the variable: ore_dev; Targets that set the catalog: test and prod; Warehouse size: Small, and Large in test and prod; Dev is deployed as: mode: development. It costs 4 of 5 credits.
+- **Checker:** 2 of 144 choices win, 1 within the budget. 14 more only survive the first day.
 - **Sources:** [Bundle variables](https://docs.databricks.com/aws/en/dev-tools/bundles/variables), [Deployment modes](https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes)
 
 ## Level 3: Launch day

@@ -81,8 +81,8 @@
       "id": "tag",
       "name": "Columns get their tag by",
       "options": [
-        {"id":"later","name":"A person, once a year","code":"-- SET TAGS: at the yearly check"},
-        {"id":"build","name":"Whoever creates the table","cost":1,"code":"ALTER TABLE ... ALTER COLUMN tel_no SET TAGS ('pii' = 'phone')"}
+        {"id":"build","name":"Whoever creates the table","cost":1,"code":"ALTER TABLE ... ALTER COLUMN tel_no SET TAGS ('pii' = 'phone')"},
+        {"id":"later","name":"A person, once a year","code":"-- SET TAGS: at the yearly check"}
       ]
     },
     {

@@ -5,7 +5,7 @@ Data Ingestion and Loading, 21% of the exam. These levels use the Case engine. *
 ## Level 1: The tide tables
 
 - **Learning goal:** Choose between batch, incremental and streaming loads, from how the data changes and how fast it is needed.
-- **Why guessing fails:** Each source has another reason: complete list, growing pile, urgent signal. On the first day appending, reading everything and having no checkpoint all work. A year later each of them breaks in its own way.
+- **Why guessing fails:** Each source has another reason: complete list, growing pile, urgent signal. On the first day appending, reading everything and a checkpoint on a local disk all work. A year later each of them breaks in its own way.
 - **Solution:** Load the price list: Every night, replace the table; Load the orders: Every night, only new files; Load the storm bell: Without a pause; Checkpoint: One for every load. It costs 10 of 10 credits.
 - **Checker:** 2 of 81 choices win, 1 within the budget. 19 more only survive the first day.
 - **Sources:** [Batch and incremental ingestion](https://docs.databricks.com/aws/en/ingestion/overview), [Stream triggers](https://docs.databricks.com/aws/en/structured-streaming/triggers)
@@ -55,7 +55,7 @@ Data Ingestion and Loading, 21% of the exam. These levels use the Case engine. *
 - **Learning goal:** Store JSON with a changing shape, and files that are not tables, so that both can be queried and governed.
 - **Why guessing fails:** A struct, plain text, strict parsing and a link all work today. Next month a field that nobody planned, a million rows, a broken letter and a stranger show the difference.
 - **Solution:** Keep a letter as: VARIANT; Read a letter with: try_parse_json; The text as it came: Keep it in a column too; Ask for the weight: letter:weight::INT; Drawings go to: A volume. It costs 4 of 5 credits.
-- **Checker:** 1 of 72 choices win. 23 more only survive the first day.
+- **Checker:** 1 of 72 choices win. 39 more only survive the first day.
 - **Sources:** [Semi-structured data](https://docs.databricks.com/aws/en/semi-structured/), [Volumes](https://docs.databricks.com/aws/en/volumes/)
 
 ## Boss: The storm fleet
@@ -64,4 +64,4 @@ Data Ingestion and Loading, 21% of the exam. These levels use the Case engine. *
 - **Why guessing fails:** Before the storm, six of the wrong options do no harm. The storm joins them: the new column needs the retries, and the retries need a checkpoint that outlives the machine.
 - **Solution:** Storm wagons: Auto Loader, addNewColumns; Guild database: CDC connector, gateway always on; Tide sensors: Streaming, without a pause; When a job stops: Start it again, 3 times; Checkpoints: In a volume, one per stream. It costs 14 of 15 credits.
 - **Checker:** 1 of 108 choices win. 23 more only survive the first day.
-- **Sources:** [Auto Loader in production](https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/production), [Streaming ingestion](https://docs.databricks.com/aws/en/ingestion/streaming)
+- **Sources:** [Kafka options](https://docs.databricks.com/aws/en/connect/streaming/kafka/options), [Auto Loader in production](https://docs.databricks.com/aws/en/ingestion/cloud-object-storage/auto-loader/production), [Streaming ingestion](https://docs.databricks.com/aws/en/ingestion/streaming)

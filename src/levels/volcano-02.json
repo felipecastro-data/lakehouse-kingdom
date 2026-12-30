@@ -192,7 +192,13 @@
             {
               "when": {"limit":"none"},
               "text": "It hangs for 26 hours, until someone sees it.",
-              "problem": "A run without a timeout can hang for ever. It doesn't fail, so nothing tells you.",
+              "problem": "A run without a timeout can hang for ever. It doesn't fail, so nothing ends it. A warning for slow runs only tells you about it.",
+              "rows": "H1x"
+            },
+            {
+              "when": {"message":"success"},
+              "text": "It ends as \"Timed Out\", and nobody is told.",
+              "problem": "A run that was stopped by its limit did not succeed, so this message is never sent.",
               "rows": "H1x"
             },
             {"text":"After the limit the run ends as \"Timed Out\", and the watch is told."}
@@ -224,16 +230,20 @@
   "codeTitle": "What the control room does",
   "code": "# this morning\n{task}\n{again}\n\n# the job from now on\n{limit}\n{overlap}\nemail_notifications:\n    {message}",
   "prediction": {
-    "question": "You set no limit for the duration. The run hangs on Thursday. What does the wall show, and who is told?",
-    "options": ["\"Failed\", and the watch gets a message.","\"Timed Out\" after a day, and the watch gets a message.","\"Running\", until someone looks."],
+    "question": "You set no limit for the duration. The run hangs on Thursday. The watch still gets messages for failures and slow runs. What happens?",
+    "options": [
+      "It ends as \"Failed\", and the watch gets a message.",
+      "It ends as \"Timed Out\" after a day.",
+      "The watch hears that it is slow, but it stays \"Running\" until someone stops it."
+    ],
     "answer": 2,
-    "explanation": "A run that hangs has not failed. Without a timeout, nothing ends it. The warning for slow runs would help here, but it doesn't stop the run.",
+    "explanation": "A run that hangs has not failed. The warning tells people, but only a timeout ends the run.",
     "choices": {"task":"clean","again":"repair","limit":"none","overlap":"one","message":"both"}
   },
   "recap": {
     "text": [
       "Start at the first task that says \"Failed\" in the graph. \"Upstream failed\" tasks never ran, and get well by themselves.",
-      "\"Skipped\" means that a run was not started, for example because the last one was still busy. \"Timed Out\" means that it ran longer than its limit.",
+      "\"Skipped\" means that a run was not started, for example because the last one was still busy. With queueing turned on, it waits as \"Queued\" instead. \"Timed Out\" means that it ran longer than its limit.",
       "A run can be \"Succeeded with failures\" when a task failed but the last tasks were set to run anyway. Look at the tasks, not only at the run."
     ],
     "code": "max_concurrent_runs: 1\ntimeout_seconds: 14400\nhealth:\n  rules:\n    - metric: RUN_DURATION_SECONDS\n      op: GREATER_THAN\n      value: 9000\nemail_notifications:\n  on_failure: [watch@kingdom.example]\n  on_duration_warning_threshold_exceeded: [watch@kingdom.example]",

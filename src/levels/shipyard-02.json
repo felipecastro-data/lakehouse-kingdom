@@ -15,7 +15,7 @@
   },
   "intro": "Write the plan once. The three slipways need different catalogs, sizes and schedules.",
   "goals": ["The same files are used for dev, test and prod.","Dev never writes in prod's catalog.","Prod is big enough for a full day, and dev stays cheap."],
-  "budget": 7,
+  "budget": 5,
   "places": [
     {
       "id": "plan",
@@ -64,23 +64,26 @@
     {
       "id": "catalog",
       "name": "Catalog in the code",
-      "options": [{"id":"fixed","name":"ore_prod","code":"catalog: ore_prod"},{"id":"var","name":"${var.catalog}","code":"catalog: ${var.catalog}"}]
+      "options": [
+        {"id":"var","name":"${var.catalog}","code":"- { name: catalog, default: \"${var.catalog}\" }"},
+        {"id":"fixed","name":"ore_prod","code":"- { name: catalog, default: ore_prod }"}
+      ]
     },
     {
       "id": "default",
       "name": "Default of the variable",
       "options": [
         {"id":"prod","name":"ore_prod","code":"default: ore_prod"},
-        {"id":"dev","name":"ore_dev","code":"default: ore_dev"},
-        {"id":"none","name":"No default","code":"description: no default, so every target must set it"}
+        {"id":"none","name":"No default","code":"description: no default, so every target must set it"},
+        {"id":"dev","name":"ore_dev","code":"default: ore_dev"}
       ]
     },
     {
       "id": "override",
       "name": "Targets that set the catalog",
       "options": [
-        {"id":"prod","name":"Only prod","code":"prod: { variables: { catalog: ore_prod } }"},
-        {"id":"both","name":"test and prod","code":"test: { variables: { catalog: ore_test } }\n  prod: { variables: { catalog: ore_prod } }"}
+        {"id":"both","name":"test and prod","code":"test: { variables: { catalog: ore_test } }\n  prod: { variables: { catalog: ore_prod } }"},
+        {"id":"prod","name":"Only prod","code":"prod: { variables: { catalog: ore_prod } }"}
       ]
     },
     {
@@ -172,8 +175,8 @@
           "outcomes": [
             {
               "when": {"mode":"none"},
-              "text": "Bo's job has replaced Ada's, and it runs at night too.",
-              "problem": "Both deployments have the same names. mode: development puts [dev ada] or [dev bo] before every name, and pauses the schedules.",
+              "text": "There are two jobs called ore. Nobody knows whose is whose, and both run at night.",
+              "problem": "Without a mode, nothing marks whose copy it is, and the schedules are live. mode: development puts [dev ada] or [dev bo] before every name, and pauses the schedules.",
               "rows": "B1!"
             },
             {"text":"There is a [dev ada] ore and a [dev bo] ore, and no schedule runs."}
@@ -203,7 +206,7 @@
     "One bundle, ${var.catalog} with ore_dev as default, set in test and prod, Large only in test and prod, and mode: development."
   ],
   "codeTitle": "databricks.yml",
-  "code": "{files}\nvariables:\n  catalog:\n    {default}\n\nresources:\n  pipelines:\n    ore:\n      {catalog}\n      # warehouse\n      {size}\n\ntargets:\n  {mode}\n  {override}",
+  "code": "{files}\nvariables:\n  catalog:\n    {default}\n\nresources:\n  jobs:\n    ore:\n      parameters:\n        {catalog}\n      # warehouse\n      {size}\n\ntargets:\n  {mode}\n  {override}",
   "prediction": {
     "question": "You only set the catalog for prod. The default is ore_dev. Where does the test write?",
     "options": ["ore_test","ore_dev","Nowhere, because the deployment is refused."],

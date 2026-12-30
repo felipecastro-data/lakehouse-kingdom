@@ -38,7 +38,10 @@
       "name": "Baker",
       "art": "tavern",
       "at": "C",
-      "clue": {"title":"The baker","text":"My plan reads silver.flour and nothing else. If I start before it is new, I bake with yesterday's numbers."}
+      "clue": {
+        "title": "The baker",
+        "text": "My plan reads silver.flour and nothing else. If I start before it is new, I bake with yesterday's numbers. The bread has to be ready when we open at seven."
+      }
     },
     {
       "id": "sky",
@@ -99,7 +102,7 @@
       "id": "runs",
       "name": "A run is still busy",
       "options": [
-        {"id":"one","name":"Never two at once","code":"max_concurrent_runs: 1"},
+        {"id":"one","name":"Never two at once","code":"max_concurrent_runs: 1\nqueue: { enabled: true }"},
         {"id":"ten","name":"Up to 10 at once","cost":1,"code":"max_concurrent_runs: 10"}
       ]
     }
@@ -209,7 +212,7 @@
               "problem": "With up to ten runs at once, a second run starts while the first still writes. One at a time is the default, and safer for jobs that write one table.",
               "rows": "B3!"
             },
-            {"text":"The next run waits until this one is done."}
+            {"text":"The next run waits in the queue until this one is done."}
           ]
         }
       ]
@@ -238,7 +241,8 @@
       "Time-based: when a rule or a person asks for an hour, or the data is always there on time.",
       "Data-driven: when the data comes at its own time. The job then starts soon after it, and doesn't run for nothing.",
       "A fixed hour that is \"late enough\" is a guess. When it is wrong, the job succeeds with old data.",
-      "A continuous job keeps one run alive, for data that never stops."
+      "A continuous job keeps one run alive, for data that never stops.",
+      "With one run at a time, a second one waits if queueing is on, and is skipped if it is off."
     ],
     "code": "Data comes...                      Use\nat an hour that a rule fixes       Schedule\nas files, now and then             File arrival\nfrom another job, as a table       Table update\nwithout a pause, needed at once    Continuous",
     "docs": [

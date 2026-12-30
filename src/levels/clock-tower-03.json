@@ -14,7 +14,7 @@
   },
   "intro": "All three jobs run on a clock today. Press Run and see which of them start at the wrong moment.",
   "goals": [
-    "The tax report starts at 02:30 by the kingdom's clock, every day of the year.",
+    "The tax report is made once every night of the year, also when the clocks change.",
     "A delivery of files gives one run, soon after the last file.",
     "The totals start when both of their tables are new."
   ],
@@ -27,7 +27,7 @@
       "at": "NW",
       "clue": {
         "title": "The tax collector",
-        "text": "I need the report once a day at the same hour, whatever happened during the day. Our kingdom moves its clocks in spring: at two in the morning it becomes three."
+        "text": "I need the report once every night, around half past two. An hour earlier or later is fine, a missing report is not. Our kingdom moves its clocks in spring: at two in the morning it becomes three."
       }
     },
     {
@@ -58,7 +58,7 @@
       "name": "Tax report at 02:30",
       "options": [
         {"id":"local","name":"In the kingdom's time zone","cost":1,"code":"quartz_cron_expression: \"0 30 2 * * ?\"\n    timezone_id: Europe/Paris"},
-        {"id":"utc","name":"In UTC, at the same moment","cost":1,"code":"quartz_cron_expression: \"0 30 1 * * ?\"\n    timezone_id: UTC"},
+        {"id":"utc","name":"In UTC, at 01:30","cost":1,"code":"quartz_cron_expression: \"0 30 1 * * ?\"\n    timezone_id: UTC"},
         {"id":"arrival","name":"When a file arrives","cost":1,"code":"file_arrival: { url: /Volumes/crown/tax/ }"}
       ]
     },
@@ -181,7 +181,7 @@
               "problem": "No file announces the tax report. Work that is due at a fixed hour needs a schedule.",
               "rows": "X2x"
             },
-            {"text":"UTC doesn't jump. The report starts."}
+            {"text":"UTC doesn't jump. The report is made, at 03:30 by the kingdom's clock."}
           ]
         },
         {
@@ -212,14 +212,14 @@
   "code": "tax_report:\n  schedule:\n    {zone}\n\nload_ships:\n  trigger:\n    {ships}\n    {wait}\n\ntotals:\n  trigger:\n    {totals}\n    {wait}",
   "prediction": {
     "question": "You set the tax report to 02:30 in the kingdom's own time zone. What happens on the last Sunday of March?",
-    "options": ["It starts at 03:30.","It may be skipped.","It runs twice."],
-    "answer": 1,
+    "options": ["It may be skipped.","It starts at 03:30.","It runs twice."],
+    "answer": 0,
     "explanation": "That night the clock goes from two to three, so 02:30 never comes. In autumn one hour comes twice instead. Use UTC for jobs that must run every day.",
     "choices": {"zone":"local","ships":"file","wait":"ten","totals":"all"}
   },
   "recap": {
     "text": [
-      "Scheduled: at a fixed hour, written as a cron expression with a time zone. UTC avoids trouble when clocks change.",
+      "Scheduled: at a fixed hour, written as a cron expression with a time zone. UTC avoids trouble when clocks change, but the local hour is then another one in summer.",
       "File arrival: watches a Unity Catalog volume or external location about once a minute. \"Wait after last change\" collects a group of files into one run.",
       "Table update: starts when any, or all, of the chosen tables have changed. It needs no message from the other team.",
       "There is also a continuous trigger, which always keeps one run alive."

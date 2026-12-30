@@ -56,13 +56,13 @@
       "id": "content",
       "name": "In the bundle",
       "options": [
-        {"id":"job","name":"Only the job","cost":1,"code":"resources:\n  jobs: [ore]"},
         {
           "id": "all",
           "name": "Job, pipeline and their code",
           "cost": 1,
           "code": "resources:\n  jobs: [ore]\n  pipelines: [refine]\n# and the notebooks and SQL they run"
-        }
+        },
+        {"id":"job","name":"Only the job","cost":1,"code":"resources:\n  jobs: [ore]"}
       ]
     },
     {
@@ -99,8 +99,8 @@
       "id": "fix",
       "name": "Urgent change in prod",
       "options": [
-        {"id":"hand","name":"Change it in the workspace","code":"# edit the job in the UI"},
-        {"id":"git","name":"Change the file, and deploy","cost":1,"code":"# edit ore.yml, merge, deploy"}
+        {"id":"git","name":"Change the file, and deploy","cost":1,"code":"# edit ore.yml, merge, deploy"},
+        {"id":"hand","name":"Change it in the workspace","code":"# edit the job in the UI"}
       ]
     }
   ],
@@ -125,19 +125,19 @@
         },
         {
           "time": "09:30",
-          "name": "There is a mistake in the YAML of the schedule",
+          "name": "A task reads a table whose name is spelled wrong",
           "route": ["test","prod"],
           "rows": "V3",
           "outcomes": [
             {
               "when": {"way":"direct"},
-              "text": "Prod has no schedule.",
+              "text": "The job fails in prod.",
               "problem": "Nothing stood between Ada's computer and prod. In the test dock somebody would have seen it.",
               "rows": "V3!"
             },
             {
               "when": {"way":"prod"},
-              "text": "Prod has no schedule, and it got there automatically.",
+              "text": "The job fails in prod, and the mistake got there automatically.",
               "problem": "Automation does the same thing every time, also the wrong one. It has to deploy to test and run there first.",
               "rows": "V3!"
             },
@@ -218,7 +218,7 @@
       "In prod, use mode: production, a fixed Git branch and run_as with a service principal.",
       "Resources that you take out of the files are deleted from the workspace at the next deployment."
     ],
-    "code": "targets:\n  prod:\n    mode: production\n    git:\n      branch: main\n    run_as:\n      service_principal_name: ${var.prod_principal}\n    workspace:\n      root_path: /Workspace/Shared/.bundle/${bundle.name}/prod",
+    "code": "targets:\n  prod:\n    mode: production\n    git:\n      branch: main\n    run_as:\n      service_principal_name: ${var.prod_principal}",
     "docs": [
       {"name":"Bundles","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/"},
       {"name":"Deployment modes","url":"https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes"},

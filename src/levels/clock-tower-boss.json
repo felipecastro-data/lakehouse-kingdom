@@ -74,7 +74,7 @@
     {
       "id": "retry",
       "name": "Refine fails",
-      "options": [{"id":"none","name":"No retry","code":"max_retries: 0"},{"id":"two","name":"Retry twice","cost":1,"code":"max_retries: 2"}]
+      "options": [{"id":"two","name":"Retry twice","cost":1,"code":"max_retries: 2"},{"id":"none","name":"No retry","code":"max_retries: 0"}]
     },
     {
       "id": "gate",
@@ -168,7 +168,8 @@
               "when": {"retry":"none"},
               "text": "Refine fails, and nothing after it runs.",
               "problem": "One lost minute costs the whole night. A retry would have started refine again, and MERGE makes that safe.",
-              "rows": "4x 5x 6x"
+              "rows": "4x 5x 6x",
+              "stop": true
             },
             {"text":"The second try works."}
           ]
@@ -207,23 +208,23 @@
         },
         {
           "time": "06:00",
-          "name": "The watch has fixed the disk",
-          "route": ["watch","publish"],
+          "name": "The disk is repaired, and the archive is due at seven",
+          "route": ["watch","refine"],
           "rows": "7",
           "outcomes": [
             {
               "when": {"again":"whole"},
               "text": "The new run is ready at nine.",
-              "problem": "It starts from the beginning, with two hours of refining that had already worked. The king wanted his numbers at seven.",
+              "problem": "It starts from the beginning, with two hours of refining that had already worked. The archive was due at seven.",
               "rows": "7?"
             },
             {
               "when": {"again":"wait"},
-              "text": "The king has no numbers today.",
+              "text": "Tonight is missing from the archive.",
               "problem": "The failed task is only tried again when the job starts the next time.",
               "rows": "7x"
             },
-            {"text":"Repair runs only the failed task and what comes after it. Twenty minutes later it is done."}
+            {"text":"Repair runs only the failed task and what comes after it. Ten minutes later it is done."}
           ]
         }
       ]

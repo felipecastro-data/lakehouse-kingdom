@@ -110,7 +110,7 @@
       "id": "mark",
       "name": "Checkpoint",
       "options": [
-        {"id":"none","name":"None","code":"# no checkpointLocation"},
+        {"id":"none","name":"On the machine's own disk","code":".option(\"checkpointLocation\", f\"/tmp/{load}\")"},
         {"id":"shared","name":"One for all loads","code":".option(\"checkpointLocation\", \"/harbor/checkpoint\")"},
         {"id":"own","name":"One for every load","cost":1,"code":".option(\"checkpointLocation\", f\"/harbor/checkpoint/{load}\")"}
       ]
@@ -202,14 +202,14 @@
         },
         {
           "time": "16:20",
-          "name": "A machine restarts, and the loads continue",
+          "name": "The machine is replaced by a new one",
           "route": ["hall"],
           "outcomes": [
             {
               "when": {"mark":"none"},
               "text": "The loads don't know where they were.",
-              "problem": "Without a checkpoint a load can't remember what it has read. It starts at the beginning, and everything arrives a second time.",
-              "rows": "S1 S1? 901 901?"
+              "problem": "The bookmarks were on the disk of the old machine. The load of the orders starts at the first file, and every order arrives a second time.",
+              "rows": "901 901?"
             },
             {
               "when": {"mark":"shared"},

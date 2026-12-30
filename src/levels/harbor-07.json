@@ -82,8 +82,8 @@
       "id": "keep",
       "name": "The text as it came",
       "options": [
-        {"id":"no","name":"Throw it away","code":"-- the raw line is not kept"},
-        {"id":"yes","name":"Keep it in a column too","cost":1,"code":"line AS raw_line"}
+        {"id":"yes","name":"Keep it in a column too","cost":1,"code":"line AS raw_line"},
+        {"id":"no","name":"Throw it away","code":"-- the raw line is not kept"}
       ]
     },
     {
@@ -95,8 +95,8 @@
       "id": "files",
       "name": "Drawings go to",
       "options": [
-        {"id":"bucket","name":"A cloud folder with a link","code":"-- s3://harbor-drawings/ (link shared by letter)"},
         {"id":"volume","name":"A volume","cost":1,"code":"CREATE VOLUME crown.harbor.drawings;"},
+        {"id":"bucket","name":"A cloud folder with a link","code":"-- s3://harbor-drawings/ (link shared by letter)"},
         {"id":"text","name":"A STRING column","cost":1,"code":"drawing STRING  -- the PDF as text"}
       ]
     }
@@ -117,12 +117,12 @@
           "name": "Which ships are heavier than 100?",
           "route": ["desk"],
           "outcomes": [
-            {
-              "when": {"weight":"plain"},
-              "text": "\"95\" comes out heavier than \"120\".",
-              "problem": "letter:weight gives a value with no fixed type. Compared as text, \"95\" is larger than \"120\". Say which type you want: ::INT."
-            },
             {"when":{"type":"struct"},"text":"The struct already knows that the weight is a number."},
+            {
+              "when": {"type":"variant","weight":"plain"},
+              "text": "The question is refused.",
+              "problem": "letter:weight is still a VARIANT, and that has no fixed type. It can't be compared with a number. Say which type you want: ::INT."
+            },
             {"text":"Heron, with 120."}
           ]
         },
@@ -226,7 +226,7 @@
   "recap": {
     "text": [
       "VARIANT keeps JSON of any shape and is much quicker to read than JSON text. A struct is quickest and strictest, for data whose shape is well known.",
-      "Reach into the data with a colon and a path, and give the value a type: letter:crew.size::INT. Field names in VARIANT are case sensitive.",
+      "Reach into the data with a colon and a path, and give the value a type: letter:crew.size::INT. A VARIANT value can't be compared or sorted without one. Field names in VARIANT are case sensitive.",
       "Files that are not tables (PDF, images, sound) go in a volume. Unity Catalog governs it like a table, with READ VOLUME and WRITE VOLUME.",
       "Managed connectors also bring in documents, for example from SharePoint or Google Drive."
     ],

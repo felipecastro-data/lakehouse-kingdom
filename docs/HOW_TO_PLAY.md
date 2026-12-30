@@ -40,7 +40,7 @@ Some levels here have other controls, such as a desk with Spark settings or a co
 |---|---|
 | First | Every day goes well |
 | Second | You stay within the credits |
-| Third | You predict what one change would do, without having used a hint |
+| Third | You predict what one change would do, on the first try and without having used a hint |
 
 120 stars in all. The town in the middle of the island becomes a castle at 35 stars, and a great keep at 80.
 

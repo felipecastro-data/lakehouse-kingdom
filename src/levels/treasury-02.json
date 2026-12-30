@@ -45,7 +45,7 @@
       "at": "NW",
       "clue": {
         "title": "The apprentice",
-        "text": "I am in the group \"clerks\". Last year I also got an own key to the wages, for a day. I think I still have it."
+        "text": "I am in the group \"clerks\". Last year I also got my own keys to the schema hr and to the wages, for a day. I think I still have it."
       }
     },
     {
@@ -71,8 +71,8 @@
       "id": "who",
       "name": "Give the keys to",
       "options": [
-        {"id":"person","name":"Every person","cost":2,"code":"-- principal: `ada`, `bo`, `cy`, ..."},
-        {"id":"group","name":"The group clerks","code":"-- principal: `clerks`"}
+        {"id":"group","name":"The group clerks","code":"-- principal: `clerks`"},
+        {"id":"person","name":"Every person","cost":2,"code":"-- principal: `ada`, `bo`, `cy`, ..."}
       ]
     },
     {
@@ -93,8 +93,8 @@
       "id": "where",
       "name": "SELECT is given on",
       "options": [
-        {"id":"tables","name":"Every table in gold","cost":1,"code":"... ON TABLE crown.gold.orders, one by one"},
         {"id":"schema","name":"The schema gold","code":"... ON SCHEMA crown.gold"},
+        {"id":"tables","name":"Every table in gold","cost":1,"code":"... ON TABLE crown.gold.orders, one by one"},
         {"id":"catalog","name":"The catalog crown","code":"... ON CATALOG crown"}
       ]
     },
@@ -111,8 +111,8 @@
       "id": "machine",
       "name": "The machine logs in as",
       "options": [
-        {"id":"ada","name":"Ada","code":"GRANT MODIFY ON TABLE crown.gold.orders TO `ada`;"},
-        {"id":"sp","name":"A service principal","cost":1,"code":"GRANT USE CATALOG, USE SCHEMA, SELECT, MODIFY ... TO `gold-writer`;"}
+        {"id":"sp","name":"A service principal","cost":1,"code":"GRANT USE CATALOG, USE SCHEMA, SELECT, MODIFY ... TO `gold-writer`;"},
+        {"id":"ada","name":"Ada","code":"GRANT MODIFY ON TABLE crown.gold.orders TO `ada`;"}
       ]
     }
   ],
@@ -246,11 +246,11 @@
   "prediction": {
     "question": "You give the clerks SELECT on the whole catalog instead of the schema gold. Next month, three clerks and one table are new. What else can the clerks read now?",
     "options": [
-      "Only the tables in gold, as before.",
       "Every table in the catalog, also the new one with bonuses.",
+      "Only the tables in gold, as before.",
       "The wages, but no table that is created later."
     ],
-    "answer": 1,
+    "answer": 0,
     "explanation": "Privileges flow down, also to what is created later. A REVOKE on hr.bonuses would change nothing, because the key was given on the catalog.",
     "choices": {"who":"group","what":"chain","where":"catalog","wages":"person","machine":"sp"}
   },

@@ -24,7 +24,7 @@
       "at": "C",
       "clue": {
         "title": "The books",
-        "text": "200 tables in the catalog crown, and more each week. Some have a column with a bank account. Only our own jobs write them."
+        "text": "200 tables in the catalog crown, and more each week. Some have a column with a bank account, and whoever creates a table tags that column. Only our own jobs write them."
       }
     },
     {
@@ -67,16 +67,16 @@
       "id": "books",
       "name": "The books are",
       "options": [
-        {"id":"managed","name":"Managed tables","code":"CREATE TABLE crown.gold.<name> (...);"},
-        {"id":"external","name":"External tables","cost":1,"code":"CREATE TABLE ... LOCATION 's3://crown/<name>';"}
+        {"id":"external","name":"External tables","cost":1,"code":"CREATE TABLE ... LOCATION 's3://crown/<name>';"},
+        {"id":"managed","name":"Managed tables","code":"CREATE TABLE crown.gold.<name> (...);"}
       ]
     },
     {
       "id": "bank",
       "name": "The bank's files are",
       "options": [
-        {"id":"external","name":"An external table","code":"CREATE TABLE crown.raw.bank USING CSV\nLOCATION 's3://bank/out';"},
-        {"id":"managed","name":"Moved to a managed table","cost":1,"code":"-- move the files, then drop the folder"}
+        {"id":"managed","name":"Moved to a managed table","cost":1,"code":"-- move the files, then drop the folder"},
+        {"id":"external","name":"An external table","code":"CREATE TABLE crown.raw.bank USING CSV\nLOCATION 's3://bank/out';"}
       ]
     },
     {
@@ -120,8 +120,8 @@
       "id": "pay",
       "name": "The pay job",
       "options": [
-        {"id":"person","name":"Runs as the paymaster","code":"run_as: paymaster   # EXCEPT `paymaster`"},
         {"id":"sp","name":"Service principal, excepted","cost":1,"code":"run_as: pay-job   # EXCEPT `pay-job`"},
+        {"id":"person","name":"Runs as the paymaster","code":"run_as: paymaster   # EXCEPT `paymaster`"},
         {"id":"plain","name":"Service principal, no exception","cost":1,"code":"run_as: pay-job   # no EXCEPT"}
       ]
     }

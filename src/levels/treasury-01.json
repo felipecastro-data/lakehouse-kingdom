@@ -64,8 +64,8 @@
       "id": "orders",
       "name": "Order book",
       "options": [
-        {"id":"managed","name":"Managed","code":"CREATE TABLE crown.gold.orders (...);"},
-        {"id":"external","name":"External","cost":1,"code":"CREATE TABLE crown.gold.orders (...)\nLOCATION 's3://crown/orders';"}
+        {"id":"external","name":"External","cost":1,"code":"CREATE TABLE crown.gold.orders (...)\nLOCATION 's3://crown/orders';"},
+        {"id":"managed","name":"Managed","code":"CREATE TABLE crown.gold.orders (...);"}
       ]
     },
     {
@@ -86,8 +86,8 @@
       "name": "Tax ledger becomes managed by",
       "options": [
         {"id":"ctas","name":"CREATE TABLE ... AS SELECT","cost":1,"code":"CREATE TABLE crown.tax.ledger_new AS SELECT * FROM crown.tax.ledger;"},
-        {"id":"set","name":"ALTER TABLE ... SET MANAGED","cost":1,"code":"ALTER TABLE crown.tax.ledger SET MANAGED;"},
-        {"id":"drop","name":"Drop it, create it again","code":"DROP TABLE crown.tax.ledger;\nCREATE TABLE crown.tax.ledger (...);"}
+        {"id":"drop","name":"Drop it, create it again","code":"DROP TABLE crown.tax.ledger;\nCREATE TABLE crown.tax.ledger (...);"},
+        {"id":"set","name":"ALTER TABLE ... SET MANAGED","cost":1,"code":"ALTER TABLE crown.tax.ledger SET MANAGED;"}
       ]
     },
     {
@@ -99,7 +99,7 @@
           "id": "files",
           "name": "DROP TABLE, and delete the files",
           "cost": 1,
-          "code": "DROP TABLE crown.raw.letters;\n-- and: databricks fs rm -r s3://crown/letters"
+          "code": "DROP TABLE crown.raw.letters;\n-- and: aws s3 rm --recursive s3://crown/letters"
         }
       ]
     },
