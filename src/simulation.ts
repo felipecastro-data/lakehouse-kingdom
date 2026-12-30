@@ -1,5 +1,6 @@
 // Runs a pipeline on a shipment and records every step. Nothing here uses Phaser or the page.
 // It copies Spark's behaviour with ANSI mode on, the default from Databricks Runtime 17.
+import { type Load, type Stage, type Tuning, tunedRun, tuningCode } from './tuning';
 
 export type ColumnType = 'INT' | 'STRING' | 'BIGINT' | 'DECIMAL(10,2)' | 'DOUBLE' | 'ARRAY<STRING>';
 export type Value = string | number | string[] | null;
@@ -35,7 +36,10 @@ export type Op =
   | { type: 'aggregate'; by: string[]; aggs: Record<string, string> }
   /** Gates bring in the table of their side road. */
   | { type: 'union'; as: string; byName: boolean }
-  | { type: 'join'; as: string; how: JoinType; left: 'road' | 'side'; on: string[]; take: string[] };
+  | { type: 'join'; as: string; how: JoinType; left: 'road' | 'side'; on: string[]; take: string[] }
+  /** Only on the fixed road of a tuning round. */
+  | { type: 'read' }
+  | Tuning;
 
 export type JoinType = 'inner' | 'left' | 'right' | 'full' | 'cross';
 
@@ -85,6 +89,8 @@ export interface Shipment {
   rows: Value[][][];
   /** Values in the order of the store's columns. The first one identifies the row. */
   expected: Value[][];
+  /** Instead of rows, in a tuning round. */
+  load?: Load;
 }
 
 export interface Round {
@@ -94,6 +100,8 @@ export interface Round {
   inputs: Input[];
   start: Build;
   stations: string[];
+  /** In a tuning round these stations stay on the road, and the build holds only the foreman's desk. */
+  road?: string[];
   budget?: number;
   hints?: string[];
   /** What the store at the end of the road accepts. */
@@ -141,10 +149,12 @@ export interface Step {
   outcomes: Outcome[];
   /** Column types when the rows leave the station. */
   types: Types;
+  /** In a tuning round: how long the work took, and how it was shared out. */
+  stage?: Stage;
 }
 
 export interface Issue {
-  kind: 'error' | 'type' | 'lost' | 'empty' | 'invented' | 'unexpected' | 'changed' | 'repeated' | 'no_order';
+  kind: 'error' | 'type' | 'lost' | 'empty' | 'invented' | 'unexpected' | 'changed' | 'repeated' | 'no_order' | 'late' | 'slow' | 'refused_broadcast';
   /** The step that caused it. A number equal to `steps.length` means the store. */
   step: number;
   row?: string;
@@ -176,6 +186,8 @@ export function stationById(level: Level, id: string): Station {
   const op = Object.assign({}, station.op, ...options.map((option) => option?.set)) as Op;
   // Each aggregate is its own setting, so together they fill one list.
   if (op.type === 'aggregate') op.aggs = Object.assign({}, (station.op as typeof op).aggs, ...options.map((option) => option?.set.aggs));
+  // Every worker costs credits, so the number of workers and their size count together.
+  if (op.type === 'tune') return { ...station, op, cost: (op.workers || 0) * (op.credits || 0) };
   return { ...station, op, cost: options.reduce((sum, option) => sum + (option?.cost ?? 0), station.cost) };
 }
 
@@ -200,6 +212,9 @@ export function choose(level: Level, id: string, setting: number, option: string
 }
 
 export function run(level: Level, round: Round, build: Build, shipment: Shipment): Run {
+  if (round.road && shipment.load && isReady(level, build[0])) {
+    return tunedRun(stationById(level, build[0]!).op as Tuning, shipment.load, round.road.map((id) => stationById(level, id)));
+  }
   const inputs = round.inputs.map((input, i) => ({ rows: toRows(input, shipment.rows[i], i), types: typesOf(input.columns), gate: input.gate }));
   // A station without its settings can't run yet, so everything waits at the start.
   if (!build.every((id) => isReady(level, id))) return { inputs, steps: [], output: [], stopped: false, issues: [] };
@@ -302,6 +317,7 @@ function work(station: Station, plot: number, rows: Row[], types: Types): Step {
     return { plot, station, outcomes: [...outcomes.values()], types: typesAfter(op, types) };
   }
   if (op.type === 'union' || op.type === 'join') throw new Error(`"${station.id}" needs a second road`);
+  if (op.type === 'read' || op.type === 'tune') throw new Error(`"${station.id}" only works in a tuning round`);
   if (op.type === 'explode') {
     const outcomes = rows.flatMap((row): Outcome[] => {
       const list = row.values[op.column] as string[] | null;
@@ -437,7 +453,7 @@ function meet(station: Station, plot: number, rows: Row[], types: Types, other: 
   return { plot, station, outcomes, types: { ...types, ...Object.fromEntries(op.take.map((column) => [column, other.types[column]])) } };
 }
 
-function workOnRow(op: Exclude<Op, { type: 'distinct' | 'aggregate' | 'union' | 'join' | 'explode' }>, row: Row, types: Types): Outcome {
+function workOnRow(op: Exclude<Op, { type: 'distinct' | 'aggregate' | 'union' | 'join' | 'explode' | 'read' | 'tune' }>, row: Row, types: Types): Outcome {
   const keep: Outcome = { status: 'passed', before: row, after: row };
   const set = (column: string, value: Value): Outcome =>
     value === row.values[column]
@@ -729,6 +745,7 @@ export interface CodeLine {
 
 /** The pipeline as PySpark, one line or block per station. */
 export function toCode(level: Level, round: Round, build: Build): CodeLine[] {
+  if (round.road) return tuningCode(isReady(level, build[0]) ? (stationById(level, build[0]!).op as Tuning) : undefined, level.target, round.inputs.length > 1);
   const write = (variable: string) => ({ text: `${variable}.write.mode("overwrite").saveAsTable("${level.target}")` });
   const { inputs } = round;
   if (inputs.length === 1) {
@@ -814,6 +831,10 @@ function methodFor(op: Op): string {
       return op.byName ? '.unionByName(…)' : '.union(…)';
     case 'join':
       return '.join(…)';
+    case 'read':
+      return 'spark.read.table(…)';
+    case 'tune':
+      return 'spark.conf.set(…)';
   }
 }
 

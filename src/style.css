@@ -292,6 +292,94 @@ button.primary:hover {
   margin-top: 8px;
 }
 
+/* The workers of a tuning round: a hut with one lamp per core. */
+#crew {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 6px 10px;
+  background: #10273ae6;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#crew[hidden] {
+  display: none;
+}
+
+#crew div {
+  display: flex;
+  gap: 8px;
+}
+
+#clock {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#clock.late,
+.report .bad {
+  color: var(--bad);
+}
+
+.worker {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 52px;
+  padding-top: 38px;
+}
+
+/* Pictures are sized for the path, so this stands in for a path of this width. */
+.hut {
+  position: absolute;
+  top: 28px;
+  left: calc(50% - 240px);
+  width: 480px;
+  container-type: inline-size;
+  --rise: 0px;
+}
+
+.worker small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.lamps {
+  display: flex;
+  gap: 3px;
+}
+
+/* A dark lamp is a ring, a core at work is full, and one that spills is a diamond. */
+.lamps i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #5d7d98;
+  border-radius: 50%;
+}
+
+.lamps .on {
+  background: var(--gold);
+  border-color: var(--gold);
+  box-shadow: 0 0 6px var(--gold);
+}
+
+.lamps .spills {
+  background: var(--bad);
+  border-color: var(--bad);
+  border-radius: 1px;
+  rotate: 45deg;
+  scale: 0.85;
+}
+
+.report td {
+  vertical-align: top;
+}
+
+.report + .hint {
+  margin: 6px 0 12px;
+}
+
 #controls {
   grid-area: controls;
   padding: 10px 12px;

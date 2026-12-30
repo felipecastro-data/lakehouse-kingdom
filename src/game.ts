@@ -26,6 +26,7 @@ import {
   toCode,
   trace,
 } from './simulation';
+import { CORES_PER_WORKER, type Tuning, busyCores, memoryPerTask, minutesOf, size } from './tuning';
 import sprites from './assets/marketplace-sprites.json';
 
 const STEPS_PER_SECOND = 0.4;
@@ -75,14 +76,16 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   let drawnStep = -1;
   /** The frame in which the playback reaches the end still counts as playing. */
   let justEnded = false;
+  /** Every set of settings tried in this tuning round, with its minutes per shipment. Undefined means it did not run, or stopped. */
+  let attempts: { desk: string; minutes: (string | undefined)[] }[] = [];
 
   scene.onFrame = (delta) => {
     if (playing) {
       const end = lastMoment(run);
-      moment = Math.min(end, moment + (delta / 1000) * STEPS_PER_SECOND * speed);
+      moment = Math.min(end, moment + (delta / 1000) * stepsPerSecond() * speed);
       if (moment === end) {
         playing = false;
-        finished = true;
+        finish();
         justEnded = true;
         drawPage();
         play((predicted === undefined ? run.issues.length : predicted !== level.prediction.answer) ? 'problem' : 'success');
@@ -93,6 +96,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   scene.onView = placeLabels;
   scene.onHappening = play;
   scene.onCrystalClick = (row) => {
+    if (round.road) return; // a block holds millions of rows, so there is no single one to follow
     inspected = { row };
     drawPage();
   };
@@ -238,7 +242,8 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     message = '';
     predicted = undefined;
     element('labels').replaceChildren(); // the old labels point at stops that the new road may not have
-    scene.setRoad(roadStops(round.start.length), round.inputs);
+    attempts = [];
+    scene.setRoad(roadStops(onRoad(round.start).length), round.inputs);
     setBuild([...round.start]);
   }
 
@@ -249,7 +254,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   function showBuild(next: Build, index: number): void {
     build = next;
     openShipment(index);
-    scene.setBuildings(build.map((id) => (id === null ? null : stationById(level, id).op)));
+    scene.setBuildings(onRoad(build).map((id) => (id === null ? null : stationById(level, id).op)));
     drawPage();
   }
 
@@ -260,6 +265,11 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     playing = false;
     finished = false;
     inspected = undefined;
+  }
+
+  /** What stands on the plots. In a tuning round the road is fixed, and the build is the foreman's desk. */
+  function onRoad(stations: Build): Build {
+    return round.road ?? stations;
   }
 
   // --- Building ---
@@ -386,17 +396,34 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     drawPage();
   }
 
+  function finish(): void {
+    finished = true;
+    if (!round.road || predicted !== undefined) return;
+    const desk = build[0]!;
+    let attempt = attempts.find((other) => other.desk === desk);
+    if (!attempt) attempts.push((attempt = { desk, minutes: [] }));
+    attempt.minutes[shipment] = run.stopped ? 'stopped' : minutesOf(run.steps.map(({ stage }) => stage!)).toFixed(1);
+  }
+
+  /** In a tuning round a stage that takes longer also plays longer, up to a limit. */
+  function stepsPerSecond(): number {
+    const stage = run.steps.at(Math.floor(moment))?.stage;
+    const { load } = round.shipments[shipment];
+    return stage && load ? 1 / (2 + 6 * Math.min(2, stage.minutes / load.deadline)) : STEPS_PER_SECOND;
+  }
+
   function goTo(next: number): void {
     playing = false;
     moment = Math.min(Math.max(next, 0), lastMoment(run));
-    if (moment === lastMoment(run)) finished = true;
+    if (moment === lastMoment(run)) finish();
     inspected = undefined;
     drawPage();
   }
 
   /** Shows the moment just after something went wrong. */
   function goToIssue({ step, row }: Issue): void {
-    goTo(step + 1);
+    // The lamps and the yard only show a problem while the stage is at work.
+    goTo(round.road && !run.stopped ? step + 0.5 : step + 1);
     if (row !== undefined) inspected = { row };
     drawPage();
   }
@@ -412,8 +439,9 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
   /** Runs on every frame, so it only touches what moves. */
   function drawMoment(): void {
-    scene.setCrystals(crystalsAt(run, moment, build.length + 1).map((crystal) => ({ ...crystal, look: lookOf(crystal) })), playing || justEnded);
+    scene.setCrystals(crystalsAt(run, moment, onRoad(build).length + 1).map((crystal) => ({ ...crystal, look: lookOf(crystal) })), playing || justEnded);
     justEnded = false;
+    if (round.road) drawCrewMoment();
     const slider = document.querySelector<HTMLInputElement>('#slider');
     if (slider && slider.valueAsNumber !== moment) slider.value = String(moment);
     const step = Math.ceil(moment) + Math.floor(moment);
@@ -433,6 +461,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       drawRunControls();
       drawGoal();
       drawBanner();
+      drawCrew();
       drawMoment();
     });
   }
@@ -474,10 +503,11 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       );
     element('labels').replaceChildren(
       stop(0, round.inputs[0].name, 'end'),
-      ...round.inputs.slice(1).map(({ name }, i) => stop(build.length + 2 + i, name, 'end')),
-      ...build.map((id, plot) => {
+      ...round.inputs.slice(1).map(({ name }, i) => stop(onRoad(build).length + 2 + i, name, 'end')),
+      ...onRoad(build).map((id, plot) => {
         if (id === null) return h('div', { class: 'stop empty', 'data-stop': String(plot + 1) }, h('span', { class: 'name' }, `Plot ${plot + 1 - round.inputs.filter(({ gate }) => gate! < plot).length}`));
         const { name } = stationById(level, id);
+        if (round.road) return stop(plot + 1, name, 'gate');
         if (inputAt(plot)) return stop(plot + 1, name, isReady(level, id) ? 'gate' : 'gate unset');
         const label = stop(
           plot + 1,
@@ -496,7 +526,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
         draggable(label, id);
         return label;
       }),
-      stop(build.length + 1, `${storeName(level)} store`, 'end'),
+      stop(onRoad(build).length + 1, `${storeName(level)} store`, 'end'),
     );
     placeLabels();
   }
@@ -511,6 +541,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   }
 
   function inspect(stop: number): void {
+    if (round.road) return;
     inspected = { stop };
     drawPage();
   }
@@ -616,12 +647,12 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     element('goal').replaceChildren(
       h('h2', {}, `What ${lower(storeName(level))} needs`),
       h('ul', {}, ...round.goals.map((goal) => h('li', {}, goal))),
-      table(
+      ...(round.road ? [] : [table(
         types,
         round.shipments[0].expected.slice(0, 2).map((values) => ({
           cells: values.map((value, i) => show(value, round.store[i].type)),
         })),
-      ),
+      )]),
       ...drawHints(),
     );
   }
@@ -639,6 +670,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   }
 
   function drawData(): void {
+    if (round.road) return drawReport();
     const done = Math.floor(moment);
     if (inspected && 'row' in inspected) return drawJourney(inspected.row, done);
 
@@ -699,6 +731,117 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     );
   }
 
+  /** The workers of a tuning round, with a lamp for every core. */
+  function drawCrew(): void {
+    const crew = element('crew');
+    crew.hidden = !round.road || !ready();
+    if (crew.hidden) return;
+    const { workers, memoryGb } = desk(build[0]!);
+    crew.replaceChildren(
+      h('p', { id: 'clock' }),
+      h(
+        'div',
+        {},
+        ...Array.from({ length: workers }, () =>
+          h('span', { class: 'worker' }, h('span', { class: 'hut' }, drawArt('forge')), h('span', { class: 'lamps' }, ...Array.from({ length: CORES_PER_WORKER }, () => h('i', {}))), h('small', {}, `${memoryGb} GB`)),
+        ),
+      ),
+    );
+  }
+
+  /** The clock and the lamps change during a stage, so this runs on every frame. */
+  function drawCrewMoment(): void {
+    const clock = document.getElementById('clock');
+    const { load } = round.shipments[shipment];
+    if (!clock || !load) return;
+    const done = Math.floor(moment);
+    const part = moment - done;
+    const stages = run.steps.map(({ stage }) => stage!);
+    const stage = stages.at(done);
+    const minute = minutesOf(stages.slice(0, done)) + (stage ? part * stage.minutes : 0);
+    const isLate = minute > load.deadline;
+    // A run that is stopped by its last stage never spends that time.
+    const text = run.stopped && moment === lastMoment(run) ? 'The run stopped' : `Minute ${minute.toFixed(1)} of ${load.deadline}${isLate ? ', too late' : ''}`;
+    if (clock.textContent !== text) clock.textContent = text;
+    clock.classList.toggle('late', isLate);
+
+    let busy = 0;
+    if (stage && part > 0) busy = stage.broadcast ? stage.cores : Math.min(busyCores(stage), stage.tasks - Math.floor(part * stage.waves) * stage.cores);
+    // Spark spreads the tasks over the workers.
+    const workers = [...document.querySelectorAll('.worker')];
+    for (const [worker, hut] of workers.entries()) {
+      for (const [core, lamp] of hut.querySelectorAll('.lamps i').entries()) lamp.className = core * workers.length + worker < busy ? (stage!.spills ? 'spills' : 'on') : '';
+    }
+  }
+
+  function desk(id: string): Tuning {
+    return stationById(level, id).op as Tuning;
+  }
+
+  /** What each stage did so far, and the earlier attempts to compare it with. */
+  function drawReport(): void {
+    const { load } = round.shipments[shipment];
+    if (!ready() || !load) {
+      element('data').replaceChildren(h('h2', {}, "The foreman's report"), h('p', { class: 'hint' }, 'Choose every setting on the desk first.'));
+      return;
+    }
+    const tuning = desk(build[0]!);
+    const cell = (text: string, bad = false) => h('td', { class: bad ? 'bad' : '' }, text);
+    const head = (...names: string[]) => h('thead', {}, h('tr', {}, ...names.map((name) => h('th', { scope: 'col' }, name))));
+    const minutesCell = (text: string | undefined, deadline: number) => cell(text ?? '–', text === 'stopped' || Number(text) > deadline);
+    element('data').replaceChildren(
+      h('h2', {}, "The foreman's report"),
+      h(
+        'table',
+        { class: 'report' },
+        head('Stage', 'Tasks', 'Per task', 'Cores', 'Minutes'),
+        h(
+          'tbody',
+          {},
+          ...run.steps.map(({ station, outcomes, stage }, i) => {
+            const { tasks, cores, gbPerTask, minutes, spills, broadcast } = stage!;
+            if (moment <= i) return h('tr', {}, cell(station.name), cell(''), cell(''), cell(''), cell(moment === i && playing ? '' : 'waiting'));
+            const failed = outcomes.some(({ status }) => status === 'error');
+            return h(
+              'tr',
+              {},
+              cell(station.name),
+              ...(broadcast ? [cell('broadcast'), cell(`${size(gbPerTask)} a worker`, failed)] : [cell(String(tasks)), cell(`${size(gbPerTask)}${spills ? ', spills' : ''}`, spills)]),
+              cell(failed ? '–' : `${busyCores(stage!)} of ${cores}`, busyCores(stage!) < cores),
+              cell(moment < i + 1 ? 'at work' : failed ? 'stopped' : minutes.toFixed(1), failed && moment >= i + 1),
+            );
+          }),
+        ),
+      ),
+      h('p', { class: 'hint' }, `Each task has ${size(memoryPerTask(tuning))} of memory: 60% of ${tuning.memoryGb} GB, shared by ${CORES_PER_WORKER} cores.`),
+      ...(attempts.length
+        ? [
+            h('h2', {}, 'Your attempts'),
+            h(
+              'table',
+              { class: 'report' },
+              head('Settings', 'Credits', ...round.shipments.map(({ name }) => name)),
+              h(
+                'tbody',
+                {},
+                ...attempts.map(({ desk: id, minutes }) => {
+                  const { partitions, hint, threshold, parallelism, workers, memoryGb } = desk(id);
+                  const join = round.inputs.length > 1 ? `, ${hint ? 'broadcast()' : `threshold ${threshold}`}` : '';
+                  return h(
+                    'tr',
+                    {},
+                    cell(`${partitions} partitions${join}${parallelism ? `, parallelism ${parallelism}` : ''}, ${workers} workers of ${memoryGb} GB`),
+                    cell(String(costOf(level, [id])), costOf(level, [id]) > (round.budget ?? Infinity)),
+                    ...round.shipments.map(({ load }, i) => minutesCell(minutes[i], load!.deadline)),
+                  );
+                }),
+              ),
+            ),
+          ]
+        : []),
+    );
+  }
+
   /** Everything that happened to one row so far. */
   function drawJourney(id: string, done: number): void {
     const { input, source, parts, visits } = trace(run, id);
@@ -742,7 +885,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   function drawCode(): void {
     const active = finished && run.refusedAt !== undefined ? run.refusedAt : moment > 0 ? run.steps[Math.ceil(moment) - 1]?.plot : undefined;
     element('code').replaceChildren(
-      h('h2', {}, 'Your pipeline in PySpark'),
+      h('h2', {}, round.road ? 'Your settings in PySpark' : 'Your pipeline in PySpark'),
       h('pre', {}, ...toCode(level, round, build).map(({ text, plot }) => h('code', { class: plot !== undefined && plot === active ? 'active' : '' }, `${text}\n`))),
     );
   }
@@ -768,7 +911,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
 
     if (!finished) {
       banner.className = 'intro';
-      banner.replaceChildren(h('p', {}, message || (predicted === undefined && moment === 0 && !playing ? (shipment === 0 ? round.intro : 'The same pipeline, with tomorrow\'s shipment.') : '')));
+      banner.replaceChildren(h('p', {}, message || (predicted === undefined && moment === 0 && !playing ? (shipment === 0 ? round.intro : `The same ${round.road ? 'settings' : 'pipeline'}, with tomorrow's shipment.`) : '')));
       return;
     }
 
@@ -776,9 +919,9 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       const problems = Map.groupBy(run.issues, ({ message }) => message);
       banner.className = 'lost';
       banner.replaceChildren(
-        h('h2', {}, run.refusedAt !== undefined ? 'Spark refused this pipeline' : run.stopped ? 'The run stopped' : `${name}'s shipment is not right yet`),
+        h('h2', {}, run.refusedAt !== undefined ? 'Spark refused this pipeline' : run.stopped ? 'The run stopped' : round.road ? `${name}'s shipment is late` : `${name}'s shipment is not right yet`),
         ...(run.refusedAt !== undefined ? [h('p', {}, 'It checks every column before it starts, so no row moved.')] : []),
-        ...(shipment > 0 ? [h('p', {}, 'This pipeline worked today, but it does not survive tomorrow.')] : []),
+        ...(shipment > 0 ? [h('p', {}, `${round.road ? 'These settings' : 'This pipeline'} worked today, but not tomorrow.`)] : []),
         h(
           'ul',
           {},
@@ -799,10 +942,13 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     }
 
     if (isLastShipment && isLastRound) return drawWin(banner);
-    const arrived = `All ${run.output.length} expected rows reached ${lower(storeName(level))}, and nothing else did.`;
+    const { load } = round.shipments[shipment];
+    const arrived = load
+      ? `The orders arrived after ${minutesOf(run.steps.map(({ stage }) => stage!)).toFixed(1)} minutes, before the deadline of ${load.deadline}.`
+      : `All ${run.output.length} expected rows reached ${lower(storeName(level))}, and nothing else did.`;
     const [title, text, action, next]: [string, string, string, () => void] = isLastShipment
       ? ['Repaired', arrived, `Go to round ${roundIndex + 2}`, () => openRound(roundIndex + 1)]
-      : [`${name}'s shipment is correct`, `${arrived} Now the same pipeline meets tomorrow's shipment.`, "Run tomorrow's shipment", () => { openShipment(shipment + 1); playOrPause(); }];
+      : [`${name}'s shipment is correct`, `${arrived} Now the same ${round.road ? 'settings meet' : 'pipeline meets'} tomorrow's shipment.`, "Run tomorrow's shipment", () => { openShipment(shipment + 1); playOrPause(); }];
     banner.className = 'won';
     banner.replaceChildren(h('h2', {}, title), h('p', {}, text), h('button', { class: 'primary', 'data-key': 'next', onclick: next }, action));
   }
@@ -820,7 +966,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     banner.className = 'won';
     banner.replaceChildren(
       h('h2', {}, 'Level complete'),
-      h('p', {}, `Your pipeline survived both shipments for ${cost} credits, ${inBudget ? 'within the budget' : `over the budget of ${round.budget}. Remove what it does not need to earn the second star`}.`),
+      h('p', {}, `Your ${round.road ? 'settings' : 'pipeline'} survived both shipments for ${cost} credits, ${inBudget ? 'within the budget' : `over the budget of ${round.budget}. ${round.road ? 'Use fewer or smaller workers' : 'Remove what it does not need'} to earn the second star`}.`),
       h('button', { class: 'primary', 'data-key': 'predict', onclick: openPrediction }, answered || stars.predicted ? 'Predict again' : hintsShown ? 'Predict what one change does' : 'Predict for the third star'),
       ' ',
       h('button', { 'data-key': 'recap', onclick: openRecap }, 'Skip to the recap'),

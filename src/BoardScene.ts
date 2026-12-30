@@ -279,7 +279,7 @@ export class BoardScene extends Phaser.Scene {
       sprite.body
         .setPosition(x, y - lift)
         .setDepth(target.y + 20)
-        .setScale(isWaste ? 0.75 : 0.88)
+        .setScale((isWaste ? 0.75 : 0.88) * (crystal.size ?? 1))
         .setAlpha(isWaste && crystal.look !== 'lost' ? 0.85 : 1);
       if (leavesTrail && crystal.state === 'moving' && old && old.distance !== crystal.distance) this.trail.emitParticleAt(x, y - 14 - lift);
     }
@@ -297,7 +297,10 @@ export class BoardScene extends Phaser.Scene {
       return;
     }
 
-    if (state === 'dropped' || state === 'accepted') {
+    if (state === 'working' || state === 'spilled' || old.state === 'working' || old.state === 'spilled') {
+      if (!this.calm) sprite.hop = { from: { x, y }, start: now };
+      this.onHappening(state === 'spilled' ? 'dropped' : 'worked', 0);
+    } else if (state === 'dropped' || state === 'accepted') {
       // Everything accepted arrives at the same moment, so spread it out.
       const wait = state === 'accepted' ? pile * HOP_GAP_MS : 0;
       if (!this.calm) sprite.hop = { from: { x, y }, start: now + wait };
@@ -325,7 +328,7 @@ export class BoardScene extends Phaser.Scene {
     this.sparks.setParticleTint(color).explode(count, x, y);
   }
 
-  private crystalPoint({ state, road, distance, lane, pile }: Crystal): Point {
+  private crystalPoint({ state, road, distance, lane, pile, size = 1 }: Crystal): Point {
     const { x, y } = pointOnRoad(this.roads[road], distance);
     if (state === 'moving' || state === 'refused') {
       return { x, y: y + lane * 11 };
@@ -335,7 +338,9 @@ export class BoardScene extends Phaser.Scene {
     const art = stop === this.roads[0].length - 1 ? 'store' : this.buildings[stop - 1].art;
     const top = y - spritesData.frames[art].height + 4;
     if (state === 'dropped') return { x: x + FROM_MIDDLE[pile % 5] * 33, y: top - Math.floor(pile / 5) * 34 };
-    if (state === 'accepted') return { x: x - 72 + (pile % 5) * 36, y: top - Math.floor(pile / 5) * 36 };
+    if (state === 'accepted' || state === 'working') return { x: x + ((pile % 5) - 2) * 36 * size, y: top - Math.floor(pile / 5) * 36 * size };
+    // The yard: on the grass behind the building, where no road passes.
+    if (state === 'spilled') return { x: x + 70 + (pile % 5) * 20, y: y - 70 + Math.floor(pile / 5) * 16 + (pile % 5) * 10 };
     return { x, y: top };
   }
 
@@ -500,7 +505,10 @@ interface Building {
 function artFor(op: Op | null): Art {
   switch (op?.type) {
     case undefined:
+    case 'tune':
       return 'plot';
+    case 'read':
+      return 'forge';
     case 'cast':
       return op.strict ? 'forge_strict' : 'forge';
     case 'drop_nulls':

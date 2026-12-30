@@ -1,0 +1,168 @@
+{
+  "id": "marketplace-05",
+  "region": "Marketplace",
+  "building": "market",
+  "title": "Tuning",
+  "target": "silver.orders",
+  "stations": [
+    {"id": "read", "name": "Read orders", "cost": 0, "op": {"type": "read"}},
+    {"id": "one_per_order", "name": "Remove repeats", "cost": 0, "op": {"type": "distinct", "on": ["order_id"]}},
+    {"id": "names", "name": "Add names", "cost": 0, "op": {"type": "join", "as": "silver", "how": "left", "left": "road", "on": ["customer_id"], "take": ["customer_name"]}},
+    {
+      "id": "small_desk",
+      "name": "Foreman's desk",
+      "cost": 0,
+      "op": {"type": "tune", "threshold": "10MB", "thresholdGb": 0.01, "hint": false, "memoryGb": 16, "credits": 2},
+      "settings": [
+        {
+          "name": "spark.sql.shuffle.partitions",
+          "options": [
+            {"id": "8", "name": "8", "set": {"partitions": 8}},
+            {"id": "256", "name": "256", "set": {"partitions": 256}}
+          ]
+        },
+        {
+          "name": "Workers (2 credits each)",
+          "options": [
+            {"id": "4", "name": "4", "set": {"workers": 4}},
+            {"id": "8", "name": "8", "set": {"workers": 8}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "desk",
+      "name": "Foreman's desk",
+      "cost": 0,
+      "op": {"type": "tune", "hint": false},
+      "settings": [
+        {
+          "name": "spark.sql.shuffle.partitions",
+          "options": [
+            {"id": "8", "name": "8", "set": {"partitions": 8}},
+            {"id": "32", "name": "32", "set": {"partitions": 32}},
+            {"id": "256", "name": "256", "set": {"partitions": 256}},
+            {"id": "20000", "name": "20000", "set": {"partitions": 20000}}
+          ]
+        },
+        {
+          "name": "spark.sql.autoBroadcastJoinThreshold, or a hint",
+          "options": [
+            {"id": "10mb", "name": "10 MB (default)", "set": {"threshold": "10MB", "thresholdGb": 0.01}},
+            {"id": "100mb", "name": "100 MB", "set": {"threshold": "100MB", "thresholdGb": 0.1}},
+            {"id": "20gb", "name": "20 GB", "set": {"threshold": "20GB", "thresholdGb": 20}},
+            {"id": "hint", "name": "hint: broadcast(customers)", "set": {"threshold": "10MB", "thresholdGb": 0.01, "hint": true}}
+          ]
+        },
+        {
+          "name": "spark.default.parallelism",
+          "options": [
+            {"id": "8", "name": "8", "set": {"parallelism": 8}},
+            {"id": "256", "name": "256", "set": {"parallelism": 256}}
+          ]
+        },
+        {
+          "name": "Workers",
+          "options": [
+            {"id": "2", "name": "2", "set": {"workers": 2}},
+            {"id": "4", "name": "4", "set": {"workers": 4}},
+            {"id": "6", "name": "6", "set": {"workers": 6}}
+          ]
+        },
+        {
+          "name": "spark.executor.memory",
+          "options": [
+            {"id": "16", "name": "16 GB, 2 credits each", "set": {"memoryGb": 16, "credits": 2}},
+            {"id": "32", "name": "32 GB, 3 credits each", "set": {"memoryGb": 32, "credits": 3}}
+          ]
+        }
+      ]
+    }
+  ],
+  "rounds": [
+    {
+      "name": "Repair",
+      "intro": "Every order reaches silver correctly, but long after the market needs it. Press Run and watch the workers' lamps.",
+      "goals": [
+        "64 GB of orders, each order once",
+        "Everything arrives within 13 minutes"
+      ],
+      "inputs": [
+        {"table": "bronze.orders", "variable": "orders", "name": "Bronze mine", "noun": "Block", "nameColumn": "block", "art": "mine", "columns": []}
+      ],
+      "road": ["read", "one_per_order"],
+      "start": ["small_desk:8,4"],
+      "stations": [],
+      "store": [],
+      "shipments": [
+        {"name": "Today", "rows": [[]], "expected": [], "load": {"ordersGb": 64, "deadline": 13}}
+      ]
+    },
+    {
+      "name": "Build",
+      "intro": "Now every order also needs its customer's name. Set the whole desk yourself, for today and for tomorrow's festival.",
+      "goals": [
+        "Today: 64 GB of orders and 80 MB of customers, within 13 minutes",
+        "Tomorrow: a festival brings 160 GB of orders, and the neighbouring kingdom's register makes customers 12 GB. Within 60 minutes",
+        "The same settings must work on both days"
+      ],
+      "inputs": [
+        {"table": "bronze.orders", "variable": "orders", "name": "Bronze mine", "noun": "Block", "nameColumn": "block", "art": "mine", "columns": []},
+        {"table": "silver.customers", "variable": "customers", "name": "Customers", "noun": "Block", "nameColumn": "block", "art": "town", "columns": [], "gate": 2}
+      ],
+      "road": ["read", "one_per_order", "names"],
+      "start": ["desk"],
+      "stations": [],
+      "budget": 8,
+      "hints": [
+        "Look at the foreman's report. Are all the cores busy? Does a task hold more than its memory?",
+        "How large is customers today, and tomorrow? Which choice looks at the size again on every run?",
+        "Give every core several small tasks with 256 partitions. Let Spark decide on the broadcast with a 100 MB threshold. Four small workers are enough."
+      ],
+      "store": [],
+      "shipments": [
+        {"name": "Today", "rows": [[], []], "expected": [], "load": {"ordersGb": 64, "customersGb": 0.08, "deadline": 13}},
+        {"name": "Tomorrow", "rows": [[], []], "expected": [], "load": {"ordersGb": 160, "customersGb": 12, "deadline": 60}}
+      ]
+    }
+  ],
+  "briefing": {
+    "story": "The orders reach silver without a mistake, but the market opens long before they arrive. The old foreman chose the settings years ago, when there were only a few carts a day.",
+    "learn": "Read what a slow run is short of, change the setting that fixes it, and measure again.",
+    "tips": [
+      "The road is fixed and its rows are always right. You only change the settings on the foreman's desk.",
+      "One crystal is a block of 8 GB of orders here, not one row.",
+      "Each worker has 4 cores, and each core works on one task at a time. A lamp shows a core at work.",
+      "A task that gets more data than its memory holds spills: blocks go out to the yard and come back in.",
+      "The foreman's report shows every stage, and keeps your earlier attempts to compare.",
+      "Adaptive Query Execution is switched off, so you see what each setting does. Databricks has it on by default. The minutes are invented."
+    ]
+  },
+  "prediction": {
+    "question": "Take the settings that work, with 4 small workers. Now set spark.sql.shuffle.partitions to 8, and spark.default.parallelism to 256. What happens tomorrow?",
+    "options": [
+      "Nothing changes, because one setting makes up for the other.",
+      "The run stops with an error.",
+      "It is late: half of the cores are idle, and the tasks spill.",
+      "It is late, because customers is broadcast."
+    ],
+    "answer": 2,
+    "explanation": "spark.default.parallelism is for RDDs. Removing repeats and joining DataFrames use spark.sql.shuffle.partitions, so there were only 8 large tasks for 16 cores.",
+    "build": ["desk:8,100mb,256,4,16"]
+  },
+  "recap": {
+    "text": [
+      "Aim for more tasks than cores, each small enough for its memory. More workers only help when there are tasks to share out.",
+      "A broadcast sends the small table to every worker, so the large one is not shuffled for the join. The threshold looks at the size on every run. A broadcast() hint does not.",
+      "On Databricks, much of this is automatic. Adaptive Query Execution is on by default. It merges partitions that are too small, and can switch to a broadcast during the run. spark.sql.shuffle.partitions can also be auto, which is the default on serverless.",
+      "spark.default.parallelism is for RDDs. spark.executor.memory and spark.driver.memory are set when the compute starts, not from a running notebook."
+    ],
+    "code": "spark.conf.set(\"spark.sql.shuffle.partitions\", \"auto\")\nspark.conf.set(\"spark.sql.autoBroadcastJoinThreshold\", \"100MB\")\n\n# Only for a table that stays small\norders.join(broadcast(customers), \"customer_id\", \"left\")",
+    "docs": [
+      {"name": "Adaptive Query Execution", "url": "https://docs.databricks.com/aws/en/optimizations/aqe"},
+      {"name": "Spark settings on Databricks", "url": "https://docs.databricks.com/aws/en/spark/conf"},
+      {"name": "Skew and spill", "url": "https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/long-spark-stage-page"}
+    ],
+    "exercise": "In Databricks Free Edition, run a large dropDuplicates with spark.sql.shuffle.partitions at 2 and then at auto, and compare the times. The other settings of this level can't be changed on serverless."
+  }
+}

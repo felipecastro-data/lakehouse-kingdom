@@ -1,10 +1,12 @@
 // Where every crystal is at one moment of a recorded run. The screen only draws the answer,
 // so pausing, stepping and jumping are just a different moment.
 import type { Row, Run } from './simulation';
+import type { Stage } from './tuning';
 
 export interface Crystal {
   row: Row;
-  state: 'moving' | 'dropped' | 'error' | 'accepted' | 'refused';
+  /** `working` and `spilled` blocks are in a station of a tuning round: in memory, or out in the yard. */
+  state: 'moving' | 'dropped' | 'error' | 'accepted' | 'refused' | 'working' | 'spilled';
   /** 0 is the main road, and the others are the side roads of the later inputs, which are one stop long. */
   road: number;
   /** Distance along the road, in stops: 0 is the mine, 1 the first plot, and so on up to the store. */
@@ -13,6 +15,8 @@ export interface Crystal {
   lane: number;
   /** Their place in the pile beside the road. */
   pile: number;
+  /** 1 when left out. */
+  size?: number;
 }
 
 /** A place in the line of crystals on the road. */
@@ -33,6 +37,7 @@ export function lastMoment(run: Run): number {
 
 export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[] {
   const time = Math.min(Math.max(moment, 0), lastMoment(run));
+  if (run.steps[0]?.stage) return blocksAt(run, time, gateStop);
   const done = Math.floor(time);
   const progress = smooth(time - done);
   const piles = new Map<number, number>();
@@ -128,6 +133,68 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
     });
   }
   return order.flatMap((id) => out.get(id) ?? []);
+}
+
+/** How often a block that does not fit goes out to the yard and back. */
+const SPILL_TRIPS = 3;
+
+/** A tuning round: the blocks wait before a station until a wave of tasks has room for them. */
+function blocksAt(run: Run, time: number, storeStop: number): Crystal[] {
+  const [{ rows }, side] = run.inputs;
+  const done = Math.floor(time);
+  const part = time - done;
+  const step = run.steps.at(done);
+  const isLate = run.issues.length > 0;
+
+  // Five deep and as wide as needed, so a big shipment fits on one stretch of road.
+  const wide = Math.ceil(rows.length / 5);
+
+  const blocks = rows.map((row, i): Crystal => {
+    const wait = (stop: number) => ({ distance: stop + 0.78 - 0.13 * Math.floor(i / wide), lane: ((i % wide) - (wide - 1) / 2) * (4 / wide) * 0.9 });
+    const at = (from: { distance: number; lane: number }, to: { distance: number; lane: number }, progress: number, state: Crystal['state'] = 'moving'): Crystal => ({
+      row,
+      state,
+      road: 0,
+      distance: from.distance + (to.distance - from.distance) * smooth(progress),
+      lane: from.lane + (to.lane - from.lane) * smooth(progress),
+      pile: i,
+      size: 0.7,
+    });
+
+    if (!step) {
+      const last = wait(run.steps.length);
+      if (isLate || run.stopped) return at(last, last, 0, done > run.steps.length ? 'refused' : 'moving');
+      return at(last, { distance: storeStop, lane: 0 }, done > run.steps.length ? 1 : part, done > run.steps.length ? 'accepted' : 'moving');
+    }
+    const stop = step.plot + 1;
+    if (step.outcomes[i].status === 'stopped') return at(wait(stop - 1), wait(stop - 1), 0);
+    const [start, end] = workOf(step.stage!, i, rows.length);
+    const travel = Math.min(0.12, (end - start) / 3);
+    const inside = { distance: stop, lane: 0 };
+    if (part < start + travel) return at(wait(stop - 1), inside, Math.max(0, part - start) / travel);
+    if (part > end - travel) return at(inside, wait(stop), Math.min(1, (part - end + travel) / travel));
+    const worked = (part - start - travel) / (end - start - 2 * travel);
+    const isOut = step.stage!.spills && (worked * SPILL_TRIPS + (i / rows.length) * 0.4) % 1 > 0.5;
+    return { ...at(inside, inside, 0, isOut ? 'spilled' : 'working'), pile: end - start > 1.5 / rows.length ? i : i % 5 };
+  });
+
+  if (side) {
+    const { status } = run.steps.at(-1)!.outcomes.at(-1)!;
+    const joins = done >= run.steps.length ? 1 : done === run.steps.length - 1 ? Math.min(1, part / 0.3) : 0;
+    const crystal: Crystal = { row: side.rows[0], state: 'moving', road: 1, distance: 0.55 + 0.45 * smooth(joins), lane: 0, pile: 0 };
+    // It becomes a part of the orders, unless it is too big to send.
+    if (joins < 1) blocks.push(crystal);
+    else if (status === 'error') blocks.push({ ...crystal, road: 0, distance: run.steps.length, state: 'error' });
+  }
+  return blocks;
+}
+
+/** When the first task on a block starts and the last one ends, as parts of the stage. */
+function workOf({ tasks, cores, waves, broadcast }: Stage, block: number, blocks: number): [number, number] {
+  if (broadcast) return [block / blocks, (block + 1) / blocks];
+  const first = Math.floor((block * tasks) / blocks);
+  const last = Math.max(first, Math.ceil(((block + 1) * tasks) / blocks) - 1);
+  return [Math.floor(first / cores) / waves, (Math.floor(last / cores) + 1) / waves];
 }
 
 /** A wrong column type makes the store refuse the whole shipment. Other problems only affect their own row. */

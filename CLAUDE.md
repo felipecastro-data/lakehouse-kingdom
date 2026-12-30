@@ -3,7 +3,7 @@
 2D isometric medieval browser game that teaches the Databricks Certified Data Engineer Associate exam topics.
 Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before starting a phase or a level.
 
-**Current phase: 2. Phase 1 is approved. Level 1's art, sound and animation are published. Levels 2 to 4 are published, with stars, prediction, hints, recap, a start menu, instructions (`briefing` in each level file) and saved progress. The Marketplace path (`src/path.ts`), moved forward from Phase 4, is published. Level 5 is being designed (`docs/levels/marketplace-05.md`) and is not built until the owner approves the design. The island map, town and locked regions stay in Phase 4. Phase 2 ends in a decision point (brief, section 10).** Update this line when a phase is approved or finished.
+**Current phase: 2. Phase 1 is approved. Level 1's art, sound and animation are published. Levels 2 to 4 are published, with stars, prediction, hints, recap, a start menu, instructions (`briefing` in each level file) and saved progress. The Marketplace path (`src/path.ts`), moved forward from Phase 4, is published. Level 5 (tuning, Phase 3) is published. Level 6 waits for approval of its design. Level 7 and the boss are not started. The island map, town and locked regions stay in Phase 4. Phase 2 ends in a decision point (brief, section 10).** Update this line when a phase is approved or finished.
 
 ## How to work
 
@@ -15,7 +15,7 @@ Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before star
 
 - If the player can win without understanding the concept, redesign or drop the level.
 - Before building a level, state its learning goal and how a player could win without understanding it. Fix that first.
-- One crystal is one row of data. Failure must show which rows were lost, duplicated or broken, and at which station.
+- One crystal is one row of data. Level 5 is the approved exception: there it is a block of 8 GB. Failure must show which rows were lost, duplicated or broken, and at which station.
 - After a correct run, the same pipeline must also survive a second batch of data ("tomorrow's shipment").
 - Every level must pass the level checker: a test that tries every possible build and lists the ones that win.
 - Verify Databricks behaviour in the official docs, not from memory. If the exam guide and the docs disagree, say so.
