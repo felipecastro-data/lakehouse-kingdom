@@ -3,11 +3,12 @@
 2D isometric medieval browser game that teaches the Databricks Certified Data Engineer Associate exam topics.
 Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before starting a phase or a level.
 
-**Current phase: 2. Phase 1 is approved. Level 1's art, sound and animation are published. Levels 2 to 4 are published, with stars, prediction, hints, recap, a start menu, instructions (`briefing` in each level file) and saved progress. The Marketplace path (`src/path.ts`), moved forward from Phase 4, is published. Levels 5 (tuning), 6 (gold objects) and 7 (data quality rules), Phase 3, are published. The boss is being designed and waits for the owner's approval before it is built. The island map, town and locked regions stay in Phase 4. Phase 2 ends in a decision point (brief, section 10).** Update this line when a phase is approved or finished.
+**Current state: the Marketplace (Phases 0 to 3) is built. On 30 December 2026 the owner asked for the rest of the game without stops for approval.** Update this line when a region is finished.
 
 ## How to work
 
-- One phase at a time (brief, section 10). Stop after each phase, show the result, and wait for approval.
+- Keep going through the phases (brief, section 10) without waiting for the owner. The owner doesn't review the work: the `game-reviewer` agent (`.claude/agents/game-reviewer.md`) does. Fix its blocking findings, then commit and push.
+- The game teaches concepts. It doesn't run on Databricks, connect to it, or send the player there for exercises. Docs links in the recap are fine.
 - The owner is a senior data engineer, new to web and game development. Explain web and game choices briefly in plain language; don't explain data engineering basics.
 - Ask before adding any paid service, upgrading a plan, or deploying. A deployed URL is public.
 

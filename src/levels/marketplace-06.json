@@ -316,7 +316,6 @@
       {"name": "When to use each one", "url": "https://docs.databricks.com/aws/en/ldp/concepts/index#when-to-use-views-mvs-and-sts"},
       {"name": "Streaming tables", "url": "https://docs.databricks.com/aws/en/ldp/concepts/streaming-tables"},
       {"name": "Incremental refresh", "url": "https://docs.databricks.com/aws/en/ldp/incremental-refresh"}
-    ],
-    "exercise": "In Databricks Free Edition, create the four objects on a small table. Insert a row, update another, refresh the two that need it one after the other, and compare the four answers."
+    ]
   }
 }

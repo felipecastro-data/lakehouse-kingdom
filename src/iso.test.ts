@@ -27,7 +27,8 @@ function expectSamePoint(actual: Point, expected: Point) {
 
 describe('road', () => {
   it('fits on the board for every number of plots, with a straight leg between stops', () => {
-    for (const plots of [1, 2, 3, 4, 5]) {
+    for (const plots of [1, 2, 3, 4, 5, 7]) {
+      const leg = plots > 5 ? 2 : 3;
       const stops = roadStops(plots);
       expect(stops).toHaveLength(plots + 2);
       for (const { col, row } of stops) {
@@ -36,18 +37,18 @@ describe('road', () => {
       }
       for (let i = 1; i < stops.length; i++) {
         const [cols, rows] = [stops[i].col - stops[i - 1].col, stops[i - 1].row - stops[i].row];
-        expect([cols, rows]).toEqual(i % 2 ? [3, 0] : [0, 3]);
+        expect([cols, rows]).toEqual(i % 2 ? [leg, 0] : [0, leg]);
       }
     }
   });
 
-  it('leaves room for side roads at the first and third plot', () => {
-    for (const [plots, gates] of [[1, [0]], [4, [0, 2]]] as const) {
+  it('leaves room for side roads at every other plot', () => {
+    for (const [plots, gates] of [[1, [0]], [4, [0, 2]], [7, [0, 4]]] as const) {
       const stops = roadStops(plots);
       for (const gate of gates) {
-        const { col, row } = sideStart(stops[gate + 1]);
+        const { col, row } = sideStart(stops, gate);
         expect(col).toBeLessThan(GRID);
-        for (const stop of stops) expect(Math.hypot(stop.col - col, stop.row - row)).toBeGreaterThanOrEqual(3);
+        for (const stop of stops) expect(Math.hypot(stop.col - col, stop.row - row)).toBeGreaterThanOrEqual(plots > 5 ? 2 : 3);
       }
     }
   });

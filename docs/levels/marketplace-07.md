@@ -160,7 +160,6 @@ Also worth saying in the recap:
 - Quarantine is not an action. It is a pattern: flag the rows, store them all, and read the good and bad ones through two views. Use it when someone will repair the rows.
 - Outside pipelines, Delta tables have `NOT NULL` and `CHECK` constraints, which reject the whole write.
 
-Exercise for Free Edition: create this table in a pipeline from a few rows, run it, and look at the Expectations tab. Then add a forged seal and run it again.
 
 ## Does it fit the Builder engine?
 

@@ -344,7 +344,6 @@
       {"name": "Expectations", "url": "https://docs.databricks.com/aws/en/ldp/expectations"},
       {"name": "Advanced patterns", "url": "https://docs.databricks.com/aws/en/ldp/expectation-patterns"},
       {"name": "Table constraints", "url": "https://docs.databricks.com/aws/en/tables/constraints"}
-    ],
-    "exercise": "In Databricks Free Edition, create this table in a pipeline from a few rows, run it, and look at its Expectations tab. Then add a forged seal and run it again."
+    ]
   }
 }

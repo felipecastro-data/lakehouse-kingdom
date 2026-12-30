@@ -137,7 +137,6 @@ Remaining weakness: a player may add `distinct` only because the goal says "exac
 
 A left join keeps every row of the left table and fills the gaps with NULL. A key that is not unique on the other side multiplies rows. PySpark `union` matches columns by position and keeps duplicates, like SQL `UNION ALL`. Plain SQL `UNION` removes them.
 
-Exercise for Free Edition: create both small tables, run the join with each type and compare `count()`. Then swap two columns and compare `union` with `unionByName`.
 
 ## What the engine needs
 

@@ -22,8 +22,9 @@ export interface Expect {
   action?: Action;
 }
 
+/** Whether every plot is a rule. The boss has one rule on a longer road. */
 export function hasRules(round: Round): boolean {
-  return round.shipments[0].report !== undefined;
+  return round.shipments[0].report !== undefined && round.silver === undefined;
 }
 
 export function ruleOf(station: Station): Expect {
@@ -41,7 +42,7 @@ export function sqlOf({ checks, combine }: Expect): string {
     .join(` ${combine} `);
 }
 
-function passes({ checks, combine }: Expect, { values: row }: Row): boolean {
+export function passes({ checks, combine }: Expect, { values: row }: Row): boolean {
   const results = checks!.map(({ column, is, values }) => {
     const value = row[column];
     if (is === 'IS NOT NULL') return value !== null;

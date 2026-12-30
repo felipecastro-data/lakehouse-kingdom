@@ -1,6 +1,7 @@
 // Runs a pipeline on a shipment and records every step. Nothing here uses Phaser or the page.
 // It copies Spark's behaviour with ANSI mode on, the default from Databricks Runtime 17.
 import { type Gold, type Happens, type Scene, goldCode, goldRun, hasCounters } from './gold';
+import { type SummaryObject, findMedallionIssues, gateStep, isMedallion, medallionCode } from './medallion';
 import { type Expect, hasRules, qualityCode, qualityRun } from './quality';
 import { type Load, type Stage, type Tuning, tunedRun, tuningCode } from './tuning';
 
@@ -35,7 +36,7 @@ export type Op =
   /** Rows are repeats when they agree on every column, or only on the columns in `on`. */
   | { type: 'distinct'; on?: string[] }
   /** One row per group. `aggs` holds the SQL of each new column, such as "count(*)". */
-  | { type: 'aggregate'; by: string[]; aggs: Record<string, string> }
+  | { type: 'aggregate'; by: string[]; aggs: Record<string, string>; object?: SummaryObject }
   /** Gates bring in the table of their side road. */
   | { type: 'union'; as: string; byName: boolean }
   | { type: 'join'; as: string; how: JoinType; left: 'road' | 'side'; on: string[]; take: string[] }
@@ -114,6 +115,8 @@ export interface Round {
   inputs: Input[];
   start: Build;
   stations: string[];
+  /** The plot of the silver gate, on a road that goes on to gold. */
+  silver?: number;
   /** In a tuning round these stations stay on the road, and the build holds only the foreman's desk. */
   road?: string[];
   budget?: number;
@@ -136,7 +139,7 @@ export interface Level {
   briefing: { story: string; learn: string; tips: string[] };
   /** The third star: what would one change do to the last shipment of the last round? */
   prediction: { question: string; options: string[]; answer: number; explanation: string; build: Build };
-  recap: { text: string[]; code: string; docs: { name: string; url: string }[]; exercise: string };
+  recap: { text: string[]; code: string; docs: { name: string; url: string }[] };
 }
 
 /**
@@ -172,7 +175,7 @@ export interface Step {
 }
 
 export interface Issue {
-  kind: 'error' | 'type' | 'lost' | 'empty' | 'invented' | 'unexpected' | 'changed' | 'repeated' | 'no_order' | 'late' | 'slow' | 'refused_broadcast' | 'count';
+  kind: 'error' | 'type' | 'lost' | 'empty' | 'invented' | 'unexpected' | 'changed' | 'repeated' | 'no_order' | 'late' | 'slow' | 'refused_broadcast' | 'count' | 'stale';
   /** The step that caused it. A number equal to `steps.length` means the store. */
   step: number;
   /** The counter it is about. */
@@ -225,6 +228,12 @@ export function isReady(level: Level, id: string | null): boolean {
   return (stationById(level, id).settings ?? []).every(({ notFor }, i) => (notFor !== undefined && chosen[0] === notFor) || Boolean(chosen[i]));
 }
 
+/** Whether a station belongs to its plot, so the player can only change its settings. */
+export function isFixed({ start, stations }: Round, plot: number): boolean {
+  const id = start[plot];
+  return Boolean(id) && !stations.includes(id!.split(':')[0]);
+}
+
 /** The same station with one setting changed. */
 export function choose(level: Level, id: string, setting: number, option: string): string {
   const [name, choices = ''] = id.split(':');
@@ -264,7 +273,12 @@ export function run(level: Level, round: Round, build: Build, shipment: Shipment
     if (stopped) break;
   }
 
-  const result = { inputs, steps, output: stopped ? [] : rows, stopped };
+  const day = round.shipments.indexOf(shipment);
+  const last = steps.at(-1)?.station.op;
+  // A table keeps the result of the day it was made.
+  const isStale = isMedallion(round) && day > 0 && last?.type === 'aggregate' && last.object === 'table';
+  const result = { inputs, steps, output: stopped ? [] : isStale ? run(level, round, build, round.shipments[0]).output : rows, stopped };
+  if (isMedallion(round) && !stopped) return { ...result, issues: findMedallionIssues(round, result, shipment, isStale) };
   return { ...result, issues: findIssues(level, round, result, types, shipment.expected) };
 }
 
@@ -335,7 +349,8 @@ function work(station: Station, plot: number, rows: Row[], types: Types): Step {
         ...op.by.map((column, i) => [column, keys[i]]),
         ...Object.entries(op.aggs).map(([name, expression]) => [name, aggregate(expression, members)]),
       ]);
-      const group = { id: `group ${keys.join(', ')}`, name: keys.join(', '), tag: keys.map((key) => String(key)[0]).join(''), values };
+      const name = keys.map((key, i) => key ?? `no ${op.by[i]}`).join(', ');
+      const group = { id: `group ${name}`, name, tag: keys.map((key) => (key === null ? '?' : String(key)[0])).join(''), values };
       for (const member of members) outcomes.get(member)!.after = group;
     }
     return { plot, station, outcomes: [...outcomes.values()], types: typesAfter(op, types) };
@@ -343,7 +358,7 @@ function work(station: Station, plot: number, rows: Row[], types: Types): Step {
   if (op.type === 'union' || op.type === 'join') throw new Error(`"${station.id}" needs a second road`);
   if (op.type === 'read' || op.type === 'tune') throw new Error(`"${station.id}" only works in a tuning round`);
   if (op.type === 'gold') throw new Error(`"${station.id}" only works behind a counter`);
-  if (op.type === 'expect') throw new Error(`"${station.id}" only works in a round with rules`);
+  if (op.type === 'expect') return gateStep(station, plot, rows, types);
   if (op.type === 'explode') {
     const outcomes = rows.flatMap((row): Outcome[] => {
       const list = row.values[op.column] as string[] | null;
@@ -394,6 +409,10 @@ function planProblem({ name, op }: Station, types: Types): string | undefined {
     const missing = op.on?.find((column) => !types[column]);
     // Spark's own error code here is an internal one, so there is none to show.
     return missing && `"${name}" compares the column ${missing}, which does not exist at that point.`;
+  }
+  if (op.type === 'aggregate') {
+    const missing = Object.values(op.aggs).map((expression) => readAggregate(expression).column).find((column) => column !== '*' && !types[column]);
+    return missing && `UNRESOLVED_COLUMN: "${name}" needs the column ${missing}, which does not exist at that point.`;
   }
   if (op.type !== 'split' && op.type !== 'array_remove' && op.type !== 'explode' && op.type !== 'not_equal' && op.type !== 'fill_null') return undefined;
   const type = types[op.column];
@@ -542,6 +561,9 @@ function findIssues(level: Level, round: Round, result: Omit<Run, 'issues'>, typ
     const step = gate - 1;
     const { station, outcomes } = steps[step];
     const { before } = outcomes.find(({ status }) => status === 'error')!;
+    if (station.op.type === 'expect') {
+      return [{ kind: 'error', step, row: before.id, rowName: before.name, message: `EXPECTATION_VIOLATION: "${station.name}" stopped the whole update at the first order that broke its rule. The good orders did not get through either.` }];
+    }
     const column = 'column' in station.op ? station.op.column! : '';
     const bad = station.op.type === 'not_equal' ? station.op.value : before.values[column];
     return [
@@ -747,10 +769,15 @@ function findItemIssues(round: Round, { steps, output }: Omit<Run, 'issues'>, ex
 }
 
 /** Which columns a union by position mixed up: "crates landed in customer_no, and customer_no in crates". */
-function swapped({ before, after }: Outcome): string {
+export function swapped({ before, after }: Outcome): string {
   const from = Object.keys(before.values);
   const moves = Object.keys(after.values).flatMap((column, i) => (from[i] === column ? [] : [[from[i], column]]));
   return moves.map(([source, column], i) => `${source}${i ? '' : ' landed'} in ${column}`).join(', and ');
+}
+
+/** Whether two lists hold the same values, in any order. */
+export function sameValues(some: Value[], others: Value[]): boolean {
+  return some.length === others.length && some.every((value) => others.includes(value)) && others.every((value) => some.includes(value));
 }
 
 /** A value as Spark would print it. */
@@ -773,6 +800,7 @@ export interface CodeLine {
 export function toCode(level: Level, round: Round, build: Build): CodeLine[] {
   if (round.road) return tuningCode(isReady(level, build[0]) ? (stationById(level, build[0]!).op as Tuning) : undefined, level.target, round.inputs.length > 1);
   if (hasCounters(round)) return goldCode(level, build.map((id) => stationById(level, id!)));
+  if (isMedallion(round)) return medallionCode(level, round, build);
   if (hasRules(round)) return qualityCode(level, round, build.map((id) => stationById(level, id!)));
   const write = (variable: string) => ({ text: `${variable}.write.mode("overwrite").saveAsTable("${level.target}")` });
   const { inputs } = round;
@@ -830,7 +858,7 @@ export function codeFor(op: Op): string {
   return op.type === 'split' || op.type === 'array_remove' || op.type === 'explode' ? listFunctionFor(op) : methodFor(op);
 }
 
-function methodFor(op: Op): string {
+export function methodFor(op: Op): string {
   switch (op.type) {
     case 'cast':
       return `.withColumn("${op.column}", expr("${castFor(op)}"))`;

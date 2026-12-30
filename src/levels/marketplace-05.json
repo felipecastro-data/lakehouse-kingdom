@@ -162,7 +162,6 @@
       {"name": "Adaptive Query Execution", "url": "https://docs.databricks.com/aws/en/optimizations/aqe"},
       {"name": "Spark settings on Databricks", "url": "https://docs.databricks.com/aws/en/spark/conf"},
       {"name": "Skew and spill", "url": "https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/long-spark-stage-page"}
-    ],
-    "exercise": "In Databricks Free Edition, run a large dropDuplicates with spark.sql.shuffle.partitions at 2 and then at auto, and compare the times. The other settings of this level can't be changed on serverless."
+    ]
   }
 }

@@ -3,14 +3,13 @@ import type { BoardScene } from './BoardScene';
 import { type Scene, counterRoads, goldOf, hasCounters } from './gold';
 import { isMuted, play, setMuted } from './sound';
 import { roadStops, tileToWorld } from './iso';
-import { UPCOMING } from './levels';
+import { isMedallion } from './medallion';
 import { LEVEL_STOPS, roadPath } from './path';
 import { type Crystal, type Look, crystalsAt, lastMoment } from './playback';
 import { hasRules, ruleOf } from './quality';
 import { type Progress, STARS, type Stars, loadFromBrowser, readProgress, saveToBrowser, writeProgress } from './progress';
 import {
   type Build,
-  type Input,
   type Issue,
   type Level,
   type Row,
@@ -21,6 +20,7 @@ import {
   choose,
   codeFor,
   costOf,
+  isFixed,
   isReady,
   run as runPipeline,
   show,
@@ -132,11 +132,10 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     if (playing) goTo(moment);
     const menu = element('menu') as HTMLDialogElement;
     const next = nextLevel() ?? levels[0];
-    const number = levels.indexOf(next) + 1;
     element('menu-play').replaceChildren(
       started
         ? h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => menu.close() }, 'Back to the board')
-        : h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => startLevel(next) }, `${number === 1 ? 'Start' : 'Continue'} with level ${number}`),
+        : h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => startLevel(next) }, `${next === levels[0] ? 'Start' : 'Continue'} with ${shortName(next)}`),
     );
     drawPath();
     menu.showModal();
@@ -149,6 +148,19 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     openBriefing();
   }
 
+  /** The boss closes the path, so it has no number. */
+  function isBoss(of: Level): boolean {
+    return levels.indexOf(of) === LEVEL_STOPS.length - 1;
+  }
+
+  function shortName(of: Level): string {
+    return isBoss(of) ? 'the boss' : `level ${levels.indexOf(of) + 1}`;
+  }
+
+  function fullName(of: Level): string {
+    return isBoss(of) ? of.title : `Level ${levels.indexOf(of) + 1}: ${of.title}`;
+  }
+
   /** The first level that has not been won yet. */
   function nextLevel(): Level | undefined {
     return levels.find((_, i) => !earned[i].correct);
@@ -158,21 +170,20 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   function drawPath(): void {
     const next = nextLevel();
     element('path-levels').replaceChildren(
-      ...[...levels, ...UPCOMING].map((stop, i) => {
-        const level = levels.at(i);
+      ...levels.map((level, i) => {
         const { x, y } = tileToWorld(LEVEL_STOPS[i]);
-        const building = stop.building as Art;
+        const building = level.building as Art;
         const place = `left: ${(x + PATH_VIEW.x) / PATH_VIEW.width * 100}%; top: ${(y + PATH_VIEW.y) / PATH_VIEW.height * 100}%; --depth: ${Math.round(y)}; --rise: ${inPath(sprites.frames[building].height)}`;
         return h(
           'li',
-          { style: place, class: level === undefined ? 'upcoming' : level === next ? 'next' : '' },
+          { style: place, class: level === next ? 'next' : '' },
           h(
             'button',
-            { 'data-key': `level-${i}`, disabled: level === undefined, onclick: () => startLevel(levels[i]) },
+            { 'data-key': `level-${i}`, onclick: () => startLevel(level) },
             drawArt(building),
-            ...(level && level === next ? [drawArt('gem')] : []),
-            h('span', { class: 'name' }, h('span', { class: 'number' }, i === LEVEL_STOPS.length - 1 ? '' : String(i + 1)), stop.title),
-            level ? drawStars(level) : h('small', {}, 'Not built yet'),
+            ...(level === next ? [drawArt('gem')] : []),
+            h('span', { class: 'name' }, h('span', { class: 'number' }, isBoss(level) ? '' : String(i + 1)), level.title),
+            drawStars(level),
           ),
         );
       }),
@@ -222,7 +233,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     if (playing) goTo(moment);
     const { story, learn, tips } = level.briefing;
     const dialog = openDialog(
-      `Level ${levels.indexOf(level) + 1}: ${level.title}`,
+      fullName(level),
       h('p', {}, story),
       h('p', {}, h('strong', {}, 'You will learn to '), lower(learn)),
       h('h3', {}, 'New in this level'),
@@ -295,11 +306,6 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   }
 
   // --- Building ---
-
-  /** The input whose side road ends on this plot, which makes it a gate. */
-  function inputAt(plot: number): Input | undefined {
-    return round.inputs.find(({ gate }) => gate === plot);
-  }
 
   function ready(): boolean {
     return build.every((id) => isReady(level, id));
@@ -392,7 +398,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     let nearest: number | undefined;
     let reach = SNAP_DISTANCE * scene.pageZoom();
     for (const plot of build.keys()) {
-      if (inputAt(plot)) continue;
+      if (isFixed(round, plot)) continue;
       const { x, y } = scene.stopOnPage(plot + 1);
       const distance = Math.hypot(clientX - board.left - x, clientY - board.top - y);
       if (distance < reach) [nearest, reach] = [plot, distance];
@@ -475,7 +481,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     if (step === drawnStep) return;
     drawnStep = step;
     drawData();
-    if (hasRules(round)) element('data').prepend(...stewardReport());
+    if (hasRules(round) || isMedallion(round)) element('data').prepend(...stewardReport());
     drawCode();
   }
 
@@ -500,7 +506,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       h('h1', {}, 'Lakehouse Kingdom'),
       h('button', { 'data-key': 'menu', onclick: openMenu }, 'Level path'),
       h('button', { 'data-key': 'instructions', onclick: openBriefing }, 'Instructions'),
-      h('p', { class: 'title' }, `Level ${levels.indexOf(level) + 1}: ${level.title}`),
+      h('p', { class: 'title' }, fullName(level)),
       drawStars(level),
       h('p', { class: 'chip' }, `Round ${roundIndex + 1} of ${level.rounds.length}: ${round.name}`),
       h('p', { class: 'chip' }, predicted === undefined ? `${hasCounters(round) ? 'Day' : 'Shipment'}: ${round.shipments[shipment].name}` : 'Prediction'),
@@ -544,11 +550,11 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       stop(0, round.inputs[0].name, 'end'),
       ...round.inputs.slice(1).map(({ name }, i) => stop(onRoad(build).length + 2 + i, name, 'end')),
       ...onRoad(build).map((id, plot) => {
-        if (id === null) return h('div', { class: 'stop empty', 'data-stop': String(plot + 1) }, h('span', { class: 'name' }, `Plot ${plot + 1 - round.inputs.filter(({ gate }) => gate! < plot).length}`));
+        if (id === null) return h('div', { class: 'stop empty', 'data-stop': String(plot + 1) }, h('span', { class: 'name' }, `Plot ${build.slice(0, plot + 1).filter((_, i) => !isFixed(round, i)).length}`));
         const { name } = stationById(level, id);
         if (round.road) return stop(plot + 1, name, 'gate');
         if (hasRules(round)) return stop(plot + 1, `${name}${actionName(id) ? `: ${actionName(id)}` : ''}`, !isReady(level, id) ? 'gate unset' : finished && run.issues.some(({ step, kind }) => step === plot && kind !== 'unexpected') ? 'gate refused' : 'gate');
-        if (inputAt(plot)) return stop(plot + 1, name, isReady(level, id) ? 'gate' : 'gate unset');
+        if (isFixed(round, plot)) return stop(plot + 1, name, !isReady(level, id) ? 'gate unset' : finished && run.refusedAt === plot ? 'gate refused' : 'gate');
         const label = stop(
           plot + 1,
           name,
@@ -558,7 +564,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
         label.addEventListener('keydown', ({ key }) => {
           const way = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
           let to = plot + way;
-          while (way && inputAt(to)) to += way;
+          while (way && isFixed(round, to)) to += way;
           if (to !== plot && to >= 0 && to < build.length) place(id, to);
           if (key === 'Delete' || key === 'Backspace') remove(id);
         });
@@ -591,6 +597,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     const waiting = round.stations.filter((id) => !isPlaced(id));
     element('gates').classList.toggle('counters', hasCounters(round));
     element('gates').classList.toggle('rules', hasRules(round));
+    element('gates').classList.toggle('boss', isMedallion(round));
     element('gates').replaceChildren(
       ...[...build, ...waiting].flatMap((id, plot) => {
         if (id === null) return [];
@@ -748,6 +755,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     const title = step ? `Rows after "${step.station.name}"` : `Rows at the ${lower(storeName(level))} store`;
     const types = (step ?? run.steps.at(-1))?.types ?? run.inputs[0].types;
     const refused = new Set(run.issues.filter(({ kind }) => kind !== 'count').map(({ row }) => row));
+    const isStale = run.issues.some(({ kind }) => kind === 'stale');
     const refuseAll = run.issues.some(({ kind }) => kind === 'type');
 
     const rows: TableRow[] =
@@ -765,7 +773,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
           }))
         : run.output.map((row) => {
             const bad = refuseAll || refused.has(row.id);
-            return { id: row.id, cells: cells(row, types), status: bad ? 'refused' : 'accepted', kind: bad ? 'error' : 'passed' };
+            return { id: row.id, cells: cells(row, types), status: bad ? (isStale ? 'out of date' : 'refused') : 'accepted', kind: bad ? 'error' : 'passed' };
           });
 
     element('data').replaceChildren(
@@ -905,10 +913,12 @@ export function startGame(levels: Level[], scene: BoardScene): void {
         h(
           'tbody',
           {},
-          ...build.map((id, plot) => {
-            const broke = moment >= plot + 1 ? run.steps.at(plot)?.broke : undefined;
-            const text = isOver ? 'not recorded' : !broke ? '–' : ruleOf(stationById(level, id!)).action === 'where' ? 'not measured' : `${broke.length} ${broke.length === 1 ? 'order' : 'orders'}`;
-            const bad = finished && run.issues.some(({ kind, step }) => kind === 'count' && step === plot);
+          ...build.flatMap((id, plot) => {
+            if (isMedallion(round) && plot !== round.silver) return [];
+            const step = run.steps.findIndex((other) => other.plot === plot);
+            const broke = step >= 0 && moment >= step + 1 ? run.steps[step].broke : undefined;
+            const text = isOver ? 'not recorded' : !broke ? '–' : ruleOf(stationById(level, id!)).action === 'where' ? 'not measured' : `${broke.length} ${isMedallion(round) ? 'row' : 'order'}${broke.length === 1 ? '' : 's'}`;
+            const bad = finished && run.issues.some((issue) => issue.kind === 'count' && issue.step === step);
             return h('tr', {}, h('td', {}, stationById(level, id!).name), h('td', {}, actionName(id!) ?? '–'), h('td', { class: bad ? 'bad' : '' }, text));
           }),
         ),
@@ -1030,7 +1040,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     const counter = hasCounters(round) && inspected && 'stop' in inspected ? inspected.stop - round.inputs.length : undefined;
     const active = counter !== undefined ? counter : finished && run.refusedAt !== undefined ? run.refusedAt : moment > 0 ? run.steps[Math.ceil(moment) - 1]?.plot : undefined;
     element('code').replaceChildren(
-      h('h2', {}, hasCounters(round) ? 'Your objects in SQL' : hasRules(round) ? 'Your rules in SQL' : `Your ${work()} in PySpark`),
+      h('h2', {}, hasCounters(round) ? 'Your objects in SQL' : hasRules(round) ? 'Your rules in SQL' : isMedallion(round) ? 'Your pipeline in Python and SQL' : `Your ${work()} in PySpark`),
       h('pre', {}, ...toCode(level, round, build).map(({ text, plot }) => h('code', { class: plot !== undefined && plot === active ? 'active' : '' }, `${text}\n`))),
     );
   }
@@ -1092,7 +1102,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       ? 'Every customer got the right answer.'
       : load
       ? `The orders arrived after ${minutesOf(run.steps.map(({ stage }) => stage!)).toFixed(1)} minutes, before the deadline of ${load.deadline}.`
-      : `All ${run.output.length} expected rows reached ${lower(storeName(level))}, and nothing else did.${hasRules(round) ? ' The report is right too.' : ''}`;
+      : `All ${run.output.length} expected rows reached ${lower(storeName(level))}, and nothing else did.${hasRules(round) || isMedallion(round) ? ' The report is right too.' : ''}`;
     const following = isLastShipment ? '' : lower(round.shipments[shipment + 1].name);
     const [title, text, action, next]: [string, string, string, () => void] = isLastShipment
       ? ['Repaired', arrived, `Go to round ${roundIndex + 2}`, () => openRound(roundIndex + 1)]
@@ -1115,7 +1125,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     banner.replaceChildren(
       h('h2', {}, 'Level complete'),
       ...(run.stopped ? [h('p', {}, `The update stopped at ${run.steps.at(-1)!.outcomes.find(({ status }) => status === 'error')!.before.name}, and ${lower(storeName(level))} kept what it had. This time that is the right result.`)] : []),
-      h('p', {}, `Your ${work()} survived ${round.shipments.length > 2 ? 'all three' : 'both'} ${hasCounters(round) ? 'days' : 'shipments'} for ${cost} credits, ${inBudget ? 'within the budget' : `over the budget of ${round.budget}. ${round.road ? 'Use fewer or smaller workers' : hasCounters(round) ? 'Find a counter that pays for the same work again and again' : hasRules(round) ? 'Find a rule that stores more than anyone asked for' : 'Remove what it does not need'} to earn the second star`}.`),
+      h('p', {}, `Your ${work()} survived ${round.shipments.length > 2 ? 'all three' : 'both'} ${hasCounters(round) ? 'days' : 'shipments'} for ${cost} credits, ${inBudget ? 'within the budget' : `over the budget of ${round.budget}. ${round.road ? 'Use fewer or smaller workers' : hasCounters(round) ? 'Find a counter that pays for the same work again and again' : hasRules(round) ? 'Find a rule that stores more than anyone asked for' : isMedallion(round) ? 'The score board asks all day. Find what pays for the same work every time' : 'Remove what it does not need'} to earn the second star`}.`),
       h('button', { class: 'primary', 'data-key': 'predict', onclick: openPrediction }, answered || stars.predicted ? 'Predict again' : hintsShown ? 'Predict what one change does' : 'Predict for the third star'),
       ' ',
       h('button', { 'data-key': 'recap', onclick: openRecap }, 'Skip to the recap'),
@@ -1159,7 +1169,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       predicted = undefined;
       showBuild(ownBuild, 0);
     }
-    const { text, code, docs, exercise } = level.recap;
+    const { text, code, docs } = level.recap;
     const stars = earned[levels.indexOf(level)];
     const next = levels[levels.indexOf(level) + 1];
     const dialog = openDialog(
@@ -1167,12 +1177,11 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       h('ul', { class: 'earned' }, ...STARS.map(({ key, name }) => h('li', { class: stars[key] ? 'on' : '' }, `${stars[key] ? '★' : '☆'} ${name}`))),
       ...text.map((paragraph) => h('p', {}, paragraph)),
       h('pre', {}, code),
-      h('p', {}, h('strong', {}, 'Try it: '), exercise),
       h('p', {}, h('strong', {}, 'Read more: '), ...docs.flatMap(({ name, url }, i) => [i ? ', ' : '', h('a', { href: url, target: '_blank', rel: 'noopener' }, name)])),
       h(
         'div',
         { class: 'actions' },
-        ...(next ? [h('button', { class: 'primary', onclick: () => { dialog.close(); openLevel(next); openBriefing(); } }, `Go to level ${levels.indexOf(next) + 1}`)] : []),
+        ...(next ? [h('button', { class: 'primary', onclick: () => { dialog.close(); openLevel(next); openBriefing(); } }, `Go to ${shortName(next)}`)] : []),
         h('button', { onclick: () => { dialog.close(); openLevel(level); } }, 'Play again'),
         h('button', { onclick: () => { dialog.close(); openMenu(); } }, 'Level path'),
         h('button', { onclick: () => dialog.close() }, 'Back to the board'),

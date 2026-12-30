@@ -131,7 +131,6 @@ Aggregating hides duplicates, so remove them first. `distinct` compares every co
 
 `dropDuplicates` does not say which of the repeated rows it keeps. That is safe here because repeats only differ in the scroll number, which gold does not use. To keep the latest one, rank the rows with a window function instead.
 
-Exercise for Free Edition: repeat a few rows with a new timestamp and compare `distinct().count()` with `dropDuplicates(["order_id"]).count()`.
 
 ## What the engine needs
 

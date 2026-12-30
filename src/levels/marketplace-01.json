@@ -162,7 +162,6 @@
     "docs": [
       {"name": "try_cast", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/try_cast"},
       {"name": "ANSI mode", "url": "https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-ansi-compliance"}
-    ],
-    "exercise": "In Databricks Free Edition, run SELECT try_cast('n/a' AS INT), then the same with cast, and compare."
+    ]
   }
 }

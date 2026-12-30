@@ -141,7 +141,6 @@
       {"name": "explode", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/explode"},
       {"name": "explode_outer", "url": "https://docs.databricks.com/aws/en/pyspark/reference/functions/explode_outer"},
       {"name": "array_remove", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/array_remove"}
-    ],
-    "exercise": "In Databricks Free Edition, build three crates (a full one, an empty list, a NULL list) and compare the row counts of explode and explode_outer."
+    ]
   }
 }

@@ -146,7 +146,6 @@ Also worth saying in the recap:
 - `TRIGGER ON UPDATE` refreshes when the source changes, at most once a minute.
 - A stream can skip changed rows with `skipChangeCommits`, or apply them with `AUTO CDC`.
 
-Exercise for Free Edition: create the four objects on a small table, then insert a row, update a row, refresh, and compare. Free Edition runs one pipeline of each type at a time, so refresh them one after the other.
 
 ## Does it fit the Builder engine?
 

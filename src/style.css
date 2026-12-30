@@ -720,6 +720,70 @@ tr.passed .status {
   color: inherit;
 }
 
+/* The boss has twice as much to set, so everything is smaller: three gates in a row, then the gold desk, then all stations in one row. */
+#gates.boss {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 6px;
+}
+
+.boss .gate-card {
+  flex-wrap: nowrap;
+  gap: 4px 10px;
+  padding: 4px 8px;
+}
+
+/* Name, cost and setting on one line, with the options below. */
+.boss .gate-card:not(:last-child) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+}
+
+.boss .gate-card:not(:last-child) p {
+  display: flex;
+  gap: 6px;
+}
+
+.boss .gate-card:not(:last-child) .setting {
+  display: contents;
+}
+
+.boss .gate-card:not(:last-child) .setting > div {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.boss .gate-card:last-child {
+  grid-column: 1 / -1;
+}
+
+.boss .gate-card p,
+.boss .setting > span {
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.boss .setting button {
+  padding: 2px 6px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+#gates.boss + #tray {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.boss + #tray .card {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: 1px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
 /* One column per rule: its conditions below each other, then its actions. */
 #gates.rules {
   display: grid;
@@ -997,15 +1061,6 @@ dialog li + li {
 #path-levels .stars {
   font-size: 1.15em;
   line-height: 1.3;
-}
-
-#path-levels small,
-.upcoming .name {
-  color: var(--muted);
-}
-
-.upcoming .store {
-  filter: grayscale(0.75) brightness(0.75);
 }
 
 #path-levels button:hover:not(:disabled) .art {

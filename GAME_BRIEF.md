@@ -62,8 +62,8 @@ One region per exam section, one level per objective, plus one boss per region: 
 - **Volcano:** run history vs. baseline; Lakeflow Jobs UI; Spark UI for skew, shuffle and spill; Liquid Clustering and predictive optimization; cluster startup failures, library conflicts and out-of-memory errors. Skew caused by one hot key is taught here, not in the Marketplace: more workers or a different partition count do not fix it. Adaptive Query Execution splits skewed joins only, so a skewed aggregation needs a salted key.
 - **Treasury:** managed vs. external tables; GRANT, REVOKE and DENY; column masks and row-level security; ABAC policies. The exam guide and the docs disagree on `DENY` (checked 29 December 2026): the exam guide lists it, but the docs say the SQL statement only works on the legacy `hive_metastore`. Unity Catalog has separate ABAC DENY policies, in Beta. Teach the difference, and re-check it before building the region.
 
-### Practice outside the game
-Databricks Free Edition is serverless only. It has no Spark UI, and only a few Spark settings can be changed: `spark.sql.shuffle.partitions` can, but the broadcast threshold and executor memory are not on the list. For those topics the game must simulate the tool closely enough to be the practice, and the recap must not suggest an exercise that cannot be run.
+### No practice outside the game
+The owner decided on 30 December 2026 that the game itself is the practice. Recaps don't send the player to Databricks for exercises, so the game must simulate each tool closely enough.
 
 ## 4. Game systems
 
@@ -96,7 +96,7 @@ A third engine, **Siege** (tower defense for data quality), is a later option. I
 
 ### Feedback
 - Failure must show what went wrong in the data: which rows were lost, duplicated or broken, and at which station.
-- After each level, show a short recap: the concept in 2 or 3 sentences, the real PySpark or SQL, a docs link, and an exercise to run in Databricks Free Edition when the topic allows it (section 3).
+- After each level, show a short recap: the concept in 2 or 3 sentences, the real PySpark or SQL, and a docs link.
 
 ## 5. First region: Marketplace
 
@@ -139,7 +139,7 @@ Example level file (the final format is decided in Phase 1):
   "stations": ["inner_join", "left_join", "cross_join", "union", "filter"],
   "expectedOutput": "all_orders_with_customer_if_known",
   "prediction": { "change": "…", "question": "…", "options": ["…"] },
-  "recap": { "text": "…", "code": "…", "docsUrl": "…", "exercise": "…" }
+  "recap": { "text": "…", "code": "…", "docsUrl": "…" }
 }
 ```
 
@@ -169,7 +169,7 @@ Example level file (the final format is decided in Phase 1):
 
 ## 10. Build phases
 
-Stop after each phase, show the result, and wait for approval.
+Since 30 December 2026 the owner no longer approves each phase. The `game-reviewer` agent reviews the work instead.
 
 | Phase | Build | Done when |
 |---|---|---|
@@ -185,7 +185,7 @@ Stop after each phase, show the result, and wait for approval.
 ## 11. Working rules for Claude Code
 
 - The owner is a senior data engineer but new to web and game development. Explain web and game choices briefly in plain language.
-- Work in small steps, one phase at a time. Do not start the next phase without approval.
+- Work in small steps, one phase at a time. The `game-reviewer` agent reviews each one.
 - Before building a level, state its learning goal and how a player could win without understanding it. Fix that first.
 - Verify Databricks behaviour in the official docs instead of relying on memory. If the exam guide and the docs seem to disagree, say so.
 - Write tests for the simulation logic, and run them before calling a phase done.

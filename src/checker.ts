@@ -1,7 +1,7 @@
 // The level checker: tries every possible build of a round and lists the ones that win.
 import { hasCounters } from './gold';
 import { hasRules } from './quality';
-import { type Build, type Level, type Round, choose, costOf, isReady, run, stationById } from './simulation';
+import { type Build, type Level, type Round, choose, costOf, isFixed, isReady, run, stationById } from './simulation';
 
 export interface Check {
   builds: Build[];
@@ -37,11 +37,11 @@ export function allBuilds(stations: string[], plots: number): Build[] {
   return builds;
 }
 
-/** With gates in between, it matters which plot a station is on. So this fills every plot, and tries every setting of every gate. */
+/** With gates in between, it matters which plot a station is on. So this fills every plot, and tries every setting of everything that can't move. */
 function allGateBuilds(level: Level, round: Round): Build[] {
   let builds: Build[] = [[]];
   for (const [plot, start] of round.start.entries()) {
-    const isGate = round.inputs.some(({ gate }) => gate === plot);
+    const isGate = isFixed(round, plot);
     const gates = isGate ? allSettings(level, start!) : [];
     builds = builds.flatMap((build) => {
       const slots = isGate ? gates : [null, ...round.stations.filter((id) => !build.includes(id))];

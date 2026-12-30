@@ -118,7 +118,6 @@ On Databricks, much of this is automatic. AQE is on by default, merges partition
 
 `spark.executor.memory` and `spark.driver.memory` are set when the compute starts, not from a running notebook.
 
-Exercise for Free Edition: run a large `dropDuplicates` with `spark.sql.shuffle.partitions` at 2, then at `auto`, and compare the times. The other settings can't be changed on serverless.
 
 ## What the engine needs
 

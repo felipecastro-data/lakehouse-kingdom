@@ -173,7 +173,6 @@
       {"name": "dropDuplicates", "url": "https://docs.databricks.com/aws/en/pyspark/reference/classes/dataframe/dropDuplicates"},
       {"name": "count", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/count"},
       {"name": "approx_count_distinct", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/approx_count_distinct"}
-    ],
-    "exercise": "In Databricks Free Edition, repeat a few rows with a new timestamp and compare distinct().count() with dropDuplicates([\"order_id\"]).count()."
+    ]
   }
 }

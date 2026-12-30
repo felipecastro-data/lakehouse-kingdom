@@ -190,7 +190,7 @@ export class BoardScene extends Phaser.Scene {
 
   /** Draws the road for a round, with the mine at one end and the store at the other. */
   setRoad(stops: Tile[], inputs: Input[]): void {
-    const sides = inputs.slice(1).map(({ gate }) => [sideStart(stops[gate! + 1]), stops[gate! + 1]]);
+    const sides = inputs.slice(1).map(({ gate }) => [sideStart(stops, gate!), stops[gate! + 1]]);
     this.stops = [...stops, ...sides.map(([start]) => start)];
     this.plots = stops.slice(1, -1);
     this.sources = [];
@@ -559,7 +559,7 @@ function artFor(op: Op | null): Art {
       return 'market';
     // Many become one, as where two roads meet.
     case 'aggregate':
-      return 'join';
+      return op.object ? COUNTER_ART[op.object] : 'join';
     case 'distinct':
     case 'union':
     case 'join':

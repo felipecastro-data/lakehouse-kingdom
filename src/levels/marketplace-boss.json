@@ -1,0 +1,242 @@
+{
+  "id": "marketplace-boss",
+  "region": "Marketplace",
+  "building": "store",
+  "title": "Boss: the full pipeline",
+  "target": "gold.town_sales",
+  "stations": [
+    {
+      "id": "union",
+      "name": "Stack both mines",
+      "cost": 2,
+      "op": {"type": "union", "as": "orders"},
+      "settings": [
+        {
+          "name": "Stack with",
+          "options": [
+            {"id": "position", "name": "union", "set": {"byName": false}},
+            {"id": "name", "name": "unionByName", "set": {"byName": true}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "silver",
+      "name": "Silver gate",
+      "cost": 1,
+      "op": {"type": "expect", "rule": "has_price", "checks": [{"column": "price", "is": "IS NOT NULL", "values": []}]},
+      "settings": [
+        {
+          "name": "Rule: price IS NOT NULL",
+          "options": [
+            {"id": "warn", "name": "EXPECT", "set": {"action": "warn"}},
+            {"id": "drop", "name": "DROP ROW", "set": {"action": "drop"}},
+            {"id": "fail", "name": "FAIL UPDATE", "set": {"action": "fail"}},
+            {"id": "where", "name": "WHERE", "set": {"action": "where"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "name": "Join customers",
+      "cost": 4,
+      "op": {"type": "join", "as": "gold", "left": "road", "on": ["customer"], "take": ["town"]},
+      "settings": [
+        {
+          "name": "Orders on the left",
+          "options": [
+            {"id": "inner", "name": "inner", "set": {"how": "inner"}},
+            {"id": "left", "name": "left", "set": {"how": "left"}},
+            {"id": "right", "name": "right", "set": {"how": "right"}},
+            {"id": "full", "name": "full", "set": {"how": "full"}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gold",
+      "name": "Gold desk",
+      "cost": 4,
+      "op": {"type": "aggregate", "by": ["town"], "aggs": {"orders": "", "crates": ""}},
+      "settings": [
+        {
+          "name": "orders",
+          "options": [
+            {"id": "rows", "name": "count(*)", "set": {"aggs": {"orders": "count(*)"}}},
+            {"id": "ids", "name": "count(order_id)", "set": {"aggs": {"orders": "count(order_id)"}}},
+            {"id": "distinct", "name": "count(DISTINCT order_id)", "cost": 2, "set": {"aggs": {"orders": "count(DISTINCT order_id)"}}}
+          ]
+        },
+        {
+          "name": "crates",
+          "options": [
+            {"id": "rows", "name": "count(*)", "set": {"aggs": {"crates": "count(*)"}}},
+            {"id": "ore", "name": "count(ore)", "set": {"aggs": {"crates": "count(ore)"}}}
+          ]
+        },
+        {
+          "name": "Gold object",
+          "options": [
+            {"id": "table", "name": "table", "cost": 1, "set": {"object": "table"}},
+            {"id": "mv", "name": "materialized view", "cost": 3, "set": {"object": "materialized view"}},
+            {"id": "view", "name": "view", "cost": 12, "set": {"object": "view"}}
+          ]
+        }
+      ]
+    },
+    {"id": "try_cast", "name": "Try to convert price", "cost": 2, "op": {"type": "cast", "column": "price", "to": "DECIMAL(10,2)", "strict": false}},
+    {"id": "cast", "name": "Convert price", "cost": 2, "op": {"type": "cast", "column": "price", "to": "DECIMAL(10,2)", "strict": true}},
+    {"id": "distinct", "name": "Remove identical rows", "cost": 4, "op": {"type": "distinct"}},
+    {"id": "one_per_order", "name": "One row per order", "cost": 4, "op": {"type": "distinct", "on": ["order_id"]}},
+    {"id": "explode", "name": "One row per crate", "cost": 2, "op": {"type": "explode", "column": "ores", "as": "ore", "outer": false}},
+    {"id": "explode_outer", "name": "One row per crate, keep empty orders", "cost": 2, "op": {"type": "explode", "column": "ores", "as": "ore", "outer": true}}
+  ],
+  "rounds": [
+    {
+      "name": "Build",
+      "intro": "Build the whole road, from both mines to gold. Tomorrow the mines send new lists, and the same pipeline must handle them.",
+      "goals": [
+        "One gold row per town, with the number of orders and the number of crates",
+        "Both mines may report the same order. It counts once, but an order can hold two crates of the same ore",
+        "An order without a real price must not reach silver. The steward wants to know how many there were, each counted once",
+        "Every priced order counts, even if its customer is not in the book or its crates are not packed yet. Orders from unknown customers get a row with no town",
+        "The score board asks 60 times a day, and must be right every day"
+      ],
+      "inputs": [
+        {
+          "table": "bronze.north_orders",
+          "variable": "north",
+          "name": "North mine",
+          "noun": "Order",
+          "nameColumn": "order_id",
+          "art": "mine",
+          "columns": [
+            {"name": "order_id", "type": "INT"},
+            {"name": "customer", "type": "STRING"},
+            {"name": "price", "type": "STRING"},
+            {"name": "ores", "type": "ARRAY<STRING>"}
+          ]
+        },
+        {
+          "table": "bronze.south_orders",
+          "variable": "south",
+          "name": "South mine",
+          "noun": "Order",
+          "nameColumn": "order_id",
+          "art": "mine_south",
+          "gate": 0,
+          "columns": [
+            {"name": "order_id", "type": "INT"},
+            {"name": "price", "type": "STRING"},
+            {"name": "customer", "type": "STRING"},
+            {"name": "ores", "type": "ARRAY<STRING>"}
+          ]
+        },
+        {
+          "table": "bronze.customers",
+          "variable": "customers",
+          "name": "Customer book",
+          "noun": "Customer",
+          "nameColumn": "customer",
+          "art": "town",
+          "gate": 4,
+          "columns": [{"name": "customer", "type": "STRING"}, {"name": "town", "type": "STRING"}]
+        }
+      ],
+      "silver": 3,
+      "start": ["union:", null, null, "silver:", "join:", null, "gold:"],
+      "stations": ["try_cast", "cast", "distinct", "one_per_order", "explode", "explode_outer"],
+      "budget": 24,
+      "hints": [
+        "At each plot, ask what one crystal is: a line from a mine, an order or a crate?",
+        "Which station changes that? Everything that works on whole orders has to come before it.",
+        "Stack by name, convert the price, keep one row per order, and drop unpriced orders. After a left join, open the lists but keep empty orders, and count distinct orders. A busy board needs a stored result that is refreshed."
+      ],
+      "store": [
+        {"name": "town", "type": "STRING", "required": false},
+        {"name": "orders", "type": "BIGINT", "required": true},
+        {"name": "crates", "type": "BIGINT", "required": true}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [
+            [
+              [801, "Mara", "12.50", ["iron", "iron"]],
+              [802, "Odo", "3.00", ["coal"]],
+              [803, "Petra", null, ["tin", "coal"]],
+              [804, "Mara", "7.00", ["tin"]]
+            ],
+            [
+              [802, "3.00", "Odo", ["coal"]],
+              [805, "unknown", "Odo", ["iron"]],
+              [806, "9.00", "Petra", ["coal", "iron", "iron"]]
+            ],
+            [["Mara", "Ashford"], ["Odo", "Brim"], ["Petra", "Ashford"], ["Wen", "Dunmoor"]]
+          ],
+          "expected": [["Ashford", 3, 6], ["Brim", 1, 1]],
+          "report": [[803, 805]]
+        },
+        {
+          "name": "Tomorrow",
+          "rows": [
+            [
+              [901, "Odo", "9.00", ["iron", "iron"]],
+              [902, "Mara", "unknown", ["tin", "tin"]],
+              [903, "Ilse", "4.00", ["coal"]],
+              [904, "Petra", "6.50", ["iron", "coal"]]
+            ],
+            [
+              [901, "9", "Odo", ["iron", "iron"]],
+              [905, "3.00", "Petra", []],
+              [902, "unknown", "Mara", ["tin", "tin"]],
+              [906, "12.50", "Mara", ["tin"]]
+            ],
+            [["Mara", "Ashford"], ["Odo", "Brim"], ["Petra", "Ashford"], ["Wen", "Dunmoor"]]
+          ],
+          "expected": [["Ashford", 3, 3], ["Brim", 1, 2], [null, 1, 1]],
+          "report": [[902]]
+        }
+      ]
+    }
+  ],
+  "briefing": {
+    "story": "The king wants one board in the castle: how many orders and how many crates went to each town. Two mines send their lists, a clerk keeps the customer book, and the steward still counts what is thrown out. This time the whole road is yours.",
+    "learn": "Put every step in the place where it still works, and know what one row means there.",
+    "tips": [
+      "The road has two parts. Everything up to the silver gate becomes silver.orders, and the rest becomes gold.town_sales.",
+      "Four stops have fixed work and only need settings: both joins of roads, the silver gate and the gold desk. The three empty plots are for your own stations.",
+      "In the lists of ores, each item is one crate. The dots on a crystal show how many it carries.",
+      "The mines replace their lists every night. The gold object stays where it is.",
+      "The credits are invented, as in the market level. A view pays for the work each time the board asks."
+    ]
+  },
+  "prediction": {
+    "question": "This pipeline works: convert the price, one row per order, the silver gate, a left join, then one row per crate. Now swap \"One row per order\" with \"One row per crate, keep empty orders\". What does gold show tomorrow?",
+    "options": [
+      "Gold stays right, because the same stations still run.",
+      "The orders are too high, and the crates are right.",
+      "The orders are right, the crates are too low, and nothing fails.",
+      "The run stops, because order_id is no longer unique."
+    ],
+    "answer": 2,
+    "explanation": "Once the lists are open, every row is a crate. One row per order then keeps a single crate of each order, so Ashford shows 2 crates instead of 3 and Brim 1 instead of 2. The steward also counts crates now: 4 instead of 1.",
+    "build": ["union:name", "try_cast", "explode_outer", "silver:drop", "join:left", "one_per_order", "gold:distinct,ore,mv"]
+  },
+  "recap": {
+    "text": [
+      "Know what one row means at every step. Convert, check and remove repeats while a row is still an order. Opening a list turns each order into several rows, so from there count distinct orders.",
+      "A rule only sees what the steps before it made. The word \"unknown\" is not NULL, so it passes until the price has been converted. Two prices written as \"9\" and \"9.00\" are different texts and the same number.",
+      "The most expensive mistakes here raise no error: an inner join, explode instead of explode_outer, or a table that nobody rebuilds. Compare the counts of a step with the step before it.",
+      "The silver rule writes its counts to the pipeline's event log. The gold materialized view brings itself up to date when silver changes."
+    ],
+    "code": "@dp.materialized_view(name=\"silver.orders\")\n@dp.expect_or_drop(\"has_price\", \"price IS NOT NULL\")\ndef silver_orders():\n  return (\n    north.unionByName(south)\n    .withColumn(\"price\", expr(\"try_cast(price AS DECIMAL(10,2))\"))\n    .dropDuplicates([\"order_id\"])\n  )\n\nCREATE MATERIALIZED VIEW gold.town_sales\nTRIGGER ON UPDATE AS\nSELECT town,\n  count(DISTINCT order_id) AS orders,\n  count(ore) AS crates\nFROM silver.orders\nLEFT JOIN bronze.customers USING (customer)\nLATERAL VIEW OUTER explode(ores) AS ore\nGROUP BY town;",
+    "docs": [
+      {"name": "Expectations in Python", "url": "https://docs.databricks.com/aws/en/ldp/developer/ldp-python-ref-expectations"},
+      {"name": "Materialized views", "url": "https://docs.databricks.com/aws/en/ldp/concepts/materialized-views"},
+      {"name": "explode_outer", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/explode_outer"},
+      {"name": "count", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/count"}
+    ]
+  }
+}

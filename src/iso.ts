@@ -33,28 +33,29 @@ export function tileToWorld({ col, row }: Tile): Point {
   };
 }
 
-/** Tiles between two stops on the road. */
-const LEG = 3;
 
 /**
  * The stops of a level: the mine, its plots and the silver gate.
- * The road zigzags so it crosses the screen from left to right, which leaves room for the names. Up to 5 plots fit.
+ * The road zigzags so it crosses the screen from left to right, which leaves room for the names.
+ * Up to 5 plots fit with three tiles between them, and up to 7 with two.
  */
 export function roadStops(plots: number): Tile[] {
+  const leg = plots > 5 ? 2 : 3;
   const legs = plots + 1;
   const start = {
-    col: Math.floor((GRID - 1 - Math.ceil(legs / 2) * LEG) / 2),
-    row: GRID - 1 - Math.floor((GRID - 1 - Math.floor(legs / 2) * LEG) / 2),
+    col: Math.floor((GRID - 1 - Math.ceil(legs / 2) * leg) / 2),
+    row: GRID - 1 - Math.floor((GRID - 1 - Math.floor(legs / 2) * leg) / 2),
   };
   return Array.from({ length: legs + 1 }, (_, i) => ({
-    col: start.col + Math.ceil(i / 2) * LEG,
-    row: start.row - Math.floor(i / 2) * LEG,
+    col: start.col + Math.ceil(i / 2) * leg,
+    row: start.row - Math.floor(i / 2) * leg,
   }));
 }
 
 /** Where the side road to a plot starts. It comes from the lower right, where the main road leaves the odd plots free. */
-export function sideStart({ col, row }: Tile): Tile {
-  return { col: col + LEG, row };
+export function sideStart(stops: Tile[], plot: number): Tile {
+  const { col, row } = stops[plot + 1];
+  return { col: col + stops[1].col - stops[0].col, row };
 }
 
 /** The world point at a distance along the road, measured in stops. */

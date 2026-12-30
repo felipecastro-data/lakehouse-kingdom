@@ -108,7 +108,6 @@ Remaining weaknesses:
 
 Also worth knowing: `drop` and `withColumnRenamed` do nothing, without an error, when the column does not exist. A typo passes silently.
 
-Exercise for Free Edition: build three crates (a full one, an empty list, a NULL list) and compare the row counts of `explode` and `explode_outer`.
 
 ## What the engine needed
 
