@@ -1,6 +1,7 @@
 {
   "id": "marketplace-04",
   "region": "Marketplace",
+  "building": "distinct",
   "title": "Deduplication and aggregation",
   "target": "gold.ore_sales",
   "stations": [

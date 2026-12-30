@@ -27,26 +27,39 @@
       <section id="code" aria-label="Code"></section>
     </aside>
     <dialog id="menu" aria-labelledby="menu-title">
-      <div>
-        <h1 id="menu-title">Lakehouse Kingdom</h1>
-        <p>Build data pipelines that break, and find out why.</p>
-        <div class="actions">
-          <span id="menu-play"></span>
-          <button data-key="how-to">How to play</button>
+      <div id="path">
+        <svg id="path-road" viewBox="-660 -160 1320 850" aria-hidden="true">
+          <!-- Drawn in tiles. The matrix lays the road flat on the island. -->
+          <g transform="matrix(64 32 -64 32 0 0)" fill="none" stroke-linecap="round">
+            <path stroke="#8a5f3c" stroke-width="0.74" />
+            <path stroke="#c99a63" stroke-width="0.64" />
+            <path stroke="#dbb27a" stroke-width="0.46" />
+          </g>
+        </svg>
+        <ol id="path-levels" aria-label="Levels"></ol>
+      </div>
+      <div id="corners">
+        <div>
+          <h1 id="menu-title">Lakehouse Kingdom</h1>
+          <p>Build data pipelines that break, and find out why.</p>
+          <div class="actions">
+            <span id="menu-play"></span>
+            <button data-key="how-to">How to play</button>
+          </div>
         </div>
-        <h2>The Marketplace</h2>
-        <p>
-          Raw ore arrives from the mines (bronze), is refined in workshops (silver) and is sold to customers (gold). Each level
-          has two rounds: first repair a road that goes wrong, then build your own.
-        </p>
-        <ol id="menu-levels"></ol>
-        <p class="hint">
-          Your stars are saved in this browser. Clearing its data deletes them, so keep a copy in a file.
-          <button id="export">Save to a file</button>
-          <button id="import">Load from a file</button>
-          <input id="import-file" type="file" accept=".json,application/json" hidden />
-        </p>
-        <p id="menu-message" role="status"></p>
+        <div>
+          <h2>The Marketplace</h2>
+          <p>Raw ore arrives from the mines (bronze), is refined in workshops (silver) and is sold to customers (gold).</p>
+        </div>
+        <div>
+          <p class="hint">Your stars are saved in this browser. Clearing its data deletes them, so keep a copy in a file.</p>
+          <div class="actions">
+            <button id="export">Save to a file</button>
+            <button id="import">Load from a file</button>
+            <input id="import-file" type="file" accept=".json,application/json" hidden />
+          </div>
+          <p id="menu-message" role="status"></p>
+        </div>
         <p class="hint">Unofficial study game. Not affiliated with or endorsed by Databricks.</p>
       </div>
     </dialog>

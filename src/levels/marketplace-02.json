@@ -1,6 +1,7 @@
 {
   "id": "marketplace-02",
   "region": "Marketplace",
+  "building": "join",
   "title": "Joins and unions",
   "target": "silver.orders",
   "stations": [

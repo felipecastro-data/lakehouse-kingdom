@@ -1,7 +1,9 @@
 // The level on screen: it keeps what the player has built and where the playback is, and draws the page around the board.
 import type { BoardScene, Look } from './BoardScene';
 import { isMuted, play, setMuted } from './sound';
-import { roadStops } from './iso';
+import { roadStops, tileToWorld } from './iso';
+import { UPCOMING } from './levels';
+import { LEVEL_STOPS, roadPath } from './path';
 import { type Crystal, crystalsAt, lastMoment } from './playback';
 import { type Progress, STARS, type Stars, loadFromBrowser, readProgress, saveToBrowser, writeProgress } from './progress';
 import {
@@ -24,6 +26,7 @@ import {
   toCode,
   trace,
 } from './simulation';
+import sprites from './assets/marketplace-sprites.json';
 
 const STEPS_PER_SECOND = 0.4;
 const SPEEDS = [1, 2, 4];
@@ -31,6 +34,11 @@ const SPEEDS = [1, 2, 4];
 const CLICK_DISTANCE = 5;
 /** How close to a plot a station must be dropped, in world units. */
 const SNAP_DISTANCE = 130;
+
+type Art = keyof typeof sprites.frames;
+
+/** The part of the board image that the path shows, in world units. `x` and `y` are where tile (0, 0) is in it. */
+const PATH_VIEW = { width: 1320, height: 850, x: 660, y: 160 };
 
 const element = (id: string) => document.getElementById(id)!;
 
@@ -102,6 +110,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   element('export').addEventListener('click', exportProgress);
   element('import').addEventListener('click', () => element('import-file').click());
   element('import-file').addEventListener('change', importProgress);
+  for (const layer of document.querySelectorAll('#path-road path')) layer.setAttribute('d', roadPath());
   openLevel(level);
   openMenu();
 
@@ -110,12 +119,14 @@ export function startGame(levels: Level[], scene: BoardScene): void {
   function openMenu(): void {
     if (playing) goTo(moment);
     const menu = element('menu') as HTMLDialogElement;
+    const next = nextLevel() ?? levels[0];
+    const number = levels.indexOf(next) + 1;
     element('menu-play').replaceChildren(
       started
         ? h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => menu.close() }, 'Back to the board')
-        : h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => startLevel(levels[0]) }, 'Start with level 1'),
+        : h('button', { class: 'primary', 'data-key': 'play', autofocus: true, onclick: () => startLevel(next) }, `${number === 1 ? 'Start' : 'Continue'} with level ${number}`),
     );
-    drawMenuLevels();
+    drawPath();
     menu.showModal();
   }
 
@@ -126,11 +137,33 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     openBriefing();
   }
 
-  function drawMenuLevels(): void {
-    element('menu-levels').replaceChildren(
-      ...levels.map((other, i) =>
-        h('li', {}, h('button', { 'data-key': `level-${i}`, onclick: () => startLevel(other) }, h('span', { class: 'number' }, String(i + 1)), h('strong', {}, other.title), drawStars(other))),
-      ),
+  /** The first level that has not been won yet. */
+  function nextLevel(): Level | undefined {
+    return levels.find((_, i) => !earned[i].correct);
+  }
+
+  /** The region's winding path, with a building for every level. */
+  function drawPath(): void {
+    const next = nextLevel();
+    element('path-levels').replaceChildren(
+      ...[...levels, ...UPCOMING].map((stop, i) => {
+        const level = levels.at(i);
+        const { x, y } = tileToWorld(LEVEL_STOPS[i]);
+        const building = stop.building as Art;
+        const place = `left: ${(x + PATH_VIEW.x) / PATH_VIEW.width * 100}%; top: ${(y + PATH_VIEW.y) / PATH_VIEW.height * 100}%; --depth: ${Math.round(y)}; --rise: ${inPath(sprites.frames[building].height)}`;
+        return h(
+          'li',
+          { style: place, class: level === undefined ? 'upcoming' : level === next ? 'next' : '' },
+          h(
+            'button',
+            { 'data-key': `level-${i}`, disabled: level === undefined, onclick: () => startLevel(levels[i]) },
+            drawArt(building),
+            ...(level && level === next ? [drawArt('gem')] : []),
+            h('span', { class: 'name' }, h('span', { class: 'number' }, i === LEVEL_STOPS.length - 1 ? '' : String(i + 1)), stop.title),
+            level ? drawStars(level) : h('small', {}, 'Not built yet'),
+          ),
+        );
+      }),
     );
   }
 
@@ -161,7 +194,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
       for (const [i, id] of levelIds.entries()) {
         for (const { key } of STARS) earned[i][key] ||= loaded.stars[id][key];
       }
-      drawMenuLevels();
+      drawPath();
       drawTop();
     }
     element('menu-message').textContent = loaded ? 'Stars loaded and added to yours.' : 'That file is not a save of this game, so nothing changed.';
@@ -408,7 +441,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
     const cost = costOf(level, build);
     element('top').replaceChildren(
       h('h1', {}, 'Lakehouse Kingdom'),
-      h('button', { 'data-key': 'menu', onclick: openMenu }, 'Menu'),
+      h('button', { 'data-key': 'menu', onclick: openMenu }, 'Level path'),
       h('button', { 'data-key': 'instructions', onclick: openBriefing }, 'Instructions'),
       h('p', { class: 'title' }, `Level ${levels.indexOf(level) + 1}: ${level.title}`),
       drawStars(level),
@@ -846,6 +879,7 @@ export function startGame(levels: Level[], scene: BoardScene): void {
         { class: 'actions' },
         ...(next ? [h('button', { class: 'primary', onclick: () => { dialog.close(); openLevel(next); openBriefing(); } }, `Go to level ${levels.indexOf(next) + 1}`)] : []),
         h('button', { onclick: () => { dialog.close(); openLevel(level); } }, 'Play again'),
+        h('button', { onclick: () => { dialog.close(); openMenu(); } }, 'Level path'),
         h('button', { onclick: () => dialog.close() }, 'Back to the board'),
       ),
     );
@@ -889,6 +923,28 @@ function table(types: Types, rows: TableRow[], onRow?: (id: string) => void): HT
       ),
     ),
   );
+}
+
+/** A length on the board as a CSS length that grows with the path. */
+function inPath(units: number): string {
+  return `${((units / PATH_VIEW.width) * 100).toFixed(3)}cqi`;
+}
+
+/** One picture from the sheet of sprites, standing where its parent says. */
+function drawArt(art: Art): HTMLElement {
+  const { frame, spriteSourceSize, sourceSize, density, anchor } = sprites.frames[art];
+  const sheet = 2048;
+  return h('i', {
+    class: `art ${art}`,
+    style: [
+      `width: ${inPath(frame.w / density)}`,
+      `aspect-ratio: ${frame.w} / ${frame.h}`,
+      `margin-left: ${inPath((spriteSourceSize.x - anchor.x * sourceSize.w) / density)}`,
+      `margin-top: ${inPath((spriteSourceSize.y - anchor.y * sourceSize.h) / density)}`,
+      `background-size: ${(sheet / frame.w) * 100}% auto`,
+      `background-position: ${(frame.x / (sheet - frame.w)) * 100}% ${(frame.y / (sheet - frame.h)) * 100}%`,
+    ].join('; '),
+  });
 }
 
 /** Lets a long column name wrap after an underscore. */

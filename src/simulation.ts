@@ -104,6 +104,8 @@ export interface Round {
 export interface Level {
   id: string;
   region: string;
+  /** Its building on the region's path, by its name in the art. */
+  building: string;
   title: string;
   target: string;
   stations: Station[];

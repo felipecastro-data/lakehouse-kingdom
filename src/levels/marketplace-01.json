@@ -1,6 +1,7 @@
 {
   "id": "marketplace-01",
   "region": "Marketplace",
+  "building": "forge",
   "title": "Clean bronze into silver",
   "target": "silver.ore_orders",
   "stations": [

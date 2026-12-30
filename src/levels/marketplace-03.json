@@ -1,6 +1,7 @@
 {
   "id": "marketplace-03",
   "region": "Marketplace",
+  "building": "union",
   "title": "Columns, rows and structures",
   "target": "silver.crate_items",
   "stations": [

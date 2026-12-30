@@ -10,3 +10,11 @@ export const MARKETPLACE_02 = marketplace02 as unknown as Level;
 export const MARKETPLACE_03 = marketplace03 as unknown as Level;
 export const MARKETPLACE_04 = marketplace04 as unknown as Level;
 export const LEVELS = [MARKETPLACE_01, MARKETPLACE_02, MARKETPLACE_03, MARKETPLACE_04];
+
+/** The rest of the region: on the path, but not built yet. The boss waits in the castle. */
+export const UPCOMING = [
+  { title: 'Tuning', building: 'plot' },
+  { title: 'Gold objects', building: 'plot' },
+  { title: 'Data quality rules', building: 'plot' },
+  { title: 'Boss: the full pipeline', building: 'store' },
+];
