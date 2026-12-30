@@ -1,6 +1,6 @@
 # Marketplace level 1: clean bronze into silver
 
-Status: approved and built in Phase 1. Stars, the prediction question and hints come in Phase 2. **This page contains the solution.**
+Status: approved and built. The engine came in Phase 1, and the stars, prediction question, hints and recap in Phase 2. **This page contains the solution.**
 
 ## Learning goal
 
@@ -82,6 +82,12 @@ Each costs 2 credits. None shuffles data. Budget: 6 credits.
    - Order 203 is dropped and the rest arrive.
    - Every order arrives, with "n/a" kept as text.
    - **The run stops and no rows reach silver.**
+
+### Hints
+
+1. Silver wants two columns as numbers. What does each station do with a value it can't convert?
+2. `try_cast` turns bad text into NULL. Where must the check for an empty price stand to catch those too? And may weight be empty?
+3. Convert price and weight with `try_cast`, then drop only the rows with no price.
 
 ## Winning without understanding
 

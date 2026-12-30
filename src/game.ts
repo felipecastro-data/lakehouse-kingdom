@@ -5,18 +5,22 @@ import { roadStops } from './iso';
 import { type Crystal, crystalsAt, lastMoment } from './playback';
 import {
   type Build,
+  type Input,
   type Issue,
   type Level,
   type Row,
   type Run,
   type Status,
   type Types,
-  castFor,
+  choose,
+  codeFor,
   costOf,
+  isReady,
   run as runPipeline,
   show,
   stationById,
   toCode,
+  trace,
 } from './simulation';
 
 const STEPS_PER_SECOND = 0.4;
@@ -28,9 +32,27 @@ const SNAP_DISTANCE = 130;
 
 const element = (id: string) => document.getElementById(id)!;
 
-export function startGame(level: Level, scene: BoardScene): void {
+const STARS = [
+  { key: 'correct', name: 'Correct today and tomorrow' },
+  { key: 'budget', name: 'Within the credit budget' },
+  { key: 'predicted', name: 'Right prediction, without hints' },
+] as const;
+
+type Stars = Record<(typeof STARS)[number]['key'], boolean>;
+
+export function startGame(levels: Level[], scene: BoardScene): void {
+  let level = levels[0];
   let roundIndex = 0;
   let round = level.rounds[0];
+  /** What the player earned on each level since the page opened. */
+  const earned = levels.map((): Stars => ({ correct: false, budget: false, predicted: false }));
+  let hintsShown = 0;
+  /** Only the first answer can earn the star, because the board shows the right one afterwards. */
+  let answered = false;
+  /** The option chosen in the prediction question. While it is set, the board shows the changed pipeline and can't be edited. */
+  let predicted: number | undefined;
+  /** The player's own pipeline, to put back after the prediction. */
+  let ownBuild: Build = [];
   let build: Build = [];
   let history: Build[] = [];
   let shipment = 0;
@@ -41,7 +63,7 @@ export function startGame(level: Level, scene: BoardScene): void {
   let finished = false;
   let speed = 1;
   /** What the data panel shows: a crystal, a stop on the road, or whatever the playback is at. */
-  let inspected: { row: number } | { stop: number } | undefined;
+  let inspected: { row: string } | { stop: number } | undefined;
   let message = '';
   let drawnStep = -1;
   /** The frame in which the playback reaches the end still counts as playing. */
@@ -56,7 +78,7 @@ export function startGame(level: Level, scene: BoardScene): void {
         finished = true;
         justEnded = true;
         drawPage();
-        play(run.issues.length ? 'problem' : 'success');
+        play((predicted === undefined ? run.issues.length : predicted !== level.prediction.answer) ? 'problem' : 'success');
       }
     }
     drawMoment();
@@ -77,20 +99,33 @@ export function startGame(level: Level, scene: BoardScene): void {
     },
     { passive: false },
   );
-  openRound(0);
+  openLevel(level);
+
+  function openLevel(next: Level): void {
+    level = next;
+    hintsShown = 0;
+    answered = false;
+    openRound(0);
+  }
 
   function openRound(index: number): void {
     roundIndex = index;
     round = level.rounds[index];
     history = [];
     message = '';
-    scene.setRoad(roadStops(round.start.length));
+    predicted = undefined;
+    element('labels').replaceChildren(); // the old labels point at stops that the new road may not have
+    scene.setRoad(roadStops(round.start.length), round.inputs);
     setBuild([...round.start]);
   }
 
   function setBuild(next: Build): void {
+    showBuild(next, 0);
+  }
+
+  function showBuild(next: Build, index: number): void {
     build = next;
-    openShipment(0);
+    openShipment(index);
     scene.setBuildings(build.map((id) => (id === null ? null : stationById(level, id).op)));
     drawPage();
   }
@@ -106,8 +141,17 @@ export function startGame(level: Level, scene: BoardScene): void {
 
   // --- Building ---
 
+  /** The input whose side road ends on this plot, which makes it a gate. */
+  function inputAt(plot: number): Input | undefined {
+    return round.inputs.find(({ gate }) => gate === plot);
+  }
+
+  function ready(): boolean {
+    return build.every((id) => isReady(level, id));
+  }
+
   function change(next: Build): void {
-    if (next.every((id, plot) => id === build[plot])) return;
+    if (predicted !== undefined || next.every((id, plot) => id === build[plot])) return;
     history.push(build);
     message = '';
     play(next.filter(Boolean).length < build.filter(Boolean).length ? 'removed' : 'placed');
@@ -188,6 +232,7 @@ export function startGame(level: Level, scene: BoardScene): void {
     let nearest: number | undefined;
     let reach = SNAP_DISTANCE * scene.pageZoom();
     for (const plot of build.keys()) {
+      if (inputAt(plot)) continue;
       const { x, y } = scene.stopOnPage(plot + 1);
       const distance = Math.hypot(clientX - board.left - x, clientY - board.top - y);
       if (distance < reach) [nearest, reach] = [plot, distance];
@@ -204,6 +249,7 @@ export function startGame(level: Level, scene: BoardScene): void {
   // --- Playback ---
 
   function playOrPause(): void {
+    if (!ready()) return;
     message = '';
     if (!playing && moment === lastMoment(run)) moment = 0;
     playing = !playing;
@@ -230,7 +276,7 @@ export function startGame(level: Level, scene: BoardScene): void {
   function lookOf({ row, state }: Crystal): Look {
     const issue = run.issues.find((candidate) => candidate.row === row.id);
     if (state === 'dropped' && issue?.kind === 'lost') return 'lost';
-    if (issue?.kind === 'invented' && moment >= issue.step + 1) return 'wrong';
+    if (issue && ['invented', 'changed', 'repeated', 'no_order'].includes(issue.kind) && moment >= issue.step + 1) return 'wrong';
     return round.silver.some(({ name, required }) => required && row.values[name] === null) ? 'broken' : 'whole';
   }
 
@@ -254,6 +300,7 @@ export function startGame(level: Level, scene: BoardScene): void {
     keepFocus(() => {
       drawTop();
       drawLabels();
+      drawGates();
       drawTray();
       drawRunControls();
       drawGoal();
@@ -266,14 +313,31 @@ export function startGame(level: Level, scene: BoardScene): void {
     const cost = costOf(level, build);
     element('top').replaceChildren(
       h('h1', {}, 'Lakehouse Kingdom'),
-      h('p', {}, `${level.region}: ${level.title}`),
+      h(
+        'nav',
+        { 'aria-label': 'Levels' },
+        ...levels.map((other, i) =>
+          h('button', { 'data-key': `level-${i}`, title: other.title, 'aria-current': String(other === level), onclick: () => openLevel(other) }, String(i + 1)),
+        ),
+      ),
+      h('p', { class: 'title' }, `${level.region}: ${level.title}`),
+      drawStars(),
       h('p', { class: 'chip' }, `Round ${roundIndex + 1} of ${level.rounds.length}: ${round.name}`),
-      h('p', { class: 'chip' }, `Shipment: ${round.shipments[shipment].name}`),
+      h('p', { class: 'chip' }, predicted === undefined ? `Shipment: ${round.shipments[shipment].name}` : 'Prediction'),
       h(
         'p',
         { class: `chip credits ${round.budget !== undefined && cost > round.budget ? 'over' : ''}` },
         round.budget === undefined ? `${cost} credits` : `${cost} of ${round.budget} credits`,
       ),
+    );
+  }
+
+  function drawStars(): HTMLElement {
+    const stars = earned[levels.indexOf(level)];
+    return h(
+      'p',
+      { class: 'stars', role: 'img', 'aria-label': `Stars: ${STARS.filter(({ key }) => stars[key]).length} of 3` },
+      ...STARS.map(({ key, name }) => h('span', { title: name, class: stars[key] ? 'on' : '' }, stars[key] ? '★' : '☆')),
     );
   }
 
@@ -286,10 +350,12 @@ export function startGame(level: Level, scene: BoardScene): void {
         ...extra,
       );
     element('labels').replaceChildren(
-      stop(0, 'Bronze mine', 'end'),
+      stop(0, round.inputs[0].name, 'end'),
+      ...round.inputs.slice(1).map(({ name }, i) => stop(build.length + 2 + i, name, 'end')),
       ...build.map((id, plot) => {
-        if (id === null) return h('div', { class: 'stop empty', 'data-stop': String(plot + 1) }, h('span', { class: 'name' }, `Plot ${plot + 1}`));
+        if (id === null) return h('div', { class: 'stop empty', 'data-stop': String(plot + 1) }, h('span', { class: 'name' }, `Plot ${plot + 1 - round.inputs.filter(({ gate }) => gate! < plot).length}`));
         const { name } = stationById(level, id);
+        if (inputAt(plot)) return stop(plot + 1, name, isReady(level, id) ? 'gate' : 'gate unset');
         const label = stop(
           plot + 1,
           name,
@@ -297,7 +363,9 @@ export function startGame(level: Level, scene: BoardScene): void {
           h('button', { class: 'remove', 'aria-label': `Remove ${name}`, title: 'Remove', onclick: () => remove(id) }, '×'),
         );
         label.addEventListener('keydown', ({ key }) => {
-          const to = plot + (key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0);
+          const way = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+          let to = plot + way;
+          while (way && inputAt(to)) to += way;
           if (to !== plot && to >= 0 && to < build.length) place(id, to);
           if (key === 'Delete' || key === 'Backspace') remove(id);
         });
@@ -324,22 +392,60 @@ export function startGame(level: Level, scene: BoardScene): void {
     drawPage();
   }
 
+  /** The settings of every gate, always in sight. */
+  function drawGates(): void {
+    element('gates').replaceChildren(
+      ...build.flatMap((id, plot) => {
+        if (id === null || !inputAt(plot)) return [];
+        const { name, cost, settings = [] } = stationById(level, id);
+        const chosen = (id.split(':')[1] ?? '').split(',');
+        return h(
+          'div',
+          { class: 'gate-card' },
+          h('p', {}, h('strong', {}, name), h('span', { class: 'cost' }, `${cost} credits`)),
+          ...settings.map((setting, i) =>
+            h(
+              'div',
+              { class: 'setting', role: 'group', 'aria-label': setting.name },
+              h('span', {}, setting.name),
+              h(
+                'div',
+                { class: chosen[i] ? '' : 'unset' },
+                ...setting.options.map((option) =>
+                  h(
+                    'button',
+                    {
+                      'data-key': `set-${plot}-${i}-${option.id}`,
+                      'aria-pressed': String(chosen[i] === option.id),
+                      disabled: predicted !== undefined || setting.notFor === chosen[0],
+                      onclick: () => change(build.map((other, at) => (at === plot ? choose(level, id, i, option.id) : other))),
+                    },
+                    option.name,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
   function drawTray(): void {
     // Placed stations keep their space here, so the board never changes size.
     element('tray').replaceChildren(
       ...round.stations.map((id) => {
         const { name, cost, op } = stationById(level, id);
         const placed = build.includes(id);
-        // The wrapper around a cast is the same for every column, and it would push the part that matters off the card.
-        const code = op.type === 'cast' ? castFor(op) : toCode(level, [id]).find(({ plot }) => plot === 0)!.text.trim();
+        const code = codeFor(op);
         const card = h(
           'button',
-          { class: 'card', 'data-key': `card-${id}`, title: code, disabled: placed, onclick: () => placeOnFirstEmpty(id) },
+          { class: 'card', 'data-key': `card-${id}`, title: code, disabled: placed || predicted !== undefined, onclick: () => placeOnFirstEmpty(id) },
           h('strong', {}, name),
           h('span', { class: 'cost' }, placed ? 'placed' : `${cost} credits`),
           h('code', {}, code),
         );
-        if (!placed) draggable(card, id);
+        if (!placed && predicted === undefined) draggable(card, id);
         return card;
       }),
     );
@@ -367,15 +473,15 @@ export function startGame(level: Level, scene: BoardScene): void {
     }) as HTMLInputElement;
     slider.valueAsNumber = moment;
     element('run').replaceChildren(
-      h('button', { class: 'primary', 'data-key': 'run', onclick: playOrPause }, label),
+      h('button', { class: 'primary', 'data-key': 'run', disabled: !ready(), title: ready() ? '' : 'Choose every setting of the gates first', onclick: playOrPause }, label),
       h('button', { 'data-key': 'back', disabled: moment === 0 && !playing, onclick: () => goTo(Math.ceil(moment) - 1) }, 'Step back'),
-      h('button', { 'data-key': 'step', disabled: moment === end, onclick: () => goTo(Math.floor(moment) + 1) }, 'Step'),
+      h('button', { 'data-key': 'step', disabled: moment === end || !ready(), onclick: () => goTo(Math.floor(moment) + 1) }, 'Step'),
       slider,
       h('button', { 'data-key': 'jump', disabled: !finished || !run.issues.length, onclick: () => goToIssue(run.issues[0]) }, 'Go to problem'),
       h('button', { 'data-key': 'speed', 'aria-label': `Speed ${speed} times`, onclick: () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; drawPage(); } }, `${speed}×`),
       h('button', { 'data-key': 'sound', 'aria-pressed': String(!isMuted()), onclick: () => { setMuted(!isMuted()); drawPage(); } }, isMuted() ? 'Sound off' : 'Sound on'),
-      h('button', { 'data-key': 'undo', disabled: !history.length, onclick: undo }, 'Undo'),
-      h('button', { 'data-key': 'reset', disabled: !history.length, onclick: () => change([...round.start]) }, 'Start over'),
+      h('button', { 'data-key': 'undo', disabled: !history.length || predicted !== undefined, onclick: undo }, 'Undo'),
+      h('button', { 'data-key': 'reset', disabled: !history.length || predicted !== undefined, onclick: () => change([...round.start]) }, 'Start over'),
     );
   }
 
@@ -385,13 +491,25 @@ export function startGame(level: Level, scene: BoardScene): void {
       h('h2', {}, 'What silver needs'),
       h('ul', {}, ...round.goals.map((goal) => h('li', {}, goal))),
       table(
-        round.columns,
         types,
         round.shipments[0].expected.slice(0, 2).map((values) => ({
-          cells: values.map((value, i) => show(value, types[round.columns[i]])),
+          cells: values.map((value, i) => show(value, round.silver[i].type)),
         })),
       ),
+      ...drawHints(),
     );
+  }
+
+  function drawHints(): HTMLElement[] {
+    const { hints } = round;
+    if (!hints) return [];
+    const costsStar = hintsShown === 0 && !answered && !earned[levels.indexOf(level)].predicted;
+    return [
+      h('ol', { class: 'hints' }, ...hints.slice(0, hintsShown).map((hint) => h('li', {}, hint))),
+      ...(hintsShown < hints.length
+        ? [h('button', { 'data-key': 'hint', onclick: () => { hintsShown++; drawPage(); } }, `Show hint ${hintsShown + 1} of ${hints.length}${costsStar ? ' (gives up the third star)' : ''}`)]
+        : []),
+    ];
   }
 
   function drawData(): void {
@@ -400,66 +518,83 @@ export function startGame(level: Level, scene: BoardScene): void {
 
     const wanted = inspected?.stop;
     // How many steps are done at that stop. The mine is 0, and the silver gate comes after the last step.
+    const isSource = wanted !== undefined && (wanted === 0 || wanted > build.length + 1);
     const place =
-      wanted === undefined ? done : wanted === 0 ? 0 : wanted > build.length ? run.steps.length + 1 : run.steps.findIndex(({ plot }) => plot === wanted - 1) + 1;
-    const hidden = place > done || (wanted !== undefined && wanted > 0 && place === 0);
+      wanted === undefined ? done : isSource ? 0 : wanted > build.length ? run.steps.length + 1 : run.steps.findIndex(({ plot }) => plot === wanted - 1) + 1;
+    const hidden = place > done || (wanted !== undefined && !isSource && place === 0);
     const at = hidden ? 0 : place;
 
     const step = run.steps[at - 1];
-    const title = at === 0 ? 'Rows at the bronze mine' : step ? `Rows after "${step.station.name}"` : 'Rows at the silver store';
-    const types = at === 0 ? run.sourceTypes : (step ?? run.steps.at(-1))?.types ?? run.sourceTypes;
+    const follow = (row: string) => {
+      inspected = { row };
+      drawPage();
+    };
+    const waiting = hidden ? [h('p', { class: 'hint' }, 'The shipment has not been there yet. Press Run or Step.')] : [];
+
+    if (at === 0) {
+      // Before the run every table is worth seeing, because their columns can differ.
+      const shown = isSource ? [wanted === 0 ? 0 : wanted - build.length - 1] : [...run.inputs.keys()];
+      element('data').replaceChildren(
+        ...waiting,
+        ...shown.flatMap((i) => {
+          const { rows, types } = run.inputs[i];
+          return [h('h2', {}, `Rows at the ${lower(round.inputs[i].name)}`), table(types, rows.map((row) => ({ id: row.id, cells: cells(row, types), status: '' })), follow)];
+        }),
+      );
+      return;
+    }
+
+    const title = step ? `Rows after "${step.station.name}"` : 'Rows at the silver store';
+    const types = (step ?? run.steps.at(-1))?.types ?? run.inputs[0].types;
     const refused = new Set(run.issues.map(({ row }) => row));
     const refuseAll = run.issues.some(({ kind }) => kind === 'type');
 
     const rows: TableRow[] =
-      at > 0 && step
-        ? step.outcomes.map(({ before, after, status }) => ({
+      step
+        ? step.outcomes.filter(({ status }) => status !== 'used').map(({ before, after, status }) => ({
             id: after.id,
             cells: cells(after, types).map((cell, i) => {
               const old = cells(before, types)[i];
-              return cell === old ? cell : `${old} → ${cell}`;
+              return cell === old || old === '' ? cell : `${old} → ${cell}`;
             }),
             status: STATUS_TEXT[status],
             kind: status,
           }))
-        : (at === 0 ? run.source : run.output).map((row) => {
-            const bad = at > 0 && (refuseAll || refused.has(row.id));
-            return { id: row.id, cells: cells(row, types), status: at === 0 ? '' : bad ? 'refused' : 'accepted', kind: bad ? 'error' : 'passed' };
+        : run.output.map((row) => {
+            const bad = refuseAll || refused.has(row.id);
+            return { id: row.id, cells: cells(row, types), status: bad ? 'refused' : 'accepted', kind: bad ? 'error' : 'passed' };
           });
 
     element('data').replaceChildren(
       h('h2', {}, title),
-      ...(hidden ? [h('p', { class: 'hint' }, 'The shipment has not been there yet. Press Run or Step.')] : []),
-      table(round.columns, types, rows, (row) => {
-        inspected = { row };
-        drawPage();
-      }),
+      table(types, rows, follow),
     );
   }
 
   /** Everything that happened to one row so far. */
-  function drawJourney(id: number, done: number): void {
-    const source = run.source.find((row) => row.id === id)!;
-    const list = [h('li', {}, 'Bronze mine: ', h('code', {}, describe(source, run.sourceTypes)))];
-    let types = run.sourceTypes;
+  function drawJourney(id: string, done: number): void {
+    const { input, source, visits } = trace(run, id);
+    let { types } = run.inputs[input];
+    const list = [h('li', {}, `${round.inputs[input].name}: `, h('code', {}, describe(source, types)))];
     let gone = false;
-    for (const step of run.steps.slice(0, done)) {
-      const outcome = step.outcomes.find(({ before }) => before.id === id);
-      if (!outcome) break;
+    for (const { step: index, outcome } of visits) {
+      if (index >= done) break;
+      const step = run.steps[index];
       const { before, after, status } = outcome;
-      const changes = round.columns
+      const changes = Object.keys(step.types)
         .filter((column) => before.values[column] !== after.values[column])
-        .map((column) => `${column}: ${show(before.values[column], types[column])} → ${show(after.values[column], step.types[column])}`);
+        .map((column) => `${column}: ${column in before.values ? `${show(before.values[column], types[column])} → ` : ''}${show(after.values[column], step.types[column])}`);
+      if (status === 'copied') changes.unshift('copied');
       list.push(h('li', { class: status }, `${step.station.name}: `, h('code', {}, changes.join(', ') || STATUS_TEXT[status] || 'no change')));
       types = step.types;
-      gone = status === 'dropped' || status === 'error' || status === 'stopped';
+      gone = status === 'used' || status === 'dropped' || status === 'error' || status === 'stopped';
     }
     if (!gone && done > run.steps.length) {
       const refused = run.issues.some(({ kind, row }) => kind === 'type' || row === id);
       list.push(h('li', { class: refused ? 'error' : 'passed' }, `Silver store: ${refused ? 'refused' : 'accepted'}`));
     }
     element('data').replaceChildren(
-      h('h2', {}, `Order ${id}`),
+      h('h2', {}, source.name),
       h('ol', { class: 'journey' }, ...list),
       h('button', { 'data-key': 'all-rows', onclick: () => { inspected = undefined; drawPage(); } }, 'Show all rows'),
     );
@@ -469,7 +604,7 @@ export function startGame(level: Level, scene: BoardScene): void {
     const active = moment > 0 ? run.steps[Math.ceil(moment) - 1]?.plot : undefined;
     element('code').replaceChildren(
       h('h2', {}, 'Your pipeline in PySpark'),
-      h('pre', {}, ...toCode(level, build).map(({ text, plot }) => h('code', { class: plot !== undefined && plot === active ? 'active' : '' }, `${text}\n`))),
+      h('pre', {}, ...toCode(level, round, build).map(({ text, plot }) => h('code', { class: plot !== undefined && plot === active ? 'active' : '' }, `${text}\n`))),
     );
   }
 
@@ -479,9 +614,22 @@ export function startGame(level: Level, scene: BoardScene): void {
     const isLastShipment = shipment === round.shipments.length - 1;
     const isLastRound = roundIndex === level.rounds.length - 1;
 
+    if (predicted !== undefined && finished) {
+      const { answer, options, explanation } = level.prediction;
+      const isRight = predicted === answer;
+      banner.className = isRight ? 'won' : 'lost';
+      banner.replaceChildren(
+        h('h2', {}, isRight ? 'You predicted it' : 'That is not what happened'),
+        ...(isRight ? (hintsShown ? [h('p', {}, 'No third star, because you used a hint.')] : []) : [h('p', {}, `What happened: ${options[answer]}`)]),
+        h('p', {}, explanation),
+        h('button', { class: 'primary', 'data-key': 'recap', onclick: openRecap }, 'Go to the recap'),
+      );
+      return;
+    }
+
     if (!finished) {
       banner.className = 'intro';
-      banner.replaceChildren(h('p', {}, message || (moment === 0 && !playing ? (shipment === 0 ? round.intro : 'The same pipeline, with tomorrow\'s shipment.') : '')));
+      banner.replaceChildren(h('p', {}, message || (predicted === undefined && moment === 0 && !playing ? (shipment === 0 ? round.intro : 'The same pipeline, with tomorrow\'s shipment.') : '')));
       return;
     }
 
@@ -499,9 +647,10 @@ export function startGame(level: Level, scene: BoardScene): void {
               'li',
               {},
               `${text} `,
+              // Several copies of one order need only one button.
               ...issues
-                .filter(({ row }) => row !== undefined)
-                .map((issue) => h('button', { 'data-key': `issue-${issue.kind}-${issue.row}`, onclick: () => goToIssue(issue) }, `Order ${issue.row}`)),
+                .filter(({ rowName }, i) => rowName !== undefined && issues.findIndex((other) => other.rowName === rowName) === i)
+                .map((issue) => h('button', { 'data-key': `issue-${issue.kind}-${issue.row}`, onclick: () => goToIssue(issue) }, issue.rowName!)),
             ),
           ),
         ),
@@ -509,45 +658,111 @@ export function startGame(level: Level, scene: BoardScene): void {
       return;
     }
 
-    const count = run.output.length;
-    const cost = costOf(level, build);
-    const [title, text, action, next] = !isLastShipment
-      ? [`${name}'s shipment is correct`, `All ${count} valid orders reached silver, and nothing else did. Now the same pipeline meets tomorrow's shipment.`, "Run tomorrow's shipment", () => { openShipment(shipment + 1); playOrPause(); }]
-      : !isLastRound
-        ? ['Repaired', `All ${count} valid orders reached silver, and nothing else did.`, 'Go to round 2', () => openRound(roundIndex + 1)]
-        : [
-            'Level complete',
-            `Your pipeline survived both shipments for ${cost} credits${round.budget === undefined ? '' : cost > round.budget ? `, over the budget of ${round.budget}. One of its stations does nothing useful` : ', within the budget'}.`,
-            'Play again',
-            () => openRound(0),
-          ];
+    if (isLastShipment && isLastRound) return drawWin(banner);
+    const arrived = `All ${run.output.length} valid orders reached silver, and nothing else did.`;
+    const [title, text, action, next]: [string, string, string, () => void] = isLastShipment
+      ? ['Repaired', arrived, `Go to round ${roundIndex + 2}`, () => openRound(roundIndex + 1)]
+      : [`${name}'s shipment is correct`, `${arrived} Now the same pipeline meets tomorrow's shipment.`, "Run tomorrow's shipment", () => { openShipment(shipment + 1); playOrPause(); }];
     banner.className = 'won';
-    banner.replaceChildren(h('h2', {}, title as string), h('p', {}, text as string), h('button', { class: 'primary', 'data-key': 'next', onclick: next as () => void }, action as string));
+    banner.replaceChildren(h('h2', {}, title), h('p', {}, text), h('button', { class: 'primary', 'data-key': 'next', onclick: next }, action));
+  }
+
+  function drawWin(banner: HTMLElement): void {
+    const cost = costOf(level, build);
+    const stars = earned[levels.indexOf(level)];
+    const inBudget = cost <= (round.budget ?? Infinity);
+    if (!stars.correct || (inBudget && !stars.budget)) {
+      stars.correct = true;
+      stars.budget ||= inBudget;
+      drawTop();
+    }
+    banner.className = 'won';
+    banner.replaceChildren(
+      h('h2', {}, 'Level complete'),
+      h('p', {}, `Your pipeline survived both shipments for ${cost} credits, ${inBudget ? 'within the budget' : `over the budget of ${round.budget}. Remove what it does not need to earn the second star`}.`),
+      h('button', { class: 'primary', 'data-key': 'predict', onclick: openPrediction }, answered || stars.predicted ? 'Predict again' : hintsShown ? 'Predict what one change does' : 'Predict for the third star'),
+      ' ',
+      h('button', { 'data-key': 'recap', onclick: openRecap }, 'Skip to the recap'),
+    );
+  }
+
+  // --- After the win ---
+
+  function openDialog(title: string, ...content: HTMLElement[]): HTMLDialogElement {
+    const dialog = element('dialog') as HTMLDialogElement;
+    dialog.replaceChildren(h('h2', { id: 'dialog-title' }, title), ...content);
+    dialog.showModal();
+    return dialog;
+  }
+
+  function openPrediction(): void {
+    const { question, options } = level.prediction;
+    const dialog = openDialog(
+      'What would happen?',
+      h('p', {}, question),
+      h('div', { class: 'options' }, ...options.map((option, i) => h('button', { onclick: () => { dialog.close(); showPrediction(i); } }, option))),
+      h('p', { class: 'hint' }, 'Answer first. Then the board runs the change, so you can see it.'),
+    );
+  }
+
+  /** Runs the changed pipeline on the last shipment, which shows the answer. */
+  function showPrediction(answer: number): void {
+    if (answer === level.prediction.answer && !hintsShown && !answered) earned[levels.indexOf(level)].predicted = true;
+    answered = true;
+    ownBuild = build;
+    predicted = answer;
+    showBuild(level.prediction.build, round.shipments.length - 1);
+    playOrPause();
+  }
+
+  function openRecap(): void {
+    if (predicted !== undefined) {
+      predicted = undefined;
+      showBuild(ownBuild, 0);
+    }
+    const { text, code, docs, exercise } = level.recap;
+    const stars = earned[levels.indexOf(level)];
+    const next = levels[levels.indexOf(level) + 1];
+    const dialog = openDialog(
+      'What to remember',
+      h('ul', { class: 'earned' }, ...STARS.map(({ key, name }) => h('li', { class: stars[key] ? 'on' : '' }, `${stars[key] ? '★' : '☆'} ${name}`))),
+      ...text.map((paragraph) => h('p', {}, paragraph)),
+      h('pre', {}, code),
+      h('p', {}, h('strong', {}, 'Try it: '), exercise),
+      h('p', {}, h('strong', {}, 'Read more: '), ...docs.flatMap(({ name, url }, i) => [i ? ', ' : '', h('a', { href: url, target: '_blank', rel: 'noopener' }, name)])),
+      h(
+        'div',
+        { class: 'actions' },
+        ...(next ? [h('button', { class: 'primary', onclick: () => { dialog.close(); openLevel(next); } }, `Go to level ${levels.indexOf(next) + 1}`)] : []),
+        h('button', { onclick: () => { dialog.close(); openLevel(level); } }, 'Play again'),
+        h('button', { onclick: () => dialog.close() }, 'Back to the board'),
+      ),
+    );
   }
 
   function cells(row: Row, types: Types): string[] {
-    return round.columns.map((column) => show(row.values[column], types[column]));
+    return Object.keys(types).map((column) => show(row.values[column], types[column]));
   }
 
   function describe(row: Row, types: Types): string {
-    return round.columns.slice(1).map((column) => `${column} ${show(row.values[column], types[column])}`).join(', ');
+    return Object.keys(types).slice(1).map((column) => `${column} ${show(row.values[column], types[column])}`).join(', ');
   }
 }
 
-const STATUS_TEXT: Record<Status, string> = { passed: '', changed: 'changed', dropped: 'dropped', error: 'failed here', stopped: 'stopped' };
+const STATUS_TEXT: Record<Status, string> = { passed: '', copied: 'copy', used: 'matched here, or not needed', changed: 'changed', dropped: 'dropped', error: 'failed here', stopped: 'stopped' };
 
 interface TableRow {
-  id?: number;
+  id?: string;
   cells: string[];
   status?: string;
   kind?: string;
 }
 
-function table(columns: string[], types: Types, rows: TableRow[], onRow?: (id: number) => void): HTMLElement {
+function table(types: Types, rows: TableRow[], onRow?: (id: string) => void): HTMLElement {
   return h(
     'table',
-    {},
-    h('thead', {}, h('tr', {}, ...columns.map((column) => h('th', { scope: 'col' }, column, h('small', {}, types[column]))), ...(onRow ? [h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Status'))] : []))),
+    { class: Object.keys(types).length > 4 ? 'wide' : '' },
+    h('thead', {}, h('tr', {}, ...Object.entries(types).map(([column, type]) => h('th', { scope: 'col' }, ...breakable(column), h('small', {}, type))), ...(onRow ? [h('th', { scope: 'col' }, h('span', { class: 'sr' }, 'Status'))] : []))),
     h(
       'tbody',
       {},
@@ -563,6 +778,16 @@ function table(columns: string[], types: Types, rows: TableRow[], onRow?: (id: n
       ),
     ),
   );
+}
+
+/** Lets a long column name wrap after an underscore. */
+function breakable(column: string): (Node | string)[] {
+  return column.split(/(?<=_)/).flatMap((part, i) => (i ? [h('wbr', {}), part] : [part]));
+}
+
+/** For the middle of a sentence. */
+function lower(name: string): string {
+  return name[0].toLowerCase() + name.slice(1);
 }
 
 /** Creates an element. Functions become event listeners, booleans switch an attribute on or off. */

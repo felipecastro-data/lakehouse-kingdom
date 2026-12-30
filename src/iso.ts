@@ -52,6 +52,11 @@ export function roadStops(plots: number): Tile[] {
   }));
 }
 
+/** Where the side road to a plot starts. It comes from the lower right, where the main road leaves the odd plots free. */
+export function sideStart({ col, row }: Tile): Tile {
+  return { col: col + LEG, row };
+}
+
 /** The world point at a distance along the road, measured in stops. */
 export function pointOnRoad(stops: Tile[], distance: number): Point {
   const leg = Math.min(Math.floor(distance), stops.length - 2);

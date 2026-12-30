@@ -38,6 +38,11 @@ SPRITES = {
     "tower_all": [("buildings/red/building_tower_B_red", 0, 0, 0.64)],
     "tower_word": [("buildings/green/building_tower_A_green", 0, 0, BUILDING)],
     "market": [("buildings/green/building_market_green", 0, 0, 0.72)],
+    "mine_south": [("buildings/green/building_mine_green", 0, 0, 0.74)],
+    "town": [("buildings/blue/building_home_B_blue", -0.16, 0.12, 0.62), ("buildings/blue/building_home_A_blue", 0.2, -0.16, 0.62)],
+    "union": [("buildings/yellow/building_watermill_yellow", 0, 0, 0.8)],
+    "join": [("buildings/neutral/wall_straight_gate", 0, 0, 0.62, 90)],
+    "distinct": [("buildings/green/building_lumbermill_green", 0, 0, 0.8)],
     "plot": [("buildings/neutral/building_dirt", 0, 0, 0.5), ("buildings/neutral/building_stage_A", 0, 0, 0.5)],
     "cloud": [("decoration/nature/cloud_big", 0, 0, 0.62)],
 }
@@ -60,12 +65,12 @@ SCENERY = [
     ("decoration/nature/trees_B_medium", 8.7, 8.8, 0.8, 0),
     ("decoration/nature/hill_single_A", 7.4, 9.0, 0.9, 0),
     ("decoration/nature/tree_single_A", 7.2, 8.9, 0.75, 0),
-    ("decoration/nature/trees_A_small", 9.0, 6.7, 0.8, 0),
+    ("decoration/nature/trees_A_small", 9.0, 7.6, 0.8, 0),
     ("decoration/nature/tree_single_B", 5.9, 9.1, 0.75, 0),
     ("buildings/blue/building_well_blue", 8.0, 7.7, 0.62, 0),
-    ("decoration/nature/rock_single_D", 8.9, 5.6, 1.1, 0),
+    ("decoration/nature/rock_single_D", 8.2, 8.7, 1.1, 0),
     ("decoration/props/resource_lumber", 7.9, 6.8, 0.8, 0),
-    ("decoration/nature/rock_single_E", 6.5, 8.3, 1.1, 0),
+    ("decoration/nature/rock_single_E", 7.2, 8.1, 1.1, 0),
 ]
 
 

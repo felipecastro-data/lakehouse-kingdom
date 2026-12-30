@@ -6,7 +6,7 @@ import { type Build, costOf, run, toCode } from './simulation';
 const [repair, build] = level.rounds;
 const today = (stations: Build) => run(level, build, stations, build.shipments[0]);
 const tomorrow = (stations: Build) => run(level, build, stations, build.shipments[1]);
-const summary = ({ issues }: ReturnType<typeof run>) => issues.map(({ kind, step, row }) => [kind, step, row]);
+const summary = ({ issues }: ReturnType<typeof run>) => issues.map(({ kind, step, row }) => [kind, step, row && Number(row)]);
 
 const CORRECT: Build = ['try_cast_price', 'try_cast_weight', 'drop_empty_price', null];
 
@@ -87,7 +87,7 @@ describe('level checker', () => {
 
 it('adds up credits and writes the code in plot order', () => {
   expect(costOf(level, CORRECT)).toBe(6);
-  expect(toCode(level, ['drop_empty_price', null, 'cast_price']).map(({ plot }) => plot)).toEqual([
+  expect(toCode(level, build, ['drop_empty_price', null, 'cast_price']).map(({ plot }) => plot)).toEqual([
     undefined,
     undefined,
     0,
@@ -95,4 +95,8 @@ it('adds up credits and writes the code in plot order', () => {
     undefined,
     undefined,
   ]);
+});
+
+it('answers the prediction question as the level says', () => {
+  expect(tomorrow(level.prediction.build)).toMatchObject({ stopped: true, output: [] });
 });

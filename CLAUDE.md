@@ -3,7 +3,7 @@
 2D isometric medieval browser game that teaches the Databricks Certified Data Engineer Associate exam topics.
 Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before starting a phase or a level.
 
-**Current phase: 2. Phase 1 is approved. Level 1's art, sound and animation are published. Levels 2 to 4 are being designed on paper; no code until the owner approves the designs.** Update this line when a phase is approved or finished.
+**Current phase: 2. Phase 1 is approved. Level 1's art, sound and animation are published. Level 2 is published, with stars, prediction, hints and recap. The designs of levels 3 and 4 are approved (`docs/levels/`) but not built, and saved progress is not started.** Update this line when a phase is approved or finished.
 
 ## How to work
 

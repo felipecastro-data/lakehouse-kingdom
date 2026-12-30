@@ -1,0 +1,267 @@
+{
+  "id": "marketplace-02",
+  "region": "Marketplace",
+  "title": "Joins and unions",
+  "target": "silver.orders",
+  "stations": [
+    {
+      "id": "union",
+      "name": "Stack both mines",
+      "cost": 2,
+      "op": {"type": "union", "as": "orders"},
+      "settings": [
+        {
+          "name": "Stack with",
+          "options": [
+            {"id": "position", "name": "union", "set": {"byName": false}},
+            {"id": "name", "name": "unionByName", "set": {"byName": true}}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "name": "Join customers",
+      "cost": 4,
+      "op": {"type": "join", "as": "silver", "take": ["customer_name"]},
+      "settings": [
+        {
+          "name": "Join type",
+          "options": [
+            {"id": "inner", "name": "inner", "set": {"how": "inner"}},
+            {"id": "left", "name": "left", "set": {"how": "left"}},
+            {"id": "right", "name": "right", "set": {"how": "right"}},
+            {"id": "full", "name": "full", "set": {"how": "full"}},
+            {"id": "cross", "name": "cross", "set": {"how": "cross"}}
+          ]
+        },
+        {
+          "name": "Left table",
+          "options": [
+            {"id": "orders", "name": "orders", "set": {"left": "road"}},
+            {"id": "customers", "name": "customers", "set": {"left": "side"}}
+          ]
+        },
+        {
+          "name": "Match on",
+          "notFor": "cross",
+          "options": [
+            {"id": "number", "name": "customer_no", "set": {"on": ["customer_no"]}},
+            {"id": "town", "name": "town", "set": {"on": ["town"]}},
+            {"id": "both", "name": "both", "set": {"on": ["town", "customer_no"]}}
+          ]
+        }
+      ]
+    },
+    {"id": "distinct", "name": "Remove identical rows", "cost": 4, "op": {"type": "distinct"}},
+    {"id": "drop_any_null", "name": "Drop rows with any null", "cost": 2, "op": {"type": "drop_nulls"}},
+    {"id": "has_order", "name": "Drop rows with no order", "cost": 2, "op": {"type": "drop_nulls", "column": "order_id"}}
+  ],
+  "rounds": [
+    {
+      "name": "Repair",
+      "intro": "Orders and customers meet at a gate, but silver refuses what comes out. Press Run to see why, then change the gate's settings below the board.",
+      "goals": [
+        "Every order arrives exactly once",
+        "customer_name is the right customer, or empty if the customer is not registered",
+        "Each town numbers its own customers"
+      ],
+      "inputs": [
+        {
+          "table": "bronze.orders",
+          "variable": "orders",
+          "name": "Order mine",
+          "noun": "Order",
+          "nameColumn": "order_id", "art": "mine",
+          "columns": [
+            {"name": "order_id", "type": "INT"},
+            {"name": "town", "type": "STRING"},
+            {"name": "customer_no", "type": "INT"},
+            {"name": "ore", "type": "STRING"}
+          ]
+        },
+        {
+          "table": "bronze.customers",
+          "variable": "customers",
+          "name": "Customer town",
+          "noun": "Customer",
+          "nameColumn": "customer_name",
+          "art": "town",
+          "columns": [
+            {"name": "town", "type": "STRING"},
+            {"name": "customer_no", "type": "INT"},
+            {"name": "customer_name", "type": "STRING"}
+          ],
+          "gate": 0
+        }
+      ],
+      "start": ["join:inner,orders,number"],
+      "stations": [],
+      "silver": [
+        {"name": "order_id", "type": "INT", "required": true},
+        {"name": "town", "type": "STRING", "required": true},
+        {"name": "customer_no", "type": "INT", "required": false},
+        {"name": "ore", "type": "STRING", "required": true},
+        {"name": "customer_name", "type": "STRING", "required": false}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [
+            [
+              [1, "Ashford", 1, "iron"],
+              [2, "Brim", 1, "coal"],
+              [3, "Ashford", 2, "tin"],
+              [4, "Brim", 7, "gold"],
+              [5, "Ashford", 1, "lead"]
+            ],
+            [["Ashford", 1, "Mara"], ["Ashford", 2, "Odo"], ["Brim", 1, "Petra"], ["Brim", 3, "Wen"]]
+          ],
+          "expected": [
+            [1, "Ashford", 1, "iron", "Mara"],
+            [2, "Brim", 1, "coal", "Petra"],
+            [3, "Ashford", 2, "tin", "Odo"],
+            [4, "Brim", 7, "gold", null],
+            [5, "Ashford", 1, "lead", "Mara"]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Build",
+      "intro": "Now two mines send orders. Choose the settings of both gates, and use the plots if you need them. Tomorrow a new customer registers, and both mines may report the same order.",
+      "goals": [
+        "Every order from both mines arrives exactly once, even if both mines report it",
+        "customer_name is the right customer, or empty if unknown",
+        "Each town numbers its own customers"
+      ],
+      "inputs": [
+        {
+          "table": "bronze.north_orders",
+          "variable": "north",
+          "name": "North mine",
+          "noun": "Order",
+          "nameColumn": "order_id", "art": "mine",
+          "columns": [
+            {"name": "order_id", "type": "INT"},
+            {"name": "town", "type": "STRING"},
+            {"name": "customer_no", "type": "INT"},
+            {"name": "crates", "type": "INT"}
+          ]
+        },
+        {
+          "table": "bronze.south_orders",
+          "variable": "south",
+          "name": "South mine",
+          "noun": "Order",
+          "nameColumn": "order_id", "art": "mine_south",
+          "columns": [
+            {"name": "order_id", "type": "INT"},
+            {"name": "town", "type": "STRING"},
+            {"name": "crates", "type": "INT"},
+            {"name": "customer_no", "type": "INT"}
+          ],
+          "gate": 0
+        },
+        {
+          "table": "bronze.customers",
+          "variable": "customers",
+          "name": "Customer town",
+          "noun": "Customer",
+          "nameColumn": "customer_name",
+          "art": "town",
+          "columns": [
+            {"name": "town", "type": "STRING"},
+            {"name": "customer_no", "type": "INT"},
+            {"name": "customer_name", "type": "STRING"}
+          ],
+          "gate": 2
+        }
+      ],
+      "start": ["union:", null, "join:", null],
+      "stations": ["distinct", "drop_any_null", "has_order"],
+      "budget": 10,
+      "hints": [
+        "Follow one of South's orders through the first gate. Look at customer_no before and after.",
+        "Which table must keep all its rows? And is customer_no enough to find one person?",
+        "Stack by name, remove identical rows, then keep every order in a join on town and customer_no."
+      ],
+      "silver": [
+        {"name": "order_id", "type": "INT", "required": true},
+        {"name": "town", "type": "STRING", "required": true},
+        {"name": "customer_no", "type": "INT", "required": false},
+        {"name": "crates", "type": "INT", "required": true},
+        {"name": "customer_name", "type": "STRING", "required": false}
+      ],
+      "shipments": [
+        {
+          "name": "Today",
+          "rows": [
+            [[101, "Ashford", 1, 12], [102, "Brim", 3, 5], [103, "Ashford", 2, 8], [104, "Brim", 9, 20]],
+            [[105, "Brim", 10, 4], [106, "Ashford", 3, 1], [107, "Cray", 6, 8], [108, "Brim", 7, 3]],
+            [["Ashford", 1, "Mara"], ["Ashford", 2, "Odo"], ["Brim", 3, "Petra"], ["Brim", 4, "Wen"], ["Cray", 5, "Ilse"]]
+          ],
+          "expected": [
+            [101, "Ashford", 1, 12, "Mara"],
+            [102, "Brim", 3, 5, "Petra"],
+            [103, "Ashford", 2, 8, "Odo"],
+            [104, "Brim", 9, 20, null],
+            [105, "Brim", 4, 10, "Wen"],
+            [106, "Ashford", 1, 3, "Mara"],
+            [107, "Cray", 8, 6, null],
+            [108, "Brim", 3, 7, "Petra"]
+          ]
+        },
+        {
+          "name": "Tomorrow",
+          "rows": [
+            [[201, "Ashford", 1, 9], [202, "Brim", 1, 4], [203, "Ashford", 2, 15], [204, "Brim", null, 2]],
+            [[205, "Brim", 6, 3], [203, "Ashford", 15, 2], [206, "Cray", 11, 8], [207, "Ashford", 5, 1]],
+            [
+              ["Ashford", 1, "Mara"],
+              ["Ashford", 2, "Odo"],
+              ["Brim", 3, "Petra"],
+              ["Brim", 4, "Wen"],
+              ["Cray", 5, "Ilse"],
+              ["Brim", 1, "Tove"]
+            ]
+          ],
+          "expected": [
+            [201, "Ashford", 1, 9, "Mara"],
+            [202, "Brim", 1, 4, "Tove"],
+            [203, "Ashford", 2, 15, "Odo"],
+            [204, "Brim", null, 2, null],
+            [205, "Brim", 3, 6, "Petra"],
+            [206, "Cray", 8, 11, null],
+            [207, "Ashford", 1, 5, "Mara"]
+          ]
+        }
+      ]
+    }
+  ],
+  "prediction": {
+    "question": "This pipeline works: unionByName, remove identical rows, then a left join with orders on the left, matching on town and customer_no. Now put customers on the left of the join and keep the type left. What happens tomorrow?",
+    "options": [
+      "Nothing changes, because a left join keeps the rows of both tables.",
+      "Orders 204 and 206 are lost, and nothing else changes.",
+      "Orders 204 and 206 are lost, and Wen and Ilse arrive as rows with no order.",
+      "Every order is paired with every customer."
+    ],
+    "answer": 2,
+    "explanation": "A left join keeps every row of the left table. With customers on the left, orders without a customer have nothing to hold on to, and customers without an order arrive with empty order columns.",
+    "build": ["union:name", "distinct", "join:left,customers,both", null]
+  },
+  "recap": {
+    "text": [
+      "A left join keeps every row of the left table and fills the gaps with NULL. If the key is not unique on the other side, the join multiplies rows.",
+      "PySpark union matches columns by position and keeps duplicates, like SQL UNION ALL. Plain SQL UNION removes them. unionByName matches columns by name."
+    ],
+    "code": "orders = north.unionByName(south).distinct()\norders.join(customers, [\"town\", \"customer_no\"], \"left\")",
+    "docs": [
+      {"name": "JOIN", "url": "https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-qry-select-join"},
+      {"name": "unionByName", "url": "https://docs.databricks.com/aws/en/pyspark/reference/classes/dataframe/unionByName"},
+      {"name": "SQL UNION", "url": "https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-qry-select-setops"}
+    ],
+    "exercise": "In Databricks Free Edition, create both small tables, run the join with each type and compare count(). Then swap two columns and compare union with unionByName."
+  }
+}

@@ -1,5 +1,5 @@
 // The level checker: tries every possible build of a round and lists the ones that win.
-import { type Build, type Level, type Round, costOf, run } from './simulation';
+import { type Build, type Level, type Round, choose, costOf, isReady, run, stationById } from './simulation';
 
 export interface Check {
   builds: Build[];
@@ -12,7 +12,7 @@ export interface Check {
 }
 
 export function checkRound(level: Level, round: Round): Check {
-  const builds = allBuilds(round.stations, round.start.length);
+  const builds = round.inputs.length === 1 ? allBuilds(round.stations, round.start.length) : allGateBuilds(level, round);
   const isCorrect = (build: Build, shipment: number) => run(level, round, build, round.shipments[shipment]).issues.length === 0;
   const todayRight = builds.filter((build) => isCorrect(build, 0));
   const winners = todayRight.filter((build) => round.shipments.every((_, i) => isCorrect(build, i)));
@@ -33,4 +33,27 @@ export function allBuilds(stations: string[], plots: number): Build[] {
     for (const id of stations) if (!build.includes(id)) builds.push([...build, id]);
   }
   return builds;
+}
+
+/** With gates in between, it matters which plot a station is on. So this fills every plot, and tries every setting of every gate. */
+function allGateBuilds(level: Level, round: Round): Build[] {
+  let builds: Build[] = [[]];
+  for (const [plot, start] of round.start.entries()) {
+    const isGate = round.inputs.some(({ gate }) => gate === plot);
+    const gates = isGate ? allSettings(level, start!) : [];
+    builds = builds.flatMap((build) => {
+      const slots = isGate ? gates : [null, ...round.stations.filter((id) => !build.includes(id))];
+      return slots.map((slot) => [...build, slot]);
+    });
+  }
+  return builds;
+}
+
+function allSettings(level: Level, gate: string): string[] {
+  let gates = [gate];
+  for (const [i, { options }] of stationById(level, gate).settings!.entries()) {
+    gates = gates.flatMap((id) => options.map((option) => choose(level, id, i, option.id)));
+  }
+  // A setting that does not count gives the same gate more than once.
+  return [...new Set(gates)].filter((id) => isReady(level, id));
 }

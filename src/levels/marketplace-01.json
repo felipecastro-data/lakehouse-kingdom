@@ -2,14 +2,7 @@
   "id": "marketplace-01",
   "region": "Marketplace",
   "title": "Clean bronze into silver",
-  "source": "bronze.ore_orders",
   "target": "silver.ore_orders",
-  "columns": [
-    { "name": "order_id", "type": "INT" },
-    { "name": "ore", "type": "STRING" },
-    { "name": "price", "type": "STRING" },
-    { "name": "weight_kg", "type": "STRING" }
-  ],
   "stations": [
     { "id": "try_cast_price", "name": "Try to convert price", "cost": 2, "op": { "type": "cast", "column": "price", "to": "DECIMAL(10,2)", "strict": false } },
     { "id": "try_cast_weight", "name": "Try to convert weight", "cost": 2, "op": { "type": "cast", "column": "weight_kg", "to": "INT", "strict": false } },
@@ -17,14 +10,24 @@
     { "id": "cast_price", "name": "Convert price", "cost": 2, "op": { "type": "cast", "column": "price", "to": "DECIMAL(10,2)", "strict": true } },
     { "id": "drop_any_null", "name": "Drop rows with any null", "cost": 2, "op": { "type": "drop_nulls" } },
     { "id": "not_unknown", "name": "Drop price 'unknown'", "cost": 2, "op": { "type": "not_equal", "column": "price", "value": "unknown" } },
-    { "id": "fill_price", "name": "Fill empty price with 0", "cost": 2, "op": { "type": "fill_null", "column": "price", "value": 0 } }
+    { "id": "fill_price", "name": "Fill empty price with 0", "cost": 2, "op": { "type": "fill_null", "column": "price", "value": 0 } },
+    { "id": "cast_weight", "name": "Convert weight", "cost": 2, "op": { "type": "cast", "column": "weight_kg", "to": "INT", "strict": true } }
   ],
   "rounds": [
     {
       "name": "Repair",
       "intro": "This workshop is already built, but silver keeps refusing its ore. Press Run to see why, then drag the stations into a better order.",
       "goals": ["price is a DECIMAL and is never empty", "No valid order is lost"],
-      "columns": ["order_id", "ore", "price"],
+      "inputs": [
+        {
+          "table": "bronze.ore_orders", "variable": "orders", "name": "Bronze mine", "noun": "Order", "nameColumn": "order_id", "art": "mine",
+          "columns": [
+            { "name": "order_id", "type": "INT" },
+            { "name": "ore", "type": "STRING" },
+            { "name": "price", "type": "STRING" }
+          ]
+        }
+      ],
       "start": ["drop_empty_price", "try_cast_price"],
       "stations": ["try_cast_price", "drop_empty_price"],
       "silver": [
@@ -35,14 +38,14 @@
       "shipments": [
         {
           "name": "Today",
-          "rows": [
+          "rows": [[
             [1, "iron", "12.50"],
             [2, "copper", null],
             [3, "silver", "unknown"],
             [4, "coal", "3.00"],
             [5, "tin", "7.25"],
             [6, "gold", "90.00"]
-          ],
+          ]],
           "expected": [
             [1, "iron", 12.5],
             [4, "coal", 3],
@@ -56,10 +59,25 @@
       "name": "Build",
       "intro": "Now build your own. Empty plots are fine. Tomorrow's clerk writes missing values differently, and the same pipeline must survive that shipment too.",
       "goals": ["price is a DECIMAL and is never empty", "weight_kg is an INT, or empty if not weighed yet", "No valid order is lost, and no price is invented"],
-      "columns": ["order_id", "ore", "price", "weight_kg"],
+      "inputs": [
+        {
+          "table": "bronze.ore_orders", "variable": "orders", "name": "Bronze mine", "noun": "Order", "nameColumn": "order_id", "art": "mine",
+          "columns": [
+            { "name": "order_id", "type": "INT" },
+            { "name": "ore", "type": "STRING" },
+            { "name": "price", "type": "STRING" },
+            { "name": "weight_kg", "type": "STRING" }
+          ]
+        }
+      ],
       "start": [null, null, null, null],
       "stations": ["try_cast_price", "try_cast_weight", "drop_empty_price", "cast_price", "drop_any_null", "not_unknown", "fill_price"],
       "budget": 6,
+      "hints": [
+        "Silver wants two columns as numbers. What does each station do with a value it can't convert?",
+        "try_cast turns bad text into NULL. Where must the check for an empty price stand to catch those too? And may weight be empty?",
+        "Convert price and weight with try_cast, then drop only the rows with no price."
+      ],
       "silver": [
         { "name": "order_id", "type": "INT", "required": true },
         { "name": "ore", "type": "STRING", "required": true },
@@ -69,7 +87,7 @@
       "shipments": [
         {
           "name": "Today",
-          "rows": [
+          "rows": [[
             [101, "iron", "12.50", "40"],
             [102, "copper", "8.00", null],
             [103, "silver", "unknown", "12"],
@@ -80,7 +98,7 @@
             [108, "lead", "5.40", "unknown"],
             [109, "coal", "3.10", "180"],
             [110, "tin", null, null]
-          ],
+          ]],
           "expected": [
             [101, "iron", 12.5, 40],
             [102, "copper", 8, null],
@@ -93,7 +111,7 @@
         },
         {
           "name": "Tomorrow",
-          "rows": [
+          "rows": [[
             [201, "iron", "12.60", "41"],
             [202, "copper", "n/a", "90"],
             [203, "silver", "55.00", "n/a"],
@@ -102,7 +120,7 @@
             [206, "gold", "ask Tom", "3"],
             [207, "salt", null, "25"],
             [208, "lead", "5.50", "33"]
-          ],
+          ]],
           "expected": [
             [201, "iron", 12.6, 41],
             [203, "silver", 55, null],
@@ -112,5 +130,29 @@
         }
       ]
     }
-  ]
+  ],
+  "prediction": {
+    "question": "In your winning pipeline, change the weight station from try_cast to plain cast. What happens tomorrow?",
+    "options": [
+      "Only the weight of order 203 becomes empty.",
+      "Order 203 is dropped and the rest arrive.",
+      "Every order arrives, with \"n/a\" kept as text.",
+      "The run stops and no rows reach silver."
+    ],
+    "answer": 3,
+    "explanation": "With ANSI mode on, the default from Databricks Runtime 17, plain cast raises an error on \"n/a\". One bad value stops the whole write, even in a column that may be empty.",
+    "build": ["try_cast_price", "cast_weight", "drop_empty_price", null]
+  },
+  "recap": {
+    "text": [
+      "try_cast returns NULL for text it can't convert, so it can create new nulls. Convert first, then check for nulls.",
+      "Remove only the nulls the business rule forbids. na.drop() without columns also removes rows that are valid."
+    ],
+    "code": "df.withColumn(\"price\", expr(\"try_cast(price AS DECIMAL(10,2))\"))\n  .filter(\"price IS NOT NULL\")",
+    "docs": [
+      {"name": "try_cast", "url": "https://docs.databricks.com/aws/en/sql/language-manual/functions/try_cast"},
+      {"name": "ANSI mode", "url": "https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-ansi-compliance"}
+    ],
+    "exercise": "In Databricks Free Edition, run SELECT try_cast('n/a' AS INT), then the same with cast, and compare."
+  }
 }

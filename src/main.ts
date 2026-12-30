@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { BoardScene, boardPixels } from './BoardScene';
 import { startGame } from './game';
-import { MARKETPLACE_01 } from './levels';
+import { LEVELS } from './levels';
 
-const scene = new BoardScene(() => startGame(MARKETPLACE_01, scene));
+const scene = new BoardScene(() => startGame(LEVELS, scene));
 
 new Phaser.Game({
   parent: 'game',

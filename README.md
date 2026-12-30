@@ -8,7 +8,7 @@ A medieval browser game for people studying for the Databricks Certified Data En
 
 There are no quizzes to click through. You drag stations onto the road, press Run and watch every row. When a row is lost or damaged, the game shows which one, and which station did it.
 
-> **Status:** early. The first level is finished, with art, animation and sound. The [roadmap](#roadmap) shows what comes next.
+> **Status:** early. The first two levels are playable, with art, animation and sound. The [roadmap](#roadmap) shows what comes next.
 
 ## Play it
 
@@ -81,7 +81,8 @@ npm run build   # type-check and build the static site into dist/
 - [x] Isometric board
 - [x] Marketplace level 1: clean bronze into silver
 - [x] Level 1's art, animation and sound
-- [ ] Levels 2 to 4: joins and unions, columns and rows, deduplication and aggregation, with stars and saved progress
+- [x] Marketplace level 2: joins and unions, with stars, hints and a recap
+- [ ] Levels 3 and 4: columns and rows, deduplication and aggregation, with saved progress
 - [ ] Levels 5 to 7 and the boss: tuning, gold objects, data quality rules
 - [ ] Island map, and the same finish everywhere
 - [ ] Six more regions, one for each other section of the exam

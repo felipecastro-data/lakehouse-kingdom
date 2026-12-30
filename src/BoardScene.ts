@@ -11,12 +11,13 @@ import {
   pixelsPerUnit,
   pointOnRoad,
   screenToWorld,
+  sideStart,
   tileToWorld,
   wheelZoom,
   worldToScreen,
 } from './iso';
 import type { Crystal } from './playback';
-import type { Op } from './simulation';
+import type { Input, Op, Row } from './simulation';
 import boardUrl from './assets/marketplace-board.webp';
 import spritesData from './assets/marketplace-sprites.json';
 import spritesUrl from './assets/marketplace-sprites.webp';
@@ -82,14 +83,17 @@ export class BoardScene extends Phaser.Scene {
   onFrame: (delta: number) => void = () => {};
   /** Called when the board has moved, so the page can move its labels too. */
   onView: () => void = () => {};
-  onCrystalClick: (id: number) => void = () => {};
+  onCrystalClick: (id: string) => void = () => {};
   onHappening: (what: Happening, order: number) => void = () => {};
 
   private view: View = WHOLE_BOARD;
   /** The world point the mouse is holding during a drag. */
   private grabbed?: Point;
   private dragged = false;
+  /** Every stop: first those on the main road, then the start of each side road. */
   private stops: Tile[] = [];
+  /** The main road, then the side roads. */
+  private roads: Tile[][] = [];
   private scenery: Phaser.GameObjects.GameObject[] = [];
   private buildings: Building[] = [];
   private sparks!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -98,7 +102,7 @@ export class BoardScene extends Phaser.Scene {
   private lastTrail = 0;
   /** Some people get sick from movement on the screen, and tell their system so. */
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  private crystals = new Map<number, CrystalSprite>();
+  private crystals = new Map<string, CrystalSprite>();
   private ready: () => void;
 
   constructor(ready: () => void) {
@@ -180,10 +184,18 @@ export class BoardScene extends Phaser.Scene {
   }
 
   /** Draws the road for a round, with the mine at one end and the silver store at the other. */
-  setRoad(stops: Tile[]): void {
-    this.stops = stops;
+  setRoad(stops: Tile[], inputs: Input[]): void {
+    const sides = inputs.slice(1).map(({ gate }) => [sideStart(stops[gate! + 1]), stops[gate! + 1]]);
+    this.roads = [stops, ...sides];
+    this.stops = [...stops, ...sides.map(([start]) => start)];
     for (const item of this.scenery) item.destroy();
-    this.scenery = [this.drawRoad(), this.addArt('mine', tileToWorld(stops[0])), this.addArt('store', tileToWorld(stops.at(-1)!))];
+    for (const { body } of this.crystals.values()) body.destroy();
+    this.crystals.clear();
+    this.scenery = [
+      this.drawRoad(),
+      this.addArt('store', tileToWorld(stops.at(-1)!)),
+      ...inputs.map(({ art }, i) => this.addArt(art, tileToWorld(this.roads[i][0]))),
+    ];
     for (const { image, smoke } of this.buildings) {
       image.destroy();
       smoke?.destroy();
@@ -191,7 +203,15 @@ export class BoardScene extends Phaser.Scene {
     this.buildings = [];
     // Starts close enough to fill the screen with the road, and a little low to leave room for messages above it.
     const roadWidth = tileToWorld(stops.at(-1)!).x - tileToWorld(stops[0]).x;
-    this.show({ center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 50 }, scale: Math.max(1, BOARD_SIZE.width / (roadWidth + 200)) });
+    const scale = BOARD_SIZE.width / (roadWidth + 200);
+    // Side roads come from below, so there the height decides.
+    const bottom = Math.max(...this.stops.map((stop) => tileToWorld(stop).y)) + 80;
+    const top = Math.min(...this.stops.map((stop) => tileToWorld(stop).y)) - 170;
+    this.show(
+      sides.length
+        ? { center: { x: BOARD_CENTER.x, y: (top + bottom) / 2 - 25 }, scale: Math.max(1, Math.min(scale, BOARD_SIZE.height / (bottom - top))) }
+        : { center: { x: BOARD_CENTER.x, y: BOARD_CENTER.y - 50 }, scale: Math.max(1, scale) },
+    );
   }
 
   /** One operation per plot, or null for an empty plot. Only plots that changed are drawn again. */
@@ -232,12 +252,13 @@ export class BoardScene extends Phaser.Scene {
 
     for (const crystal of crystals) {
       const { id } = crystal.row;
-      const sprite = this.crystals.get(id) ?? this.addCrystal(id);
+      const sprite = this.crystals.get(id) ?? this.addCrystal(crystal.row);
       const target = this.crystalPoint(crystal);
       const old = sprite.crystal;
       if (!old || old.look !== crystal.look || old.state !== crystal.state) this.dress(sprite, crystal);
       if (playing && old) this.showChange(sprite, old, crystal, now);
       else if (!playing && old && (old.state !== crystal.state || old.distance !== crystal.distance)) sprite.hop = undefined;
+      else if (playing && !old && crystal.distance > 0.9) this.burst(0xbdf4ff, 7, target.x, target.y - 14);
       sprite.crystal = crystal;
 
       let { x, y } = target;
@@ -249,7 +270,7 @@ export class BoardScene extends Phaser.Scene {
         lift = Math.sin(part * Math.PI) * 38;
         if (part === 1) sprite.hop = undefined;
       } else if (crystal.state === 'moving' && !this.calm) {
-        lift = 2 + Math.sin(now / 320 + id * 1.7) * 2;
+        lift = 2 + Math.sin(now / 320 + target.x) * 2;
       }
       const isWaste = crystal.state === 'dropped';
       sprite.body
@@ -301,24 +322,23 @@ export class BoardScene extends Phaser.Scene {
     this.sparks.setParticleTint(color).explode(count, x, y);
   }
 
-  private crystalPoint({ state, distance, pile }: Crystal): Point {
-    const { x, y } = pointOnRoad(this.stops, distance);
+  private crystalPoint({ state, road, distance, lane, pile }: Crystal): Point {
+    const { x, y } = pointOnRoad(this.roads[road], distance);
     if (state === 'moving' || state === 'refused') {
-      // Two lanes, so ten crystals fit on one stretch of road.
-      return { x, y: y + (pile % 2 ? 11 : -11) };
+      return { x, y: y + lane * 11 };
     }
     // Everything else floats above its building, so the name below stays readable.
     const stop = Math.round(distance);
-    const art = stop === this.stops.length - 1 ? 'store' : this.buildings[stop - 1].art;
+    const art = stop === this.roads[0].length - 1 ? 'store' : this.buildings[stop - 1].art;
     const top = y - spritesData.frames[art].height + 4;
     if (state === 'dropped') return { x: x + FROM_MIDDLE[pile % 5] * 33, y: top - Math.floor(pile / 5) * 34 };
     if (state === 'accepted') return { x: x - 72 + (pile % 5) * 36, y: top - Math.floor(pile / 5) * 36 };
     return { x, y: top };
   }
 
-  private crystalUnder(pointer: Phaser.Input.Pointer): number | undefined {
+  private crystalUnder(pointer: Phaser.Input.Pointer): string | undefined {
     const point = screenToWorld(pointer, this.view, this.scale);
-    let nearest: number | undefined;
+    let nearest: string | undefined;
     let reach = CRYSTAL_REACH;
     for (const [id, { body }] of this.crystals) {
       const distance = Math.hypot(body.x - point.x, body.y - 12 - point.y);
@@ -327,7 +347,7 @@ export class BoardScene extends Phaser.Scene {
     return nearest;
   }
 
-  private addCrystal(id: number): CrystalSprite {
+  private addCrystal({ id, tag }: Row): CrystalSprite {
     const shadow = this.add.graphics().fillStyle(0x16301a, 0.3).fillEllipse(0, 5, 28, 11);
     const glow = this.add.image(0, -14, 'glow').setScale(0.6).setBlendMode(Phaser.BlendModes.ADD);
     const outline = this.add
@@ -337,7 +357,7 @@ export class BoardScene extends Phaser.Scene {
       .setTintMode(Phaser.TintModes.FILL);
     const gem = this.add.image(0, -14, 'art', 'gem').setScale(1 / spritesData.frames.gem.density);
     const label = this.add
-      .text(0, -14, String(id), { fontFamily: 'system-ui, sans-serif', fontSize: '48px', fontStyle: 'bold', color: '#0b2233' })
+      .text(0, -14, tag, { fontFamily: 'system-ui, sans-serif', fontSize: '48px', fontStyle: 'bold', color: '#0b2233' })
       .setOrigin(0.5)
       .setScale(0.27); // drawn large and shrunk, so it stays sharp when zoomed in
     const cross = this.add.graphics();
@@ -436,9 +456,9 @@ export class BoardScene extends Phaser.Scene {
   private drawRoad(): Phaser.GameObjects.Graphics {
     const road = this.add.graphics().setDepth(-900);
     for (const { color, half } of ROAD_LAYERS) {
-      for (let i = 1; i < this.stops.length; i++) {
-        const cols = [this.stops[i - 1].col, this.stops[i].col].sort((a, b) => a - b);
-        const rows = [this.stops[i - 1].row, this.stops[i].row].sort((a, b) => a - b);
+      for (const [from, to] of this.roads.flatMap((road) => road.slice(1).map((to, i) => [road[i], to]))) {
+        const cols = [from.col, to.col].sort((a, b) => a - b);
+        const rows = [from.row, to.row].sort((a, b) => a - b);
         const corners = [
           { col: cols[0] - half, row: rows[0] - half },
           { col: cols[1] + half, row: rows[0] - half },
@@ -450,10 +470,12 @@ export class BoardScene extends Phaser.Scene {
     }
     // Always the same pebbles in the same places.
     const chance = new Phaser.Math.RandomDataGenerator(['road']);
-    for (let distance = 0.1; distance < this.stops.length - 1; distance += 0.035) {
-      const { x, y } = pointOnRoad(this.stops, distance);
-      const size = chance.realInRange(2, 5);
-      road.fillStyle(chance.pick(PEBBLES), 0.9).fillEllipse(x + chance.realInRange(-18, 18), y + chance.realInRange(-10, 10), size * 2, size);
+    for (const stops of this.roads) {
+      for (let distance = 0.1; distance < stops.length - 1; distance += 0.035) {
+        const { x, y } = pointOnRoad(stops, distance);
+        const size = chance.realInRange(2, 5);
+        road.fillStyle(chance.pick(PEBBLES), 0.9).fillEllipse(x + chance.realInRange(-18, 18), y + chance.realInRange(-10, 10), size * 2, size);
+      }
     }
     return road;
   }
@@ -477,6 +499,10 @@ function artFor(op: Op | null): Art {
       return 'tower_word';
     case 'fill_null':
       return 'market';
+    case 'distinct':
+    case 'union':
+    case 'join':
+      return op.type;
   }
 }
 

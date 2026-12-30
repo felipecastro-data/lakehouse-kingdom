@@ -10,6 +10,7 @@ import {
   holdPoint,
   pointOnRoad,
   roadStops,
+  sideStart,
   screenToWorld,
   tileToWorld,
   wheelZoom,
@@ -36,6 +37,17 @@ describe('road', () => {
       for (let i = 1; i < stops.length; i++) {
         const [cols, rows] = [stops[i].col - stops[i - 1].col, stops[i - 1].row - stops[i].row];
         expect([cols, rows]).toEqual(i % 2 ? [3, 0] : [0, 3]);
+      }
+    }
+  });
+
+  it('leaves room for side roads at the first and third plot', () => {
+    for (const [plots, gates] of [[1, [0]], [4, [0, 2]]] as const) {
+      const stops = roadStops(plots);
+      for (const gate of gates) {
+        const { col, row } = sideStart(stops[gate + 1]);
+        expect(col).toBeLessThan(GRID);
+        for (const stop of stops) expect(Math.hypot(stop.col - col, stop.row - row)).toBeGreaterThanOrEqual(3);
       }
     }
   });
