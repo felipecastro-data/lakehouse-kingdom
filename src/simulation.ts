@@ -1,7 +1,7 @@
 // Runs a pipeline on a shipment and records every step. Nothing here uses Phaser or the page.
 // It copies Spark's behaviour with ANSI mode on, the default from Databricks Runtime 17.
 import { type Gold, type Happens, type Scene, goldCode, goldRun, hasCounters } from './gold';
-import { type SummaryObject, findMedallionIssues, gateStep, isMedallion, medallionCode } from './medallion';
+import { type SummaryObject, findMedallionIssues, gateStep, goldProblem, isMedallion, lazyInGold, medallionCode } from './medallion';
 import { type Expect, hasRules, qualityCode, qualityRun } from './quality';
 import { type Load, type Stage, type Tuning, tunedRun, tuningCode } from './tuning';
 
@@ -258,8 +258,9 @@ export function run(level: Level, round: Round, build: Build, shipment: Shipment
   for (const [plot, id] of build.entries()) {
     if (id === null) continue;
     const side = inputs.findIndex(({ gate }) => gate === plot);
-    const station = stationById(level, id);
-    const problem = planProblem(station, types);
+    const isGold = isMedallion(round) && plot > round.silver!;
+    const station = isGold ? lazyInGold(stationById(level, id)) : stationById(level, id);
+    const problem = planProblem(station, types) ?? (isGold ? goldProblem(station, types, stationById(level, build.at(-1)!).op) : undefined);
     if (problem) {
       // Spark checks the whole plan first, so not even the stations before this one do any work.
       return { inputs, steps: [], output: [], stopped: true, refusedAt: plot, issues: [{ kind: 'error', step: 0, message: problem }] };

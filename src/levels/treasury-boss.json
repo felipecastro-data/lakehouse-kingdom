@@ -267,7 +267,7 @@
       "Managed by default, external where others own the files.",
       "Privileges for groups on schemas or catalogs, and service principals for jobs. Not granting is the way to say no.",
       "Filters, masks and policies protect rows and values on the table itself, so that no other way leads around them.",
-      "Unity Catalog also writes down who read what (audit logs) and where data came from (lineage)."
+      "Unity Catalog also writes down who read what (audit logs) and where data came from (lineage). Query the audit logs in system.access.audit. They can also be delivered to your storage as JSON files, usually within 15 minutes, and a later delivery may overwrite a file."
     ],
     "code": "GRANT USE CATALOG ON CATALOG crown TO `analysts`;\nGRANT USE SCHEMA, SELECT ON SCHEMA crown.gold TO `analysts`;\n\nCREATE POLICY hide_accounts\nON CATALOG crown\nCOLUMN MASK crown.rules.hide_account\nTO `account users` EXCEPT `pay-job`\nFOR TABLES\nMATCH COLUMNS has_tag_value('pii', 'account') AS c\nON COLUMN c;",
     "docs": [

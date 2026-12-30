@@ -247,7 +247,7 @@
     "Salt the guild, clustering by day with predictive optimization, write a table instead of collect, and warn when it is slow."
   ],
   "codeTitle": "The treatment",
-  "code": "-- table crown.silver.orders\n{layout}\n-- {care}\n\n# task \"rank\"\n{sum}\n\n# task \"send\"\n{send}\n\n# job\n{warn}",
+  "code": "-- table crown.silver.orders\n{layout}\n-- {care}\n\n# task \"rank\"\ndef top10(rows):\n  return rows.nlargest(10, \"price\")[schema.names]\n{sum}\n\n# task \"send\"\n{send}\n\n# job\n{warn}",
   "prediction": {
     "question": "You treat the Ironworks apart instead of salting. What does the stage page show on the night of the feast?",
     "options": ["One slow task again, now with the bakers.","All tasks take about the same time.","Every task spills."],

@@ -226,7 +226,7 @@
     "Salt the key, partitions on auto, broadcast towns, and 4 workers."
   ],
   "codeTitle": "The three stages in PySpark",
-  "code": "# stage 1\n{a}\n\n# stage 2\n{b}\n\n# stage 3\n{c}\n\n# compute\n{workers}",
+  "code": "schema = orders.schema\ndef top10(rows):\n  return rows.nlargest(10, \"price\")[schema.names]\n\n# stage 1\n{a}\n\n# stage 2\n{b}\n\n# stage 3\n{c}\n\n# compute\n{workers}",
   "prediction": {
     "question": "You leave stage 1 to AQE, and treat the other two stages well. How long does the hot task take?",
     "options": [
@@ -245,7 +245,7 @@
       "Shuffle: joins and groupings send rows through the network. Broadcast a small table to avoid it.",
       "More workers only help when there are enough equal tasks to share."
     ],
-    "code": "(orders\n  .withColumn(\"salt\", (rand() * 64).cast(\"int\"))\n  .groupBy(\"town\", \"salt\").applyInPandas(top10, schema)\n  .groupBy(\"town\").applyInPandas(top10, schema))",
+    "code": "def top10(rows):\n  return rows.nlargest(10, \"price\")[schema.names]\n\n(orders\n  .withColumn(\"salt\", (rand() * 64).cast(\"int\"))\n  .groupBy(\"town\", \"salt\").applyInPandas(top10, schema)\n  .groupBy(\"town\").applyInPandas(top10, schema))",
     "docs": [
       {"name":"Skew and spill","url":"https://docs.databricks.com/aws/en/optimizations/spark-ui-guide/long-spark-stage-page"},
       {"name":"Adaptive query execution","url":"https://docs.databricks.com/aws/en/optimizations/aqe"}

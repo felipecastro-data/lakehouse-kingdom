@@ -234,7 +234,7 @@
       "Use the type made for the work: notebook or Python script for programs, pipeline for a declarative pipeline, SQL for queries on a warehouse, and dashboard to refresh and send a dashboard.",
       "Every task can have its own compute, so a SQL task on a warehouse can stand beside a notebook on serverless."
     ],
-    "code": "tasks:\n  - task_key: refine\n    depends_on:\n      - task_key: load_files\n    pipeline_task:\n      pipeline_id: ${resources.pipelines.refine.id}\n  - task_key: totals\n    depends_on:\n      - task_key: refine\n    sql_task:\n      warehouse_id: ${var.warehouse}\n      query: { query_id: ${var.totals_query} }",
+    "code": "tasks:\n  - task_key: refine\n    depends_on:\n      - task_key: load_files\n    pipeline_task:\n      pipeline_id: ${resources.pipelines.refine.id}\n  - task_key: totals\n    depends_on:\n      - task_key: refine\n    sql_task:\n      warehouse_id: ${var.warehouse}\n      query:\n        query_id: ${var.totals_query}",
     "docs": [
       {"name":"Configure tasks","url":"https://docs.databricks.com/aws/en/jobs/configure-task"},
       {"name":"Control the flow of tasks","url":"https://docs.databricks.com/aws/en/jobs/control-flow"}

@@ -57,17 +57,26 @@
       "id": "zone",
       "name": "Tax report at 02:30",
       "options": [
-        {"id":"local","name":"In the kingdom's time zone","cost":1,"code":"quartz_cron_expression: \"0 30 2 * * ?\"\n    timezone_id: Europe/Paris"},
-        {"id":"utc","name":"In UTC, at 01:30","cost":1,"code":"quartz_cron_expression: \"0 30 1 * * ?\"\n    timezone_id: UTC"},
-        {"id":"arrival","name":"When a file arrives","cost":1,"code":"file_arrival: { url: /Volumes/crown/tax/ }"}
+        {"id":"local","name":"In the kingdom's time zone","cost":1,"code":"schedule:\n    quartz_cron_expression: \"0 30 2 * * ?\"\n    timezone_id: Europe/Paris"},
+        {"id":"utc","name":"In UTC, at 01:30","cost":1,"code":"schedule:\n    quartz_cron_expression: \"0 30 1 * * ?\"\n    timezone_id: UTC"},
+        {"id":"arrival","name":"When a file arrives","cost":1,"code":"trigger:\n    file_arrival: { url: /Volumes/crown/tax/ }"}
       ]
     },
     {
       "id": "ships",
       "name": "Load a delivery",
       "options": [
-        {"id":"hourly","name":"Every hour","cost":3,"code":"quartz_cron_expression: \"0 0 * * * ?\""},
-        {"id":"file","name":"When a file arrives","cost":1,"code":"file_arrival: { url: /Volumes/crown/harbor/ships/ }"}
+        {"id":"hourly","name":"Every hour","cost":3,"code":"schedule:\n    quartz_cron_expression: \"0 0 * * * ?\"\n    timezone_id: UTC"},
+        {"id":"file","name":"When a file arrives","cost":1,"code":"trigger:\n    file_arrival:\n      url: /Volumes/crown/harbor/ships/\n      {wait}"}
+      ]
+    },
+    {
+      "id": "totals",
+      "name": "Start the totals",
+      "options": [
+        {"id":"clock","name":"Every night at 04:00","cost":1,"code":"schedule:\n    quartz_cron_expression: \"0 0 4 * * ?\"\n    timezone_id: UTC"},
+        {"id":"any","name":"Any table is updated","cost":1,"code":"trigger:\n    table_update:\n      table_names: [crown.silver.orders, crown.silver.customers]\n      condition: ANY_UPDATED\n      {wait}"},
+        {"id":"all","name":"All tables are updated","cost":1,"code":"trigger:\n    table_update:\n      table_names: [crown.silver.orders, crown.silver.customers]\n      condition: ALL_UPDATED\n      {wait}"}
       ]
     },
     {
@@ -77,15 +86,6 @@
         {"id":"none","name":"Start at once","code":"# wait_after_last_change_seconds: not set"},
         {"id":"ten","name":"Wait 10 minutes","code":"wait_after_last_change_seconds: 600"},
         {"id":"day","name":"Wait 6 hours","code":"wait_after_last_change_seconds: 21600"}
-      ]
-    },
-    {
-      "id": "totals",
-      "name": "Start the totals",
-      "options": [
-        {"id":"clock","name":"Every night at 04:00","cost":1,"code":"quartz_cron_expression: \"0 0 4 * * ?\""},
-        {"id":"any","name":"Any table is updated","cost":1,"code":"table_update: { table_names: [orders, customers], condition: ANY_UPDATED }"},
-        {"id":"all","name":"All tables are updated","cost":1,"code":"table_update: { table_names: [orders, customers], condition: ALL_UPDATED }"}
       ]
     }
   ],
@@ -209,7 +209,7 @@
     "UTC for the tax report, file arrival with a wait of 10 minutes, and the totals when all tables are updated."
   ],
   "codeTitle": "The triggers in YAML",
-  "code": "tax_report:\n  schedule:\n    {zone}\n\nload_ships:\n  trigger:\n    {ships}\n    {wait}\n\ntotals:\n  trigger:\n    {totals}\n    {wait}",
+  "code": "tax_report:\n  {zone}\n\nload_ships:\n  {ships}\n\ntotals:\n  {totals}",
   "prediction": {
     "question": "You set the tax report to 02:30 in the kingdom's own time zone. What happens on the last Sunday of March?",
     "options": ["It may be skipped.","It starts at 03:30.","It runs twice."],

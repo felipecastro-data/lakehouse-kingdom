@@ -778,6 +778,11 @@ button.toggle {
 
 /* Five columns in a narrow window: long words need every pixel. */
 @media (max-width: 1150px) {
+  /* Five counters need the width more than the text beside them. */
+  body:has(#gates.counters) {
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
+
   .counters .gate-card {
     padding: 6px 4px;
     overflow-wrap: anywhere;

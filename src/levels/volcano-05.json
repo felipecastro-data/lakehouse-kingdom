@@ -85,7 +85,7 @@
       "name": "Crew 3",
       "options": [
         {"id":"big","name":"A driver with 64 GB","cost":2,"code":"driver_node_type_id: 64 GB\norders = df.toPandas()"},
-        {"id":"table","name":"Keeps the work in Spark","code":"df.groupBy(\"town\").sum(\"price\").write.saveAsTable(...)"},
+        {"id":"table","name":"Keeps the work in Spark","code":"(df.groupBy(\"town\").agg(sum(\"price\").alias(\"price\"))\n   .write.saveAsTable(...))"},
         {"id":"workers","name":"Gets more workers","cost":3,"code":"num_workers: 16\norders = df.toPandas()"}
       ]
     },

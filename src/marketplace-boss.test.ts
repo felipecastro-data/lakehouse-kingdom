@@ -128,6 +128,15 @@ it('names the orders and the station behind every mistake', () => {
   `);
 });
 
+it('fails in the gold query only where Spark does', () => {
+  // Checked on Spark 4.3: it leaves out the conversion of a price that nothing in gold uses, so nothing can fail.
+  expect(run(level, round, WINNER.with(1, null).with(5, 'cast').with(6, 'gold:distinct,rows,mv'), today).stopped).toBe(false);
+  expect(run(level, round, WINNER.with(1, 'cast'), today).stopped).toBe(true);
+  expect(run(level, round, WINNER.with(2, 'explode'), today).issues[0].message).toContain('AMBIGUOUS_REFERENCE');
+  // Both in silver is fine: the second one replaces the column.
+  expect(run(level, round, WINNER.with(1, 'explode').with(2, 'explode_outer').with(5, null), today).stopped).toBe(false);
+});
+
 it('shows gold as a table that stopped at the first day', () => {
   const build = WINNER.with(6, 'gold:distinct,ore,table');
   expect(goldOf(build, tomorrow)).toEqual(goldOf(WINNER, today));

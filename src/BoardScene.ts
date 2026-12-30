@@ -402,7 +402,9 @@ export class BoardScene extends Phaser.Scene {
     if (this.sources.length && state !== 'moving') {
       const { art, at } = source === undefined ? { art: this.buildings[road].art, at: this.plots[road] } : this.sources[source];
       const { x, y } = tileToWorld(at);
-      return { x: x + ((pile % 5) - 2) * 36 * size, y: y - spritesData.frames[art].height + 4 - Math.floor(pile / 5) * 36 * size };
+      // The front counter piles up to the right, because the name of a table is on its left.
+      const left = source === undefined && road === this.plots.length - 1 ? 0.3 : 2;
+      return { x: x + ((pile % 5) - left) * 36 * size, y: y - spritesData.frames[art].height + 4 - Math.floor(pile / 5) * 36 * size };
     }
     const { x, y } = pointOnRoad(this.roads[road], distance);
     if (state === 'moving' || state === 'refused') {
@@ -442,7 +444,7 @@ export class BoardScene extends Phaser.Scene {
     const label = this.add
       .text(0, -14, tag, { fontFamily: 'system-ui, sans-serif', fontSize: '48px', fontStyle: 'bold', color: '#0b2233' })
       .setOrigin(0.5)
-      .setScale(0.27); // drawn large and shrunk, so it stays sharp when zoomed in
+      .setScale(tag.length > 2 ? 0.27 : 0.38); // drawn large and shrunk, so it stays sharp when zoomed in
     const dots = this.add.graphics();
     const cross = this.add.graphics();
     for (const [width, color] of [[8, 0x3a0a0d], [4.5, 0xff4d57]]) {

@@ -10,6 +10,17 @@ export function isMedallion(round: Round): boolean {
   return round.silver !== undefined;
 }
 
+/** The gold query never uses the price, so Spark leaves out its conversion there. Not even a strict one can fail. */
+export function lazyInGold(station: Station): Station {
+  return station.op.type === 'cast' ? { ...station, op: { ...station.op, strict: false } } : station;
+}
+
+/** In silver a second explode replaces the column of the first. In the gold query both exist, and Spark refuses to guess which one a count means. */
+export function goldProblem({ name, op }: Station, types: Types, summary: Op): string | undefined {
+  const isUsed = op.type === 'explode' && types[op.as] && summary.type === 'aggregate' && Object.values(summary.aggs).some((sql) => sql.includes(`(${op.as})`));
+  return isUsed ? `AMBIGUOUS_REFERENCE: silver already has a column ${op.as}, and "${name}" makes another one, so Spark can't tell which one gold counts.` : undefined;
+}
+
 /** The silver gate: every row meets its rule, and one bad row can stop them all. */
 export function gateStep(station: Station, plot: number, rows: Row[], types: Types): Step {
   const rule = ruleOf(station);

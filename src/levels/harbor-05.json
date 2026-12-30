@@ -74,8 +74,8 @@
       "id": "bounds",
       "name": "Cut between",
       "options": [
-        {"id":"full","name":"Lowest and highest value","code":"lowerBound = <min>, upperBound = <max>"},
-        {"id":"small","name":"1 and 1,000","code":"lowerBound = 1, upperBound = 1000"}
+        {"id":"full","name":"Lowest and highest value","code":"lowerBound, upperBound = lowest, highest"},
+        {"id":"small","name":"1 and 1,000","code":"lowerBound, upperBound = 1, 1000"}
       ]
     },
     {
@@ -83,7 +83,7 @@
       "name": "Read each night",
       "options": [
         {"id":"all","name":"The whole table","cost":4,"code":"dbtable = \"deliveries\""},
-        {"id":"changed","name":"Rows changed since last time","cost":2,"code":"dbtable = \"(SELECT * FROM deliveries WHERE updated_at > :last) t\""}
+        {"id":"changed","name":"Rows changed since last time","cost":2,"code":"dbtable = f\"(SELECT * FROM deliveries WHERE updated_at > '{last_load}') t\""}
       ]
     },
     {
@@ -198,9 +198,10 @@
       "JDBC reads with one connection by default. Four options make it parallel: partitionColumn, lowerBound, upperBound and numPartitions.",
       "The bounds set the size of the slices and never filter rows. Every row outside them goes to the first or the last slice.",
       "More connections are not always faster, because the source has to serve them. Be careful above 50.",
+      "A JDBC connection in Unity Catalog keeps the driver, the address and the password in one place, with permissions. An ODBC client in a notebook, such as pyodbc, reads on the driver alone, so it suits small tables.",
       "REST services work the same way in a notebook: read page by page, respect their limits, keep the token in a secret scope, and let a job start it. If a connector exists for the source, use that first."
     ],
     "code": "(spark.read.format(\"jdbc\")\n  .option(\"dbtable\", \"deliveries\")\n  .option(\"password\", dbutils.secrets.get(\"mill\", \"password\"))\n  .option(\"partitionColumn\", \"delivery_id\")\n  .option(\"lowerBound\", 1)\n  .option(\"upperBound\", 8000000)\n  .option(\"numPartitions\", 8)\n  .load())",
-    "docs": [{"name":"Query databases using JDBC","url":"https://docs.databricks.com/aws/en/connect/external-systems/jdbc"}]
+    "docs": [{"name":"JDBC connection","url":"https://docs.databricks.com/aws/en/connect/jdbc-connection"}]
   }
 }

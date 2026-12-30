@@ -75,7 +75,7 @@ export interface View {
   scale: number;
 }
 
-export const MIN_SCALE = 0.75;
+export const MIN_SCALE = 0.5;
 export const MAX_SCALE = 4;
 export const WHOLE_BOARD: View = { center: BOARD_CENTER, scale: 1 };
 
