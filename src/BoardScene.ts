@@ -65,6 +65,8 @@ const NAME = 95;
 
 /** Tiles around a building where a wagon passes behind it, also in front of its door, so that it doesn't jump to the front halfway. */
 const DOORWAY = 1.3;
+/** Above the roads, and below everything that stands or moves. */
+const SHADOWS = -800;
 /** How high above its middle a building holds a pile when the space above its roof is taken, in world units. */
 const LOW_PILE = 70;
 
@@ -180,6 +182,7 @@ export class BoardScene extends Phaser.Scene {
   create(): void {
     makeGlow(this);
     makeSigns(this);
+    makeShadowless(this);
     this.textures.createCanvas('road', ROAD_PICTURE.width, ROAD_PICTURE.height);
     this.drawBoard();
     this.addEffects();
@@ -326,15 +329,15 @@ export class BoardScene extends Phaser.Scene {
     this.fixed = fixed.map(({ at }) => at);
     for (const item of this.scenery) item.destroy();
     for (const id of this.wagons.keys()) this.removeWagon(id);
-    for (const { image, smoke } of this.buildings) {
-      image.destroy();
+    for (const { images, smoke } of this.buildings) {
+      for (const image of images) image.destroy();
       smoke?.destroy();
     }
     this.buildings = [];
     this.villagers = villagersFor(this.region, roads, this.stops);
     this.scenery = [
       this.drawRoad(),
-      ...fixed.map(({ art, at }) => this.addArt(art, tileToWorld(at))),
+      ...fixed.flatMap(({ art, at }) => this.addBuilding(art, tileToWorld(at))),
       ...sceneryFor(this.region, roads, this.stops, this.villagers.flatMap(spotsOf)).map(({ art, at, size }) => this.addNature(art, tileToWorld(at), size)),
     ];
     for (const figure of this.figures) figure.destroy();
@@ -355,19 +358,19 @@ export class BoardScene extends Phaser.Scene {
       const art = artFor(op);
       const old = this.buildings[i];
       if (old?.art === art) return old;
-      old?.image.destroy();
+      for (const image of old?.images ?? []) image.destroy();
       old?.smoke?.destroy();
 
       const at = tileToWorld(this.plots[i]);
-      const image = this.addArt(art, at);
+      const images = this.addBuilding(art, at);
       const isForge = art === 'forge' || art === 'forge_strict';
       if (!isNewRoad && op && !this.calm) {
-        const { scaleX, scaleY } = image;
-        image.setScale(scaleX * 1.15, scaleY * 0.6);
-        this.tweens.add({ targets: image, scaleX, scaleY, duration: 380, ease: 'Back.easeOut' });
+        const { scaleX, scaleY } = images[0];
+        for (const image of images) image.setScale(scaleX * 1.15, scaleY * 0.6);
+        this.tweens.add({ targets: images, scaleX, scaleY, duration: 380, ease: 'Back.easeOut' });
         this.dust.setDepth(at.y + 1).explode(14, at.x, at.y + 6);
       }
-      return { art, image, smoke: isForge && !this.calm ? this.addSmoke(at) : undefined };
+      return { art, images, smoke: isForge && !this.calm ? this.addSmoke(at) : undefined };
     });
   }
 
@@ -381,6 +384,7 @@ export class BoardScene extends Phaser.Scene {
     if (leavesTrail) this.lastTrail = now;
 
     const buildings = [...this.fixed, ...this.plots.filter((_, i) => this.buildings[i] && this.buildings[i].art !== 'plot')].map(tileToWorld);
+    const waiting = new Set<string>();
     for (const wagon of wagons) {
       const { id } = wagon.row;
       const sprite = this.wagons.get(id) ?? this.addWagon(wagon.row);
@@ -388,6 +392,11 @@ export class BoardScene extends Phaser.Scene {
       const old = sprite.wagon;
       if (!old || old.look !== wagon.look || old.state !== wagon.state) this.dress(sprite, wagon);
       if (isOnRoad(wagon)) this.drive(sprite, wagon, wagons, old !== undefined && old.distance !== wagon.distance);
+      // Of the wagons that wait in the same spot only one is drawn, or else their shadows add up to a black hole.
+      const spot = `${target.x} ${target.y}`;
+      sprite.goods.setVisible(!waiting.has(spot));
+      if (isOnRoad(wagon)) for (const part of [sprite.cart, sprite.horse]) part.setVisible(!waiting.has(spot));
+      waiting.add(spot);
       if (old?.row !== wagon.row) this.drawDots(sprite, wagon.row);
       if (playing && old) this.showChange(sprite, old, wagon, now);
       else if (!playing && old && (old.state !== wagon.state || old.distance !== wagon.distance)) sprite.hop = undefined;
@@ -436,21 +445,20 @@ export class BoardScene extends Phaser.Scene {
   /** Puts every sign above its wagon, and moves those on the road where they would cover each other or lie under a name. */
   private placeSigns(smoothly: boolean): void {
     const sprites = [...this.wagons.values()];
-    const shifts = spreadSigns([
-      ...sprites.map(({ body, plate, sign, mark, wagon, hasDots }) => {
-        const { x, y } = this.wagonPoint(wagon!);
+    const signs = [
+      ...sprites.map(({ body, plate, sign, mark, wagon, hasDots, hop }) => {
+        const { x, y } = body;
         const size = plate.setScale(body.scale * this.signScale(body.scale)).scale;
         const middle = y + signHeight(wagon!) * body.scale;
         const half = (sign.displayWidth / 2 + 1) * size;
         // The mark sticks out at the upper right, and the dots hang below.
-        return { left: x - half, right: x + half + (mark.visible ? 5 * size : 0), top: middle - (mark.visible ? 13 : 8) * size, bottom: middle + (hasDots ? 14 : 8) * size, fixed: !isOnRoad(wagon!) };
+        return { left: x - half, right: x + half + (mark.visible ? 5 * size : 0), top: middle - (mark.visible ? 13 : 8) * size, bottom: middle + (hasDots ? 14 : 8) * size, fixed: !isOnRoad(wagon!) && !hop };
       }),
       ...this.nameBoxes(),
-    ]);
+    ];
+    const shifts = spreadSigns(signs, smoothly ? sprites.map(({ shift }) => shift) : undefined);
     for (const [i, { body, plate, pole, shift, wagon }] of sprites.entries()) {
-      const part = smoothly ? 0.5 : 1;
-      shift.x += (shifts[i].x - shift.x) * part;
-      shift.y += (shifts[i].y - shift.y) * part;
+      Object.assign(shift, shifts[i]);
       const foot = signHeight(wagon!);
       const [x, y] = [shift.x / body.scale, shift.y / body.scale];
       plate.setPosition(body.x + shift.x, body.y + foot * body.scale + shift.y).setAlpha(body.alpha);
@@ -695,6 +703,11 @@ export class BoardScene extends Phaser.Scene {
     return this.add.image(at.x, at.y, 'art', art).setOrigin(anchor.x, anchor.y).setScale(1 / density).setDepth(at.y);
   }
 
+  /** A building, and below everything that passes it the same picture with its shadow. So a wagon beside it is not in the dark. */
+  private addBuilding(art: Art, at: Point): Phaser.GameObjects.Image[] {
+    return [this.addArt(art, at).setDepth(SHADOWS), this.addArt(art, at).setTexture('shadowless', art)];
+  }
+
   private addNature(art: NatureArt, at: Point, size: number): Phaser.GameObjects.Image {
     const { density, anchor } = SHEETS.nature.data.frames[art];
     return this.add.image(at.x, at.y, 'nature', art).setOrigin(anchor.x, anchor.y).setScale(size / density).setDepth(at.y);
@@ -710,7 +723,7 @@ export class BoardScene extends Phaser.Scene {
 
 interface Building {
   art: Art;
-  image: Phaser.GameObjects.Image;
+  images: Phaser.GameObjects.Image[];
   smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
 }
 
@@ -773,6 +786,19 @@ function signHeight(wagon: Wagon): number {
 function setLife(image: Phaser.GameObjects.Image, art: LifeArt): Phaser.GameObjects.Image {
   const { density, anchor } = lifeData.frames[art];
   return image.setTexture('life', art).setOrigin(anchor.x, anchor.y).setScale(1 / density);
+}
+
+/** A copy of the sheet with the buildings, without their shadows. Those are the only see-through black on it. */
+function makeShadowless(scene: Phaser.Scene): void {
+  const sheet = scene.textures.get('art').getSourceImage() as HTMLImageElement;
+  const canvas = Object.assign(document.createElement('canvas'), { width: sheet.width, height: sheet.height });
+  const context = canvas.getContext('2d')!;
+  context.drawImage(sheet, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = pixels;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] < 250 && Math.max(data[i], data[i + 1], data[i + 2]) < 24) data[i + 3] = 0;
+  context.putImageData(pixels, 0, 0);
+  scene.textures.addAtlas('shadowless', canvas as unknown as HTMLImageElement, spritesData);
 }
 
 /** The wooden signs of the wagons and the marks on them. The legend shows the same ones, from style.css. */

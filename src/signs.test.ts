@@ -28,4 +28,10 @@ describe('spreadSigns', () => {
     expect(overlaps(Array.from({ length: 10 }, (_, i) => sign(i * 9, i * 4.5)))).toBe(0);
     expect(overlaps(Array.from({ length: 21 }, () => sign(0, 0)))).toBe(0);
   });
+
+  it('glides to a new place, but jumps when it would cover another sign on the way', () => {
+    const start = { x: 0, y: -40 };
+    expect(spreadSigns([sign(0, 0)], [start])).toEqual([{ x: 0, y: -20 }]);
+    expect(spreadSigns([sign(0, 0), sign(0, -20, true)], [start, start])[0]).toEqual({ x: 0, y: 0 });
+  });
 });
