@@ -56,6 +56,10 @@
     },
     {"id":"prod","name":"Harbor","art":"ship","at":"SE"}
   ],
+  "wagons": {
+    "login": {"goods": "scrolls", "name": "The machine's login", "sign": "L1"},
+    "version": {"goods": "lumber", "name": "One new version", "sign": "V and a number"}
+  },
   "controls": [
     {
       "id": "check",
@@ -109,7 +113,7 @@
         {
           "time": "09:00",
           "name": "The machine logs in",
-          "route": ["list","machine"],
+          "route": ["list","machine"], "wagon": "login",
           "rows": "L1",
           "outcomes": [
             {
@@ -126,7 +130,7 @@
         {
           "time": "09:01",
           "name": "The new version goes out",
-          "route": ["machine","test","prod"],
+          "route": ["machine","test","prod"], "wagon": "version",
           "rows": "V1",
           "outcomes": [
             {
@@ -159,7 +163,7 @@
         {
           "time": "10:00",
           "name": "A variable is spelled wrong",
-          "route": ["machine","test"],
+          "route": ["machine","test"], "wagon": "version",
           "rows": "V2",
           "outcomes": [
             {
@@ -180,7 +184,7 @@
         {
           "time": "11:00",
           "name": "The YAML is right, but the query divides by zero",
-          "route": ["machine","test","prod"],
+          "route": ["machine","test","prod"], "wagon": "version",
           "rows": "V3",
           "outcomes": [
             {

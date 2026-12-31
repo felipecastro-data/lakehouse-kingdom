@@ -53,6 +53,12 @@
     },
     {"id":"court","name":"The court","art":"castle","at":"NE"}
   ],
+  "wagons": {
+    "version": {"goods": "lumber", "name": "The new version of the flagship", "sign": "V1"},
+    "trial": {"goods": "stone", "name": "Ada's trial in dev", "sign": "D1"},
+    "repair": {"goods": "crates", "name": "One repair", "sign": "R and a number"},
+    "night": {"goods": "gold", "name": "One night run", "sign": "N1"}
+  },
   "controls": [
     {
       "id": "repair",
@@ -110,7 +116,7 @@
         {
           "time": "10:00",
           "name": "The flagship is launched",
-          "route": ["git","test","prod","court"],
+          "route": ["git","test","prod","court"], "wagon": "version",
           "rows": "V1",
           "outcomes": [
             {
@@ -125,7 +131,7 @@
         {
           "time": "11:00",
           "name": "Ada tries the bundle in dev",
-          "route": ["bench","test"],
+          "route": ["bench","test"], "wagon": "trial",
           "rows": "D1",
           "outcomes": [
             {
@@ -145,7 +151,7 @@
         {
           "time": "13:00",
           "name": "A price is wrong. The repair can't wait",
-          "route": ["bench","git","test"],
+          "route": ["bench","git","test"], "wagon": "repair",
           "rows": "R1",
           "outcomes": [
             {
@@ -166,7 +172,7 @@
         {
           "time": "13:20",
           "name": "The repair has a mistake of its own",
-          "route": ["git","test","prod"],
+          "route": ["git","test","prod"], "wagon": "repair",
           "rows": "R2",
           "outcomes": [
             {
@@ -187,7 +193,7 @@
         {
           "time": "14:00",
           "name": "The repair is launched, from Bo's laptop or by CI",
-          "route": ["test","prod","court"],
+          "route": ["test","prod","court"], "wagon": "repair",
           "rows": "R3",
           "outcomes": [
             {
@@ -208,7 +214,7 @@
         {
           "time": "18:00",
           "name": "The carpenter who launched it leaves",
-          "route": ["prod","court"],
+          "route": ["prod","court"], "wagon": "night",
           "rows": "N1",
           "outcomes": [
             {

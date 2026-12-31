@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkRound } from './checker';
 import { MARKETPLACE_05 as level } from './levels';
-import { crystalsAt } from './playback';
+import { wagonsAt } from './playback';
 import { costOf, run, toCode } from './simulation';
 import { minutesOf } from './tuning';
 
@@ -84,8 +84,8 @@ it('waits for the desk, and writes its settings as code', () => {
 it('shows the blocks at work, in the yard and at the store', () => {
   const states = (desk: string, moment: number) => {
     const { shipments } = build;
-    const crystals = crystalsAt(run(level, build, [desk], shipments[1]), moment, 4);
-    return new Set(crystals.filter(({ row }) => row.id !== 'customers').map(({ state }) => state));
+    const wagons = wagonsAt(run(level, build, [desk], shipments[1]), moment, 4);
+    return new Set(wagons.filter(({ row }) => row.id !== 'customers').map(({ state }) => state));
   };
   const seen = Array.from({ length: 50 }, (_, i) => states('desk:8,100mb,8,4,16', 1 + i / 50));
   expect(seen.some((state) => state.has('spilled') && state.has('working'))).toBe(true);
@@ -95,7 +95,7 @@ it('shows the blocks at work, in the yard and at the store', () => {
   expect(states('desk:8,100mb,8,4,16', 4)).toEqual(new Set(['refused']));
   // A block never jumps along the road.
   const result = run(level, build, [CORRECT], build.shipments[1]);
-  const at = (moment: number) => crystalsAt(result, moment, 4).slice(0, 20).map(({ distance }) => distance);
+  const at = (moment: number) => wagonsAt(result, moment, 4).slice(0, 20).map(({ distance }) => distance);
   for (let moment = 0; moment < 4; moment += 0.002) {
     const next = at(moment + 0.002);
     for (const [i, distance] of at(moment).entries()) expect(Math.abs(next[i] - distance)).toBeLessThan(0.15);

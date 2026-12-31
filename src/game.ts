@@ -7,7 +7,7 @@ import { type Tile, roadStops, tileToWorld } from './iso';
 import { isMedallion } from './medallion';
 import { type AnyLevel, REGIONS, type Region, isCase } from './levels';
 import { levelStops, roadPath } from './path';
-import { type Crystal, type Look, crystalsAt, lastMoment } from './playback';
+import { type Wagon, type Look, wagonsAt, lastMoment } from './playback';
 import { hasRules, ruleOf } from './quality';
 import { type Progress, STARS, type Stars, loadFromBrowser, readProgress, saveToBrowser, writeProgress } from './progress';
 import {
@@ -33,7 +33,8 @@ import {
 } from './simulation';
 import { CORES_PER_WORKER, type Tuning, busyCores, memoryPerTask, minutesOf, size } from './tuning';
 import sprites from './assets/sprites.json';
-import { type Art, PATH_VIEW, drawArt, element, h, inPath, keepFocus, lower, placeLabels } from './page';
+import { type Art, type Kind, PATH_VIEW, artStyle, drawArt, drawLegend, element, h, inPath, keepFocus, lower, placeLabels } from './page';
+import { type Villagers, villagersAt, villagersFor } from './villagers';
 
 const STEPS_PER_SECOND = 0.4;
 const SPEEDS = [1, 2, 4];
@@ -41,6 +42,8 @@ const SPEEDS = [1, 2, 4];
 const CLICK_DISTANCE = 5;
 /** How close to a plot a station must be dropped, in world units. */
 const SNAP_DISTANCE = 130;
+/** The people on the maps don't need every frame of the screen. */
+const VILLAGERS_MS = 80;
 
 /** The pictures of the maps: the island, and the board of every region. */
 const MAPS = import.meta.glob<string>('./assets/*-board.webp', { eager: true, query: '?url', import: 'default' });
@@ -58,6 +61,7 @@ export function startGame(scene: BoardScene): void {
   let level = ALL_LEVELS.find((candidate): candidate is Level => !isCase(candidate))!;
   /** The region that the menu shows, or undefined for the map of the island. */
   let shownRegion: Region | undefined;
+  let villagers: Villagers = [];
   let roundIndex = 0;
   let round = level.rounds[0];
   const levelIds = ALL_LEVELS.map(({ id }) => id);
@@ -86,7 +90,7 @@ export function startGame(scene: BoardScene): void {
   /** Which of several causes the message shows. */
   let shownCause = 0;
   let speed = 1;
-  /** What the data panel shows: a crystal, a stop on the road, or whatever the playback is at. */
+  /** What the data panel shows: a wagon, a stop on the road, or whatever the playback is at. */
   let inspected: { row: string } | { stop: number } | undefined;
   let message = '';
   let drawnStep = -1;
@@ -125,11 +129,11 @@ export function startGame(scene: BoardScene): void {
   };
   scene.onView = () => placeLabels(scene);
   scene.onHappening = play;
-  scene.onCrystalClick = (row) => {
+  scene.onWagonClick = (row) => {
     if (isCase(current) || round.road) return; // a block holds millions of rows, so there is no single one to follow
     if (hasCounters(round)) {
-      const crystal = crystalsNow().find((other) => other.row.id === row);
-      if (crystal) inspect(crystal.source ?? round.inputs.length + crystal.road);
+      const wagon = wagonsNow().find((other) => other.row.id === row);
+      if (wagon) inspect(wagon.source ?? round.inputs.length + wagon.road);
       return;
     }
     inspected = { row };
@@ -158,6 +162,8 @@ export function startGame(scene: BoardScene): void {
   for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, startMusic);
   openLevel(current);
   openMenu();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => (element('menu') as HTMLDialogElement).open && drawVillagers(), VILLAGERS_MS);
+  element('legend').addEventListener('toggle', () => scene.refit());
   element('loading').remove();
 
   // --- Menu and instructions ---
@@ -232,7 +238,7 @@ export function startGame(scene: BoardScene): void {
     element('to-island').hidden = !region;
     element('map-title').textContent = region?.name ?? 'The island';
     element('map-exam').textContent = region ? `${region.exam}.` : `${age.name}: ${all} of ${ALL_LEVELS.length * STARS.length} stars.`;
-    element('map-about').textContent = region?.about ?? 'Seven regions, one for each section of the exam. Follow the floating crystal, or open any region you want to practice. The town grows with your stars.';
+    element('map-about').textContent = region?.about ?? 'Seven regions, one for each section of the exam. Follow the golden arrow, or open any region you want to practice. The town grows with your stars.';
     element('path-levels').replaceChildren(
       ...(region
         ? region.levels.map((of, i) => mapStop(stops[i], of.building as Art, isBoss(of) ? '' : String(i + 1), of.title, `level-${i}`, of === next, drawStars(of), () => startLevel(of)))
@@ -240,16 +246,27 @@ export function startGame(scene: BoardScene): void {
             mapStop(of.at, of.id === 'town-keep' ? age.building : (of.building as Art), String(i + 1), of.name, `region-${of.id}`, next !== undefined && of === regionOf(next), h('span', { class: 'stars count' }, `★ ${countStars(of.levels)} of ${of.levels.length * STARS.length}`), () => showMap(of)),
           )),
     );
+    villagers = villagersFor(region ? 'path' : 'world', [stops], stops);
+    element('path-life').replaceChildren(...villagers.map(() => h('i', { class: 'art' })));
+    drawVillagers();
   }
 
-  /** A building on a map that can be clicked. A crystal floats over the one to play next. */
+  function drawVillagers(): void {
+    for (const [i, { art, at }] of villagersAt(villagers, performance.now() / 1000).entries()) {
+      const { x, y } = tileToWorld(at);
+      const place = `left: ${inPath(x + PATH_VIEW.x)}; top: ${inPath(y + PATH_VIEW.y)}; z-index: ${Math.round(art === 'field' ? y - 40 : y)}`;
+      element('path-life').children[i].setAttribute('style', `${artStyle(art)}; ${place}`);
+    }
+  }
+
+  /** A building on a map that can be clicked. An arrow floats over the one to play next. */
   function mapStop(at: Tile, building: Art, number: string, name: string, key: string, isNext: boolean, stars: HTMLElement, open: () => void): HTMLElement {
     const { x, y } = tileToWorld(at);
     const place = `left: ${(x + PATH_VIEW.x) / PATH_VIEW.width * 100}%; top: ${(y + PATH_VIEW.y) / PATH_VIEW.height * 100}%; --depth: ${Math.round(y)}; --rise: ${inPath(sprites.frames[building].height)}`;
     return h(
       'li',
       { style: place, class: isNext ? 'next' : '' },
-      h('button', { 'data-key': key, onclick: open }, drawArt(building), ...(isNext ? [drawArt('gem')] : []), h('span', { class: 'name' }, h('span', { class: 'number' }, number), name), stars),
+      h('button', { 'data-key': key, onclick: open }, drawArt(building), ...(isNext ? [drawArt('arrow')] : []), h('span', { class: 'name' }, h('span', { class: 'number' }, number), name), stars),
     );
   }
 
@@ -533,7 +550,7 @@ export function startGame(scene: BoardScene): void {
     drawPage();
   }
 
-  function lookOf({ row, state }: Crystal): Look {
+  function lookOf({ row, state }: Wagon): Look {
     const issue = run.issues.find((candidate) => candidate.row === row.id);
     if ((state === 'dropped' || state === 'accepted') && issue?.kind === 'lost') return 'lost'; // a quarantined row is kept, but silver still misses it
     if (issue && ['invented', 'changed', 'repeated', 'no_order'].includes(issue.kind) && moment >= issue.step + 1) return 'wrong';
@@ -542,13 +559,13 @@ export function startGame(scene: BoardScene): void {
 
   // --- Drawing ---
 
-  function crystalsNow(): Crystal[] {
-    return crystalsAt(run, moment, onRoad(build).length + 1);
+  function wagonsNow(): Wagon[] {
+    return wagonsAt(run, moment, onRoad(build).length + 1);
   }
 
   /** Runs on every frame, so it only touches what moves. */
   function drawMoment(): void {
-    scene.setCrystals(crystalsNow().map((crystal) => ({ ...crystal, look: crystal.look ?? lookOf(crystal) })), playing || justEnded);
+    scene.setWagons(wagonsNow().map((wagon) => ({ ...wagon, look: wagon.look ?? lookOf(wagon) })), playing || justEnded);
     justEnded = false;
     if (round.road) drawCrewMoment();
     const slider = document.querySelector<HTMLInputElement>('#slider');
@@ -572,8 +589,21 @@ export function startGame(scene: BoardScene): void {
       drawGoal();
       drawBanner();
       drawCrew();
+      drawLegend(kindsOfWagon(), round.road || hasCounters(round) ? 'high' : 'low');
       drawMoment();
     });
+  }
+
+  /** For the legend: a kind for every table, and one for what is made of many rows. */
+  function kindsOfWagon(): Kind[] {
+    const kinds = round.inputs.map(({ goods, table, path, name, nameColumn, columns }, i): Kind => {
+      if (round.road) return i ? { goods, name: `The whole table ${table}`, sign: 'C' } : { goods, name: `A block of 8 GB of ${table}`, sign: 'its number' };
+      const isNumber = columns.find((column) => column.name === nameColumn)!.type === 'INT';
+      return { goods, name: `One row of ${path ? lower(name) : table}`, sign: isNumber ? nameColumn : `first letter of ${nameColumn}` };
+    });
+    if (hasCounters(round)) kinds.push({ goods: 'gold', name: 'One row of a gold object', sign: 'its number or first letter' });
+    else if ([...round.start, ...round.stations].some((id) => id && stationById(level, id).op.type === 'aggregate')) kinds.push({ goods: 'gold', name: 'One group, made of many rows', sign: 'first letters of its group, – for none' });
+    return kinds;
   }
 
   function drawTop(): void {
@@ -1169,7 +1199,7 @@ export function startGame(scene: BoardScene): void {
     }
 
     if (run.issues.length) {
-      // One cause at a time, so that the message leaves the crystals in sight.
+      // One cause at a time, so that the message leaves the wagons in sight.
       const problems = [...Map.groupBy(run.issues.filter(({ kind }) => kind !== 'late'), ({ message }) => message)];
       const late = run.issues.find(({ kind }) => kind === 'late');
       const [text, issues] = problems[shownCause];

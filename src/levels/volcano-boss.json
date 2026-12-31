@@ -68,6 +68,12 @@
       "clue": {"title":"The feast","text":"Next week is the feast. There will be twice as many orders, and most of them will be the bakers'."}
     }
   ],
+  "wagons": {
+    "files": {"goods": "ore", "name": "Files of the orders table", "sign": "O and a number"},
+    "task": {"goods": "stone", "name": "One task of the stage \"rank\"", "sign": "S and a number"},
+    "result": {"goods": "gold", "name": "A part of the finished orders", "sign": "R and a number"},
+    "run": {"goods": "scrolls", "name": "One run of the whole job", "sign": "its minutes"}
+  },
   "controls": [
     {
       "id": "sum",
@@ -124,7 +130,7 @@
         {
           "time": "01:00",
           "name": "The orders of one day are read",
-          "route": ["table","stage"],
+          "route": ["table","stage"], "wagon": "files",
           "rows": "O1 O2 O3",
           "outcomes": [
             {
@@ -139,7 +145,7 @@
         {
           "time": "01:10",
           "name": "The ten best orders of each guild are chosen",
-          "route": ["stage","send"],
+          "route": ["stage","send"], "wagon": "task",
           "rows": "S1 S2 S3",
           "outcomes": [
             {
@@ -160,7 +166,7 @@
         {
           "time": "01:40",
           "name": "The orders of the day are sent",
-          "route": ["send","king"],
+          "route": ["send","king"], "wagon": "result",
           "rows": "R1 R2",
           "outcomes": [
             {"when":{"send":"driver"},"text":"18 GB just fit in the bigger driver."},
@@ -175,7 +181,7 @@
         {
           "time": "01:00",
           "name": "A week of small loads has piled up",
-          "route": ["table","stage"],
+          "route": ["table","stage"], "wagon": "files",
           "rows": "O4 O5",
           "outcomes": [
             {
@@ -190,7 +196,7 @@
         {
           "time": "01:10",
           "name": "Now the bakers have most of the orders",
-          "route": ["stage","send"],
+          "route": ["stage","send"], "wagon": "task",
           "rows": "S4 S5 S6",
           "outcomes": [
             {
@@ -211,7 +217,7 @@
         {
           "time": "01:40",
           "name": "There are twice as many orders to send",
-          "route": ["send","king"],
+          "route": ["send","king"], "wagon": "result",
           "rows": "R3 R4",
           "outcomes": [
             {
@@ -226,7 +232,7 @@
         {
           "time": "In spring",
           "name": "The job takes 70 minutes instead of 40",
-          "route": ["history","king"],
+          "route": ["history","king"], "wagon": "run",
           "rows": "70",
           "outcomes": [
             {

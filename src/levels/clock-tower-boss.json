@@ -62,6 +62,9 @@
       "clue": {"title":"The watch","text":"Wake me when something failed. If you wake me every night, I will stop listening."}
     }
   ],
+  "wagons": {
+    "load": {"goods": "ore", "name": "One load of orders", "sign": "its number"}
+  },
   "controls": [
     {
       "id": "start",
@@ -111,7 +114,7 @@
         {
           "time": "00:40",
           "name": "The last ship lands",
-          "route": ["harbor","refine"],
+          "route": ["harbor","refine"], "wagon": "load",
           "rows": "1 2 3",
           "outcomes": [
             {"when":{"start":"clock"},"text":"The job starts at one, and all files are there."},
@@ -121,7 +124,7 @@
         {
           "time": "03:00",
           "name": "No broken rows tonight",
-          "route": ["refine","inspect","publish"],
+          "route": ["refine","inspect","publish"], "wagon": "load",
           "rows": "1 2 3",
           "outcomes": [{"text":"The totals are published."}]
         },
@@ -146,7 +149,7 @@
         {
           "time": "02:20",
           "name": "The last ship is late",
-          "route": ["harbor","refine"],
+          "route": ["harbor","refine"], "wagon": "load",
           "rows": "4 5 6",
           "outcomes": [
             {
@@ -161,7 +164,7 @@
         {
           "time": "03:00",
           "name": "The network drops for a minute",
-          "route": ["refine","inspect"],
+          "route": ["refine","inspect"], "wagon": "load",
           "rows": "4 5 6",
           "outcomes": [
             {
@@ -177,7 +180,7 @@
         {
           "time": "05:10",
           "name": "The inspector finds two broken rows",
-          "route": ["inspect","publish"],
+          "route": ["inspect","publish"], "wagon": "load",
           "rows": "5! 6!",
           "outcomes": [
             {
@@ -209,7 +212,7 @@
         {
           "time": "06:00",
           "name": "The disk is repaired, and the archive is due at seven",
-          "route": ["watch","refine"],
+          "route": ["watch","refine"], "wagon": "load",
           "rows": "7",
           "outcomes": [
             {

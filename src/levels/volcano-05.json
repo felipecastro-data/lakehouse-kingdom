@@ -61,6 +61,9 @@
       "clue": {"title":"Who works here","text":"Six crews share this compute. Crew 5 needs alloy 1.8 for its old program, and won't change it."}
     }
   ],
+  "wagons": {
+    "crew": {"goods": "stone", "name": "The work of one crew", "sign": "C and the crew's number"}
+  },
   "controls": [
     {
       "id": "start",
@@ -106,7 +109,7 @@
         {
           "time": "08:00",
           "name": "Crew 1 asks for machines",
-          "route": ["start","hall"],
+          "route": ["start","hall"], "wagon": "crew",
           "rows": "C1",
           "outcomes": [
             {
@@ -127,7 +130,7 @@
         {
           "time": "09:00",
           "name": "Crew 2 installs its tools",
-          "route": ["tools","hall"],
+          "route": ["tools","hall"], "wagon": "crew",
           "rows": "C2",
           "outcomes": [
             {
@@ -142,7 +145,7 @@
         {
           "time": "10:00",
           "name": "Crew 3 loads its orders",
-          "route": ["driver","hall"],
+          "route": ["driver","hall"], "wagon": "crew",
           "rows": "C3",
           "outcomes": [
             {
@@ -157,7 +160,7 @@
         {
           "time": "11:00",
           "name": "Crew 4 joins its customers",
-          "route": ["exec","hall"],
+          "route": ["exec","hall"], "wagon": "crew",
           "rows": "C4",
           "outcomes": [
             {
@@ -177,7 +180,7 @@
         {
           "time": "08:00",
           "name": "alloy 4 has come out",
-          "route": ["tools","hall"],
+          "route": ["tools","hall"], "wagon": "crew",
           "rows": "C2",
           "outcomes": [
             {
@@ -198,7 +201,7 @@
         {
           "time": "10:00",
           "name": "There are twice as many orders",
-          "route": ["driver","hall"],
+          "route": ["driver","hall"], "wagon": "crew",
           "rows": "C3",
           "outcomes": [
             {
@@ -214,7 +217,7 @@
         {
           "time": "11:00",
           "name": "There are four times as many customers",
-          "route": ["exec","hall"],
+          "route": ["exec","hall"], "wagon": "crew",
           "rows": "C4",
           "outcomes": [
             {

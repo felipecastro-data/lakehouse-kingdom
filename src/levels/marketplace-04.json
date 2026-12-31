@@ -52,7 +52,7 @@
       ],
       "inputs": [
         {
-          "table": "silver.orders", "variable": "orders", "name": "Order office", "noun": "Order", "nameColumn": "order_id", "art": "town",
+          "table": "silver.orders", "variable": "orders", "name": "Order office", "noun": "Order", "nameColumn": "order_id", "art": "town", "goods": "ore",
           "columns": [{"name": "order_id", "type": "INT"}, {"name": "ore", "type": "STRING"}, {"name": "crates", "type": "INT"}]
         }
       ],
@@ -81,7 +81,7 @@
       ],
       "inputs": [
         {
-          "table": "silver.orders", "variable": "orders", "name": "Order office", "noun": "Order", "nameColumn": "order_id", "art": "town",
+          "table": "silver.orders", "variable": "orders", "name": "Order office", "noun": "Order", "nameColumn": "order_id", "art": "town", "goods": "ore",
           "columns": [
             {"name": "scroll", "type": "INT"},
             {"name": "order_id", "type": "INT"},
@@ -143,7 +143,7 @@
     "story": "The merchants no longer want single orders. They want one gold row per ore that sums up the day. But the messenger is nervous, and some orders arrive twice.",
     "learn": "Turn many rows into one summary that counts every order once.",
     "tips": [
-      "Many crystals can become one here. Click a gold crystal to see the rows it was made of.",
+      "Many wagons can become one here. Click a gold wagon to see the rows it was made of.",
       "Summarise has settings. Place it on a plot, then choose how it groups and counts.",
       "Stations that compare or group rows cost more than those that look at one row at a time.",
       "This road ends at the gold store, not at silver."

@@ -1,16 +1,44 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  /* The sea around the island. */
   --night: #17324d;
-  --panel: #10273a;
-  --line: #2f5272;
-  --text: #f4ecd8;
-  --muted: #b3c3d1;
-  --gold: #ffd166;
-  --crystal: #6fe3f5;
-  --bad: #ff8f87;
-  --good: #8ee6a8;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  /* Parchment, and what is written on it. */
+  --paper: #f1e0b6;
+  --page: #fbf2d8;
+  --text: #3b2412;
+  --muted: #6b4d30;
+  --line: #b98f58;
+  --bad: #a32018;
+  --good: #2f6420;
+  --link: #1c5a80;
+  --star: #7d4400;
+  /* Leather and wood, and what is written on them. */
+  --wood: #5b3720;
+  --edge: #6f4526;
+  --cream: #fdf0cf;
+  --gold: #f4bd45;
+  /* Ribbons. */
+  --red: #8f3d33;
+  --blue: #35597a;
+  --green: #48632f;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --stains: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0125' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .36 0 0 0 0 .14 0 0 0 .6 -.24'/%3E%3C/filter%3E%3Crect width='640' height='640' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='200'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .16' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .06 0 0 0 0 .02 0 0 0 1.5 -.5'/%3E%3C/filter%3E%3Crect width='400' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* A sheet of parchment in a wooden frame. */
+#banner,
+#crew,
+#legend,
+#corners > *,
+.gate-card,
+dialog {
+  color: var(--text);
+  background: var(--stains) var(--paper);
+  border: 2px solid var(--edge);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px #fff6da99, inset 0 0 22px #a8743a55, 0 2px 6px #1a0d0466;
 }
 
 * {
@@ -26,7 +54,8 @@ body {
   overscroll-behavior: none;
   background: var(--night);
   color: var(--text);
-  font: 14px/1.4 system-ui, sans-serif;
+  font: 14.5px/1.4 var(--serif);
+  font-variant-numeric: lining-nums;
 }
 
 body {
@@ -47,7 +76,6 @@ pre {
 h1,
 h2 {
   font-family: var(--serif);
-  color: var(--gold);
   line-height: 1.2;
 }
 
@@ -63,36 +91,38 @@ h2 {
 button {
   font: inherit;
   color: var(--text);
-  background: #21425f;
-  border: 1px solid #41698c;
-  border-radius: 6px;
+  background: var(--page);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
   padding: 6px 10px;
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
-  background: #2b5478;
+  background: #ffe9ad;
 }
 
 button:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: default;
 }
 
 button.primary {
-  background: var(--gold);
-  border-color: #fff0c2;
-  color: #2b2005;
+  background: linear-gradient(#ffd876, #eaa92c);
+  border-color: #7a4a12;
+  box-shadow: inset 0 1px 0 #fff1c4;
   font-weight: 700;
 }
 
-button.primary:hover {
-  background: #ffdf94;
+button.primary:hover:not(:disabled) {
+  background: linear-gradient(#ffe59b, #f4bd45);
 }
 
 :focus-visible {
-  outline: 3px solid var(--crystal);
+  /* Dark for the parchment, and light for the wood. */
+  outline: 3px solid #14486b;
   outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--cream) !important;
 }
 
 /* Until the game has started, and in windows that it does not fit in. */
@@ -107,7 +137,7 @@ button.primary:hover {
   padding: 24px;
   font: 20px/1.4 var(--serif);
   text-align: center;
-  color: var(--gold);
+  color: var(--cream);
   background: var(--night);
 }
 
@@ -130,20 +160,23 @@ button.primary:hover {
   align-items: center;
   gap: 14px;
   padding: 0 16px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  color: var(--cream);
+  background: var(--grain) var(--wood);
+  border-bottom: 2px solid #c08a3e;
   white-space: nowrap;
 }
 
 .chip {
-  border: 1px solid var(--line);
-  border-radius: 99px;
-  padding: 2px 12px;
+  color: var(--text);
+  background: var(--paper);
+  border: 1px solid #c08a3e;
+  border-radius: 4px;
+  padding: 1px 12px;
 }
 
 .credits {
   margin-left: auto;
-  color: var(--gold);
+  font-weight: 700;
 }
 
 .credits.over {
@@ -193,12 +226,13 @@ button.primary:hover {
   line-height: 1.25;
   text-align: center;
   pointer-events: auto;
-  background: #10273ae6;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  background: var(--paper);
+  border: 1.5px solid var(--edge);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #fff6da, 0 2px 4px #1a0d0466;
 }
 
-/* Beside its building, because the crystals of the next counter are below it. */
+/* Beside its building, because the wagons of the next counter are below it. */
 .stop.counter .name {
   top: 0;
   left: calc(44px * var(--zoom));
@@ -211,7 +245,7 @@ button.primary:hover {
   font-size: clamp(10px, 4px + 16px * var(--zoom), 12px);
 }
 
-/* A little to the left, away from the crystals of the front counters. */
+/* A little to the left, away from the wagons of the front counters. */
 #labels:has(.counter) .end .name {
   translate: -65% 0;
 }
@@ -282,9 +316,9 @@ button.primary:hover {
   z-index: 10;
   pointer-events: none;
   background: var(--gold);
-  color: #2b2005;
+  border: 1px solid var(--edge);
   font-weight: 700;
-  border-radius: 6px;
+  border-radius: 5px;
   box-shadow: 0 6px 16px #0008;
 }
 
@@ -302,10 +336,7 @@ button.primary:hover {
   left: 12px;
   right: 12px;
   padding: 8px 14px;
-  background: #10273af2;
-  border: 1px solid var(--line);
-  border-left: 5px solid var(--gold);
-  border-radius: 8px;
+  border-left: 8px solid #c08a3e;
 }
 
 #banner.intro:has(p:empty) {
@@ -316,8 +347,16 @@ button.primary:hover {
   border-left-color: var(--bad);
 }
 
+#banner.lost h2 {
+  color: var(--bad);
+}
+
 #banner.won {
   border-left-color: var(--good);
+}
+
+#banner.won h2 {
+  color: var(--good);
 }
 
 /* A single button stands beside the text, so that the message covers less of the board. */
@@ -349,7 +388,7 @@ button.primary:hover {
 
 #banner h2 small {
   margin-left: 10px;
-  font: 14px/1.4 system-ui, sans-serif;
+  font: 14px/1.4 var(--serif);
   color: var(--text);
 }
 
@@ -370,9 +409,6 @@ button.primary:hover {
   left: 12px;
   bottom: 10px;
   padding: 6px 10px;
-  background: #10273ae6;
-  border: 1px solid var(--line);
-  border-radius: 8px;
 }
 
 #crew[hidden] {
@@ -394,6 +430,7 @@ button.primary:hover {
   display: flex;
   gap: 10px;
   bottom: 6px;
+  max-width: calc(100% - 260px); /* the legend is beside it */
   padding: 4px 10px;
 }
 
@@ -434,14 +471,14 @@ button.primary:hover {
 .lamps i {
   width: 10px;
   height: 10px;
-  border: 2px solid #5d7d98;
+  border: 2px solid #8a6a48;
   border-radius: 50%;
 }
 
 .lamps .on {
-  background: var(--gold);
-  border-color: var(--gold);
-  box-shadow: 0 0 6px var(--gold);
+  background: #ffc93c;
+  border-color: #a85f00;
+  box-shadow: 0 0 6px #ffc93c;
 }
 
 .lamps .spills {
@@ -463,8 +500,9 @@ button.primary:hover {
 #controls {
   grid-area: controls;
   padding: 10px 12px;
-  background: var(--panel);
-  border-top: 1px solid var(--line);
+  color: var(--cream);
+  background: var(--grain) var(--wood);
+  border-top: 2px solid #c08a3e;
 }
 
 #tray {
@@ -488,7 +526,7 @@ button.primary:hover {
 }
 
 .card .cost {
-  color: var(--gold);
+  color: var(--star);
   font-size: 12px;
 }
 
@@ -513,6 +551,7 @@ button.primary:hover {
 }
 
 #run .hint {
+  color: var(--cream);
   flex: 1;
   align-self: center;
 }
@@ -534,8 +573,29 @@ button.primary:hover {
   gap: 12px;
   padding: 12px 16px;
   overflow-y: auto;
-  background: var(--panel);
-  border-left: 1px solid var(--line);
+  background: var(--stains) var(--paper);
+  border-left: 6px solid var(--wood);
+  box-shadow: inset 2px 0 0 #c08a3e, inset 0 0 40px #a8743a66;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* The headings of the journal are ribbons with a cut end. */
+#panel h2,
+#legend summary {
+  width: fit-content;
+  padding: 3px 24px 4px 12px;
+  font: 700 15px/1.25 var(--serif);
+  color: var(--cream);
+  background: var(--red);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
+}
+
+#panel #data h2 {
+  background: var(--blue);
+}
+
+#panel #code h2 {
+  background: var(--green);
 }
 
 #goal ul {
@@ -552,7 +612,7 @@ table {
 th {
   text-align: left;
   font-weight: 600;
-  color: var(--crystal);
+  color: var(--link);
 }
 
 table.wide {
@@ -569,7 +629,7 @@ th small {
 th,
 td {
   padding: 1px 6px 1px 0;
-  border-bottom: 1px solid #24435f;
+  border-bottom: 1px solid #cfae78;
 }
 
 td button {
@@ -578,7 +638,7 @@ td button {
 }
 
 td.null {
-  color: #ffb15c;
+  color: #9c4600;
   font-style: italic;
 }
 
@@ -587,12 +647,12 @@ td.status {
 }
 
 tr:is(.changed, .counted) .status {
-  color: var(--gold);
+  color: var(--star);
 }
 
 tr.dropped td:not(.status) {
   text-decoration: line-through;
-  opacity: 0.65;
+  opacity: 0.85;
 }
 
 tr.error .status,
@@ -616,8 +676,9 @@ tr.passed .status {
 
 #code pre {
   padding: 8px 0;
-  background: #0a1c2b;
-  border-radius: 6px;
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 #code code {
@@ -629,8 +690,8 @@ tr.passed .status {
 }
 
 #code code.active {
-  background: #ffd16633;
-  box-shadow: inset 3px 0 var(--gold);
+  background: #ffd16680;
+  box-shadow: inset 3px 0 var(--star);
 }
 
 #legal {
@@ -653,26 +714,30 @@ tr.passed .status {
 }
 
 [aria-pressed='true'] {
-  background: var(--gold);
-  border-color: #fff0c2;
-  color: #2b2005;
+  background: var(--green);
+  border-color: #2c3f1b;
+  color: var(--cream);
   font-weight: 700;
 }
 
 [aria-pressed='true']:hover:not(:disabled) {
-  background: #ffdf94;
+  background: #587a39;
 }
 
 /* The words say whether it is on, so it needs no color. */
 button.toggle {
-  background: #21425f;
-  border-color: #41698c;
+  background: var(--page);
+  border-color: var(--edge);
   color: var(--text);
   font-weight: 400;
 }
 
-.stars {
+#top .stars {
   color: var(--gold);
+}
+
+.stars {
+  color: var(--star);
   font-size: 18px;
   letter-spacing: 2px;
 }
@@ -683,7 +748,7 @@ button.toggle {
 }
 
 .stop.unset .name {
-  border: 1px dashed var(--gold);
+  border: 2px dashed var(--star);
 }
 
 #gates {
@@ -703,8 +768,6 @@ button.toggle {
   gap: 4px 14px;
   flex-grow: 1;
   padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
 }
 
 .gate-card p {
@@ -719,7 +782,7 @@ button.toggle {
 }
 
 .gate-card .cost {
-  color: var(--gold);
+  color: var(--star);
   white-space: nowrap;
 }
 
@@ -729,7 +792,7 @@ button.toggle {
 }
 
 .setting > .unset {
-  outline: 1px dashed var(--gold);
+  outline: 2px dashed var(--star);
   outline-offset: 1px;
 }
 
@@ -796,7 +859,7 @@ button.toggle {
   border-radius: 0 0 6px 6px;
 }
 
-.counters [aria-pressed='true'] .cost {
+[aria-pressed='true'] .cost {
   color: inherit;
 }
 
@@ -944,11 +1007,11 @@ dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   padding: 20px 24px;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-top: 5px solid var(--gold);
+  border: 7px solid var(--wood);
   border-radius: 10px;
+  outline: 2px solid #c08a3e;
+  outline-offset: -5px;
+  scrollbar-color: var(--line) transparent;
 }
 
 dialog:modal {
@@ -956,13 +1019,16 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: #0a1c2bb3;
+  background: #1a0d04b3;
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
 dialog h2 {
-  font-size: 20px;
+  padding-bottom: 6px;
+  font-size: 22px;
+  color: var(--red);
+  border-bottom: 3px double var(--line);
 }
 
 dialog > * + * {
@@ -973,12 +1039,13 @@ dialog pre {
   padding: 10px;
   overflow-x: auto;
   font: 12px/1.5 var(--mono);
-  background: #0a1c2b;
-  border-radius: 6px;
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 dialog a {
-  color: var(--crystal);
+  color: var(--link);
 }
 
 .options {
@@ -998,7 +1065,7 @@ dialog a {
 }
 
 .earned .on {
-  color: var(--gold);
+  color: var(--star);
 }
 
 .actions {
@@ -1008,8 +1075,8 @@ dialog a {
 
 dialog h3 {
   margin-bottom: 0;
-  font: 700 14px/1.4 system-ui, sans-serif;
-  color: var(--gold);
+  font: 700 15px/1.4 var(--serif);
+  color: var(--green);
 }
 
 dialog h3 + * {
@@ -1061,26 +1128,166 @@ dialog li + li {
 }
 
 .legend .star {
-  color: var(--gold);
+  color: var(--star);
 }
 
-.legend .gem {
-  height: 20px;
-  background: #45d3ee;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+/* The same marks as on the signs of the wagons, see makeSigns in BoardScene.ts. */
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  font: 700 11px/1 system-ui, sans-serif;
+  color: #fff;
+  border-radius: 50%;
 }
 
-.legend .broken {
-  background: #ff9a3d;
-  clip-path: polygon(59% 29%, 71% 10%, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%, 29% 3%, 40% 25%);
+.mark.whole {
+  color: var(--text);
+  background: var(--page);
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
 }
 
-.legend .wrong {
-  background: #b286ff;
+.mark.broken {
+  background: #b8480b;
 }
 
-.legend .cross {
-  color: var(--bad);
+.mark.wrong {
+  background: #6a35b8;
+}
+
+.mark.lost {
+  background: #c22a22;
+}
+
+/* What the wagons on the board carry. */
+#legend {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  width: 224px;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+#legend[hidden] {
+  display: none;
+}
+
+#legend:not([open]) {
+  width: auto;
+}
+
+/* The road of the Marketplace needs both corners, so there the legend is one low row. */
+#legend.low[open] {
+  left: 12px;
+  width: auto;
+  padding: 14px 10px 5px;
+}
+
+#legend.low[open] summary {
+  position: absolute;
+  top: -13px;
+  left: 8px;
+}
+
+#legend.low .content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+#legend.low .goods {
+  display: flex;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+#legend.low small,
+#legend .marks li {
+  white-space: nowrap;
+}
+
+#legend.low .marks {
+  flex: 1 0 96px;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 2px 12px;
+  padding: 0;
+  border: 0;
+}
+
+#legend summary {
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+/* The cut end of the ribbon would hide a ring around it. */
+#legend summary:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: -4px;
+  box-shadow: none !important;
+}
+
+#legend ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#legend .goods {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0;
+}
+
+#legend .goods li {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 6px;
+  align-items: center;
+}
+
+#legend.low .goods li {
+  grid-template-columns: 32px 1fr;
+}
+
+#legend .load {
+  position: relative;
+  height: 30px;
+}
+
+#legend .load .art {
+  top: 23px;
+}
+
+#legend strong,
+#legend small {
+  display: block;
+}
+
+#legend small {
+  color: var(--muted);
+}
+
+#legend .marks {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  padding-top: 5px;
+  font-size: 11px;
+  border-top: 1px solid var(--line);
+}
+
+#legend .marks .mark {
+  width: 14px;
+  height: 14px;
+  margin-right: 2px;
+  font-size: 9px;
+  font-style: normal;
 }
 
 /* The menu covers the whole window: the region's path in the middle, and text in the corners the island leaves free. */
@@ -1093,6 +1300,8 @@ dialog li + li {
   border: 0;
   border-radius: 0;
   overflow: hidden;
+  outline: 0;
+  box-shadow: none;
   background: radial-gradient(#2c6283, var(--night) 65%);
 }
 
@@ -1107,9 +1316,14 @@ dialog li + li {
   background: 0 0 / 155.152% auto no-repeat;
 }
 
-#path-road {
+#path-road,
+#path-life {
   position: absolute;
   inset: 0;
+}
+
+#path-life .art {
+  pointer-events: none;
 }
 
 #path-levels {
@@ -1154,28 +1368,28 @@ dialog li + li {
   z-index: var(--depth);
   top: var(--rise);
   left: 50%;
-  background-image: url('./assets/sprites.webp');
 }
 
 #path-levels .name {
   padding: 3px 8px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: #10273ae0;
+  border: 1.5px solid var(--edge);
+  border-radius: 5px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px #fff6da, 0 2px 4px #1a0d0466;
   font-weight: 700;
 }
 
 #path-levels .number {
   margin-right: 5px;
-  color: var(--gold);
+  color: var(--red);
 }
 
 #path-levels .stars,
 #path-levels small {
   margin-top: 2px;
   padding: 0 7px;
-  border-radius: 99px;
-  background: #10273ae0;
+  border-radius: 4px;
+  background: var(--paper);
 }
 
 #path-levels .stars {
@@ -1189,12 +1403,12 @@ dialog li + li {
 
 #path-levels button:hover:not(:disabled) .name,
 .next .name {
-  border-color: var(--gold);
+  background: #ffe08a;
 }
 
-/* A crystal floats over the next level to play. */
-.next .gem {
-  top: -0.6cqi;
+/* A golden arrow floats over the next level to play. */
+.next .art + .art {
+  top: -1.4cqi;
   animation: bob 1.6s ease-in-out infinite alternate;
 }
 
@@ -1205,7 +1419,7 @@ dialog li + li {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .next .gem {
+  .next .art + .art {
     animation: none;
   }
 }
@@ -1224,16 +1438,33 @@ dialog li + li {
   display: grid;
   gap: 10px;
   align-content: start;
-  max-width: 320px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 330px;
+  padding: 14px 18px;
+}
+
+#corners > * {
+  align-self: start;
 }
 
 #corners > :nth-child(even) {
   justify-self: end;
-  text-align: right;
 }
 
 #corners > :nth-child(n + 3) {
   align-self: end;
+}
+
+/* The first level of a region is close to the lower left corner. */
+@media (max-width: 1500px) {
+  #corners {
+    padding: 12px;
+  }
+
+  #corners > :nth-child(3) {
+    max-width: 268px;
+    padding: 10px 14px;
+  }
 }
 
 #corners :is(button, h1, p) {
@@ -1241,13 +1472,16 @@ dialog li + li {
 }
 
 #corners h1 {
-  font-size: 38px;
+  color: var(--red);
+  font-size: 30px;
   white-space: nowrap;
 }
 
 #corners h2 {
   margin: 0;
+  padding: 0;
   font-size: 24px;
+  border: 0;
 }
 
 #menu-play button,
@@ -1275,8 +1509,7 @@ dialog li + li {
 }
 
 .stop.open .name {
-  border-color: var(--gold);
-  color: var(--gold);
+  background: #ffe08a;
 }
 
 .stop.place.refused .name {
@@ -1292,8 +1525,8 @@ dialog li + li {
   margin-left: 5px;
   font-size: 11px;
   font-weight: 700;
-  color: #2b2005;
-  background: var(--gold);
+  color: var(--cream);
+  background: var(--bad);
   border-radius: 50%;
 }
 
@@ -1306,7 +1539,7 @@ dialog li + li {
 }
 
 button.toggle:hover:not(:disabled) {
-  background: #2b5478;
+  background: #ffe9ad;
 }
 
 /* The first thing to press, when everything is chosen. */
@@ -1316,7 +1549,7 @@ button.toggle:hover:not(:disabled) {
 
 @keyframes ready {
   to {
-    box-shadow: 0 0 0 5px #ffd16655;
+    box-shadow: 0 0 0 5px #ffd16677;
   }
 }
 
@@ -1354,12 +1587,8 @@ button.toggle:hover:not(:disabled) {
   color: var(--muted);
 }
 
-.day .waiting {
-  opacity: 0.7;
-}
-
 .day .now {
-  border-color: var(--gold);
+  border-color: #d98e00;
 }
 
 .day .good {
@@ -1381,9 +1610,9 @@ button.toggle:hover:not(:disabled) {
 
 #clue {
   padding: 10px 12px;
-  background: #17324d;
+  background: #fbf2d8b3;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 #clue > * + * {
@@ -1395,17 +1624,14 @@ button.toggle:hover:not(:disabled) {
   font: 11px/1.45 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: #0a1c2b;
-  border-radius: 6px;
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 #path-levels .count {
   font-size: 0.95em;
   letter-spacing: 0;
-}
-
-#corners > :nth-child(2) .actions {
-  justify-content: flex-end;
 }
 
 #corners button[hidden] {

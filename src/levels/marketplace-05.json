@@ -88,7 +88,7 @@
         "Everything arrives within 13 minutes"
       ],
       "inputs": [
-        {"table": "bronze.orders", "variable": "orders", "name": "Bronze mine", "noun": "Block", "nameColumn": "block", "art": "mine", "columns": []}
+        {"table": "bronze.orders", "variable": "orders", "name": "Bronze mine", "noun": "Block", "nameColumn": "block", "art": "mine", "goods": "ore", "columns": []}
       ],
       "road": ["read", "one_per_order"],
       "start": ["small_desk:8,4"],
@@ -107,8 +107,8 @@
         "The same settings must work on both days"
       ],
       "inputs": [
-        {"table": "bronze.orders", "variable": "orders", "name": "Bronze mine", "noun": "Block", "nameColumn": "block", "art": "mine", "columns": []},
-        {"table": "silver.customers", "variable": "customers", "name": "Customers", "noun": "Block", "nameColumn": "block", "art": "town", "columns": [], "gate": 2}
+        {"table": "bronze.orders", "variable": "orders", "name": "Bronze mine", "noun": "Block", "nameColumn": "block", "art": "mine", "goods": "ore", "columns": []},
+        {"table": "silver.customers", "variable": "customers", "name": "Customers", "noun": "Block", "nameColumn": "block", "art": "town", "goods": "scrolls", "columns": [], "gate": 2}
       ],
       "road": ["read", "one_per_order", "names"],
       "start": ["desk"],
@@ -131,7 +131,7 @@
     "learn": "Read what a slow run is short of, change the setting that fixes it, and measure again.",
     "tips": [
       "The road is fixed and its rows are always right. You only change the settings on the foreman's desk.",
-      "One crystal is a block of 8 GB of orders here, not one row.",
+      "One wagon is a block of 8 GB of orders here, not one row.",
       "Each worker has 4 cores, and each core works on one task at a time. A lamp shows a core at work.",
       "A task that gets more data than its memory holds spills: blocks go out to the yard and come back in.",
       "The foreman's report shows every stage, and keeps your earlier attempts to compare.",

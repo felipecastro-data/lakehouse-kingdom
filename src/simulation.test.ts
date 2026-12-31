@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import life from './assets/life.json';
 import { checkRound } from './checker';
-import { MARKETPLACE_01 as level } from './levels';
+import { LEVELS, MARKETPLACE_01 as level } from './levels';
 import { type Build, costOf, run, toCode } from './simulation';
 
 const [repair, build] = level.rounds;
@@ -99,4 +100,8 @@ it('adds up credits and writes the code in plot order', () => {
 
 it('answers the prediction question as the level says', () => {
   expect(tomorrow(level.prediction.build)).toMatchObject({ stopped: true, output: [] });
+});
+
+it('has a picture for what every wagon of the Marketplace carries', () => {
+  for (const { goods } of LEVELS.flatMap(({ rounds }) => rounds).flatMap(({ inputs }) => inputs)) expect(life.frames).toHaveProperty(goods);
 });

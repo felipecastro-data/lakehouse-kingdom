@@ -59,6 +59,12 @@
       "clue": {"title":"The law","text":"When a citizen asks for it, their letters must be erased. The files too, not only the name on the shelf."}
     }
   ],
+  "wagons": {
+    "file": {"goods": "crates", "name": "One file of the foundry", "sign": "F and a number"},
+    "tax": {"goods": "gold", "name": "One part of the tax ledger", "sign": "T and a number"},
+    "orders": {"goods": "ore", "name": "One part of the order book", "sign": "O and a number"},
+    "letter": {"goods": "scrolls", "name": "The letters of one citizen", "sign": "L1"}
+  },
   "controls": [
     {
       "id": "orders",
@@ -120,7 +126,7 @@
         {
           "time": "09:00",
           "name": "The foundry writes its next file",
-          "route": ["foundry","ledger"],
+          "route": ["foundry","ledger"], "wagon": "file",
           "rows": "F1 F2",
           "outcomes": [
             {
@@ -135,7 +141,7 @@
         {
           "time": "11:00",
           "name": "The tax ledger becomes managed",
-          "route": ["ledger","law"],
+          "route": ["ledger","law"], "wagon": "tax",
           "rows": "T1 T2",
           "outcomes": [
             {
@@ -161,7 +167,7 @@
         {
           "time": "10:00",
           "name": "An apprentice drops the order book by mistake",
-          "route": ["orders","ledger"],
+          "route": ["orders","ledger"], "wagon": "orders",
           "rows": "O1 O2",
           "outcomes": [
             {
@@ -177,7 +183,7 @@
         {
           "time": "14:00",
           "name": "A citizen wants their letters erased",
-          "route": ["ledger","law"],
+          "route": ["ledger","law"], "wagon": "letter",
           "rows": "L1",
           "outcomes": [
             {

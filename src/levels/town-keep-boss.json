@@ -65,6 +65,12 @@
       "clue": {"title":"How slow I am","text":"I close a month before I check it. When I find a mistake, it can be four weeks old."}
     }
   ],
+  "wagons": {
+    "numbers": {"goods": "sacks", "name": "One batch of numbers from the mill", "sign": "its number"},
+    "data": {"goods": "gold", "name": "One table that clerks and science read", "sign": "its number"},
+    "market": {"goods": "crates", "name": "The table of the market", "sign": "M1"},
+    "version": {"goods": "gold", "name": "One table of the store", "sign": "its number"}
+  },
   "controls": [
     {
       "id": "keep",
@@ -118,7 +124,7 @@
         {
           "time": "06:00",
           "name": "The mill sends its numbers",
-          "route": ["mill","store"],
+          "route": ["mill","store"], "wagon": "numbers",
           "rows": "1 2 3",
           "outcomes": [
             {
@@ -133,7 +139,7 @@
         {
           "time": "08:00",
           "name": "Forty clerks open their reports",
-          "route": ["store","council","reports"],
+          "route": ["store","council","reports"], "wagon": "data",
           "rows": "1 2 3",
           "outcomes": [
             {
@@ -166,7 +172,7 @@
         {
           "time": "11:00",
           "name": "The harbor needs a table of the market",
-          "route": ["council","auditor"],
+          "route": ["council","auditor"], "wagon": "market",
           "rows": "M1",
           "outcomes": [
             {
@@ -199,7 +205,7 @@
         {
           "time": "16:00",
           "name": "The auditor finds a mistake from four weeks ago",
-          "route": ["auditor","council","store"],
+          "route": ["auditor","council","store"], "wagon": "version",
           "rows": "1 2 3",
           "outcomes": [
             {

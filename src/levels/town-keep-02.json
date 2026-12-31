@@ -63,6 +63,11 @@
       "clue": {"title":"The mill's program","text":"This program is twelve years old and written with the RDD API of Spark. Nobody dares to rewrite it."}
     }
   ],
+  "wagons": {
+    "job": {"goods": "ore", "name": "One part of the nightly job", "sign": "N and a number"},
+    "report": {"goods": "scrolls", "name": "One report for a clerk", "sign": "R and a number"},
+    "mill": {"goods": "sacks", "name": "One part of the mill program", "sign": "M and a number"}
+  },
   "controls": [
     {
       "id": "reports",
@@ -115,7 +120,7 @@
         {
           "time": "02:00",
           "name": "The nightly job runs",
-          "route": ["hall","night"],
+          "route": ["hall","night"], "wagon": "job",
           "rows": "N1 N2",
           "outcomes": [
             {"when":{"night":"shared"},"text":"It runs beside a clerk's forgotten notebook. This time that did no harm."},
@@ -125,7 +130,7 @@
         {
           "time": "08:00",
           "name": "Ten clerks ask for their first report",
-          "route": ["hall","reports"],
+          "route": ["hall","reports"], "wagon": "report",
           "rows": "R1 R2 R3",
           "outcomes": [
             {
@@ -146,7 +151,7 @@
         {
           "time": "14:00",
           "name": "The old mill program starts",
-          "route": ["hall","mill"],
+          "route": ["hall","mill"], "wagon": "mill",
           "rows": "M1 M2",
           "outcomes": [
             {
@@ -172,7 +177,7 @@
         {
           "time": "02:00",
           "name": "The nightly job runs again",
-          "route": ["hall","night"],
+          "route": ["hall","night"], "wagon": "job",
           "rows": "N1 N2",
           "outcomes": [
             {
@@ -187,7 +192,7 @@
         {
           "time": "08:00",
           "name": "Three hundred clerks open their reports",
-          "route": ["hall","reports"],
+          "route": ["hall","reports"], "wagon": "report",
           "rows": "R1 R2 R3 R4 R5 R6",
           "outcomes": [
             {

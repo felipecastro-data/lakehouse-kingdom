@@ -66,6 +66,11 @@
       }
     }
   ],
+  "wagons": {
+    "clerk": {"goods": "scrolls", "name": "One clerk who wants to read a table", "sign": "C and a number"},
+    "wages": {"goods": "gold", "name": "One try to read the wages", "sign": "W and a number"},
+    "machine": {"goods": "crates", "name": "One run of the nightly machine", "sign": "N1"}
+  },
   "controls": [
     {
       "id": "who",
@@ -123,7 +128,7 @@
         {
           "time": "09:00",
           "name": "A clerk reads gold.orders",
-          "route": ["clerks","gold"],
+          "route": ["clerks","gold"], "wagon": "clerk",
           "rows": "C1 C2",
           "outcomes": [
             {
@@ -144,7 +149,7 @@
         {
           "time": "10:00",
           "name": "The apprentice tries the wages",
-          "route": ["apprentice","gold","law"],
+          "route": ["apprentice","gold","law"], "wagon": "wages",
           "rows": "W1",
           "outcomes": [
             {
@@ -176,7 +181,7 @@
         {
           "time": "08:00",
           "name": "Three clerks come, and two leave",
-          "route": ["clerks","gold"],
+          "route": ["clerks","gold"], "wagon": "clerk",
           "rows": "C3 C4 C5",
           "outcomes": [
             {
@@ -191,7 +196,7 @@
         {
           "time": "09:00",
           "name": "A new table, gold.guilds",
-          "route": ["clerks","gold"],
+          "route": ["clerks","gold"], "wagon": "clerk",
           "rows": "C6",
           "outcomes": [
             {
@@ -206,7 +211,7 @@
         {
           "time": "10:00",
           "name": "A new table with bonuses, hr.bonuses",
-          "route": ["apprentice","gold","law"],
+          "route": ["apprentice","gold","law"], "wagon": "wages",
           "rows": "W2",
           "outcomes": [
             {
@@ -221,7 +226,7 @@
         {
           "time": "02:00",
           "name": "Ada has left the castle",
-          "route": ["machine","gold"],
+          "route": ["machine","gold"], "wagon": "machine",
           "rows": "N1",
           "outcomes": [
             {

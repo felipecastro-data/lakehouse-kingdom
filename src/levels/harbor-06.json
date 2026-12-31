@@ -59,6 +59,12 @@
     },
     {"id":"harbor","name":"The harbor","art":"market","at":"C"}
   ],
+  "wagons": {
+    "offer": {"goods": "gold", "name": "One offer from the sales service", "sign": "A and a number"},
+    "file": {"goods": "ore", "name": "One file from the mine", "sign": "F and a number"},
+    "tide": {"goods": "barrels", "name": "One reading of the tide", "sign": "T and a number"},
+    "sheet": {"goods": "scrolls", "name": "The holiday sheet", "sign": "H1"}
+  },
   "controls": [
     {
       "id": "sales",
@@ -112,7 +118,7 @@
         {
           "time": "08:00",
           "name": "The sales service brings new offers",
-          "route": ["sales","harbor"],
+          "route": ["sales","harbor"], "wagon": "offer",
           "rows": "A1 A2",
           "outcomes": [
             {
@@ -128,7 +134,7 @@
         {
           "time": "09:00",
           "name": "5,000 files arrive from the mine",
-          "route": ["files","harbor"],
+          "route": ["files","harbor"], "wagon": "file",
           "rows": "F1 F2",
           "outcomes": [
             {
@@ -143,7 +149,7 @@
         {
           "time": "10:00",
           "name": "The tide rises",
-          "route": ["sensors","harbor"],
+          "route": ["sensors","harbor"], "wagon": "tide",
           "rows": "T1 T2 T3",
           "outcomes": [
             {
@@ -164,7 +170,7 @@
         {
           "time": "11:00",
           "name": "The scribe brings the holiday sheet",
-          "route": ["scribe","harbor"],
+          "route": ["scribe","harbor"], "wagon": "sheet",
           "rows": "H1",
           "outcomes": [{"text":"60 rows are in the table."}]
         }
@@ -176,7 +182,7 @@
         {
           "time": "08:00",
           "name": "The sales service changes its API",
-          "route": ["sales","harbor"],
+          "route": ["sales","harbor"], "wagon": "offer",
           "rows": "A3 A4",
           "outcomes": [
             {
@@ -191,7 +197,7 @@
         {
           "time": "09:00",
           "name": "A million files arrive, with a new field",
-          "route": ["files","harbor"],
+          "route": ["files","harbor"], "wagon": "file",
           "rows": "F3 F4 F5 F6",
           "outcomes": [
             {

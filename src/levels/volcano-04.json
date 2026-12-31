@@ -58,6 +58,10 @@
       "clue": {"title":"The bill","text":"Every change writes new files. The old ones stay, and you pay for them, until VACUUM removes them."}
     }
   ],
+  "wagons": {
+    "question": {"goods": "scrolls", "name": "One question to the archive", "sign": "Q and a number"},
+    "rows": {"goods": "ore", "name": "A few new rows", "sign": "N and a number"}
+  },
   "controls": [
     {
       "id": "layout",
@@ -94,7 +98,7 @@
         {
           "time": "09:00",
           "name": "All orders of customer 77",
-          "route": ["ask","store"],
+          "route": ["ask","store"], "wagon": "question",
           "rows": "Q1",
           "outcomes": [
             {
@@ -115,7 +119,7 @@
         {
           "time": "18:00",
           "name": "A few new rows every minute, all day",
-          "route": ["store","keeper"],
+          "route": ["store","keeper"], "wagon": "rows",
           "rows": "N1 N2 N3",
           "outcomes": [
             {
@@ -141,7 +145,7 @@
         {
           "time": "09:00",
           "name": "Now most people ask about one kind of ore",
-          "route": ["ask","store"],
+          "route": ["ask","store"], "wagon": "question",
           "rows": "Q2",
           "outcomes": [
             {

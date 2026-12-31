@@ -13,7 +13,7 @@ Exam objective: "Understand the difference between, and how to build, Gold layer
 - **Counters instead of a pipeline.** Silver is on the left and each customer has a counter on the right. Every counter has one setting: the object behind it. The query is given.
 - **The day has a clock.** New rows arrive, the bell rings, and customers ask. The bell is the hourly refresh (`SCHEDULE EVERY 1 HOUR`) of materialized views and streaming tables.
 - **Tomorrow continues from today.** The same objects stay in place, with what they already stored.
-- **One crystal is one row again.** Crystals wait on a counter that stores its result. A view's counter is empty, and crystals run from silver for every question.
+- **One wagon is one row again.** Wagons wait on a counter that stores its result. A view's counter is empty, and wagons run from silver for every question.
 
 What each object does in the level:
 
@@ -31,7 +31,7 @@ Two counters, and only two objects to choose from: view and materialized view. I
 - **Gate guard:** "Which orders are in the yard right now?"
 - **Score board:** "How many crates of each ore, as of the last bell?"
 
-An order arrives after the bell. The guard's list misses it, and the board shows that crystal still waiting in silver. The fix is a view for the guard.
+An order arrives after the bell. The guard's list misses it, and the board shows that wagon still waiting in silver. The fix is a view for the guard.
 
 2 of the 4 builds win, because two views are also correct. Round 1 can be guessed, so it earns no star. The price of a view comes in round 2.
 
@@ -153,7 +153,7 @@ Partly. The board, clock and rules are new. The station settings, level checker,
 
 - **Rules:** `src/gold.ts`, without Phaser. It replays the day's events and returns every step, with what each counter answered and why.
 - **Board:** short side-by-side roads from silver to each counter, in place of one long road. Counters that read the same table share a road until it branches.
-- **Clock:** the bell, the questions, and crystals that change or disappear in silver.
+- **Clock:** the bell, the questions, and wagons that change or disappear in silver.
 - **Issues:** out of date, refresh failed, lost with its source, and changed after closing. Each names the rows.
 
 The level borrows its buildings from earlier levels.

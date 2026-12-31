@@ -12,7 +12,7 @@ Exam objective: "Understand the basic tuning parameters (spark.sql.shuffle.parti
 
 - **The pipeline is fixed and its rows are always right.** It removes repeated orders, then adds the customer names. The player only changes settings.
 - **Winning means arriving on time.** Each shipment has a deadline. Credits pay for the workers.
-- **One crystal is a block of 8 GB of orders, not one row.** A handful of rows never needs tuning. The owner approved this exception to the project rule.
+- **One wagon is a block of 8 GB of orders, not one row.** A handful of rows never needs tuning. The owner approved this exception to the project rule.
 - **Adaptive Query Execution (AQE) is off in the level, and the briefing says so.** On Databricks it is on by default. With AQE on, the player could not see what each setting does alone. The recap explains what AQE changes.
 
 ## Round 1: repair
@@ -78,7 +78,7 @@ A worker costs 2 credits with 16 GB and 3 with 32 GB. Budget: 8 credits.
 
 - **A foreman's desk** with the five settings, in place of the station cards.
 - **Lamps on each worker's hut,** one per core: lit when busy, dark when idle.
-- **Spill:** crystals pile up outside the hut and go back in later. Shape and motion show it, not only color.
+- **Spill:** wagons pile up outside the hut and go back in later. Shape and motion show it, not only color.
 - **The foreman's report,** one line per stage: tasks, GB per task, memory per task, busy cores, spill, minutes.
 - **Earlier attempts** stay listed below it, with settings, minutes and credits. This is the "re-measure" of the objective.
 

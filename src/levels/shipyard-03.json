@@ -51,6 +51,10 @@
       "clue": {"title":"Ada","text":"I am changing to another castle next month. My account will be closed."}
     }
   ],
+  "wagons": {
+    "version": {"goods": "lumber", "name": "One part of a new version", "sign": "V and a number"},
+    "run": {"goods": "gold", "name": "One run of the job", "sign": "R and a number"}
+  },
   "controls": [
     {
       "id": "content",
@@ -111,7 +115,7 @@
         {
           "time": "09:00",
           "name": "The new version is launched",
-          "route": ["yard","test","prod"],
+          "route": ["yard","test","prod"], "wagon": "version",
           "rows": "V1 V2",
           "outcomes": [
             {
@@ -126,7 +130,7 @@
         {
           "time": "09:30",
           "name": "A task reads a table whose name is spelled wrong",
-          "route": ["test","prod"],
+          "route": ["test","prod"], "wagon": "version",
           "rows": "V3",
           "outcomes": [
             {
@@ -152,7 +156,7 @@
         {
           "time": "10:00",
           "name": "Bo deploys from an unfinished branch",
-          "route": ["yard","prod"],
+          "route": ["yard","prod"], "wagon": "version",
           "rows": "V4",
           "outcomes": [
             {
@@ -167,7 +171,7 @@
         {
           "time": "12:00",
           "name": "Ada's account is closed",
-          "route": ["ada","prod"],
+          "route": ["ada","prod"], "wagon": "run",
           "rows": "R1",
           "outcomes": [
             {
@@ -182,7 +186,7 @@
         {
           "time": "15:00",
           "name": "Someone doubled the retries in prod last week. Today is the next launch",
-          "route": ["yard","test","prod"],
+          "route": ["yard","test","prod"], "wagon": "version",
           "rows": "V5",
           "outcomes": [
             {

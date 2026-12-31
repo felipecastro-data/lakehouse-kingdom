@@ -53,6 +53,9 @@
       "clue": {"title":"A clever reader","text":"When somebody gives me a view, I look where it gets its rows from. Often I can read that table as well."}
     }
   ],
+  "wagons": {
+    "citizen": {"goods": "scrolls", "name": "One citizen, a row of the table", "sign": "the citizen's name"}
+  },
   "controls": [
     {
       "id": "rows",
@@ -106,7 +109,7 @@
         {
           "time": "09:00",
           "name": "The clerk of Ashford looks for Cy",
-          "route": ["table","clerk"],
+          "route": ["table","clerk"], "wagon": "citizen",
           "rows": "Ada Cy",
           "outcomes": [
             {
@@ -139,7 +142,7 @@
         {
           "time": "10:00",
           "name": "A banker does the same",
-          "route": ["table","banker"],
+          "route": ["table","banker"], "wagon": "citizen",
           "rows": "Ada Bo Cy",
           "outcomes": [
             {
@@ -159,7 +162,7 @@
         {
           "time": "09:00",
           "name": "A clever reader asks the table itself",
-          "route": ["table","clever"],
+          "route": ["table","clever"], "wagon": "citizen",
           "rows": "Bo",
           "outcomes": [
             {
@@ -175,7 +178,7 @@
         {
           "time": "10:00",
           "name": "The clerk of Ashford has moved to Brim",
-          "route": ["table","clerk"],
+          "route": ["table","clerk"], "wagon": "citizen",
           "rows": "Bo",
           "outcomes": [
             {
@@ -190,7 +193,7 @@
         {
           "time": "11:00",
           "name": "Cy moves to Brim too",
-          "route": ["table","clerk"],
+          "route": ["table","clerk"], "wagon": "citizen",
           "rows": "Bo Cy",
           "outcomes": [
             {

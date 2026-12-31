@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import life from './assets/life.json';
 import sprites from './assets/sprites.json';
 import { type CaseLevel, checkCase, codeOf, costOfChoices, isRight, routeTiles, runDay } from './case';
 import { REGIONS, isCase } from './levels';
@@ -22,6 +23,15 @@ describe.each(cases.map((level): [string, CaseLevel] => [level.id, level]))('%s'
       const breaks = options.some((option) => !check.inBudget.some((winner) => winner[id] === option.id));
       expect(breaks, id).toBe(true);
     }
+  });
+
+  it('says in the legend what every wagon carries, and shows no kind that never comes', () => {
+    const used = level.days.flatMap(({ events }) => events).filter(({ rows, outcomes }) => rows ?? outcomes.some((outcome) => outcome.rows)).map(({ name, wagon }) => {
+      expect(level.wagons, name).toHaveProperty(wagon ?? 'no wagon');
+      return wagon;
+    });
+    expect(new Set(used)).toEqual(new Set(Object.keys(level.wagons)));
+    for (const { goods } of Object.values(level.wagons)) expect(life.frames).toHaveProperty(goods);
   });
 
   it('reaches every outcome, and explains every problem', () => {

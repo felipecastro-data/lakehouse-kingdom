@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkRound } from './checker';
 import { MARKETPLACE_04 as level } from './levels';
-import { crystalsAt, lastMoment } from './playback';
+import { wagonsAt, lastMoment } from './playback';
 import { type Build, costOf, isReady, run, toCode, trace } from './simulation';
 
 const [repair, build] = level.rounds;
@@ -93,12 +93,12 @@ it('answers the prediction question as the level says', () => {
   expect(result.issues[0].message).toContain('order_id');
 });
 
-it('merges the crystals of a group, and remembers them', () => {
+it('merges the wagons of a group, and remembers them', () => {
   const result = tomorrow(CORRECT);
-  const ids = (moment: number) => crystalsAt(result, moment, 4).filter(({ state }) => state !== 'dropped').map(({ row }) => row.id);
+  const ids = (moment: number) => wagonsAt(result, moment, 4).filter(({ state }) => state !== 'dropped').map(({ row }) => row.id);
   expect(ids(1)).toHaveLength(7);
   expect(ids(2)).toEqual(['group iron', 'group coal', 'group salt']);
-  expect(crystalsAt(result, lastMoment(result), 4).filter(({ state }) => state === 'accepted')).toHaveLength(3);
+  expect(wagonsAt(result, lastMoment(result), 4).filter(({ state }) => state === 'accepted')).toHaveLength(3);
   expect(trace(result, 'group coal').parts!.map(({ name }) => name)).toEqual(['Order 603', 'Order 604', 'Order 605']);
   expect(trace(result, '604').visits.map(({ outcome }) => outcome.status)).toEqual(['passed', 'merged']);
 });

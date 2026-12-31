@@ -1,6 +1,6 @@
 // The music: three slow tunes for lute and flute, written for this game. Like the other sounds, the browser plays them from notes.
 // They go round without a pause: every tune ends with a part C, a few bars that lead into the next one.
-// They use only the white keys, as the crystals do, so a crystal that arrives always fits the tune.
+// They use only the white keys, as the wagons do, so a wagon that arrives always fits the tune.
 
 interface Tune {
   /** Eighth notes in a bar. */

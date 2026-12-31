@@ -55,6 +55,11 @@
     },
     {"id":"board","name":"Best offers","art":"store","at":"SE"}
   ],
+  "wagons": {
+    "a": {"goods": "gold", "name": "One task of stage 1", "sign": "A and a number"},
+    "b": {"goods": "ore", "name": "One task of stage 2", "sign": "B and a number"},
+    "c": {"goods": "stone", "name": "One task of stage 3", "sign": "C and a number"}
+  },
   "controls": [
     {
       "id": "a",
@@ -115,7 +120,7 @@
         {
           "time": "01:00",
           "name": "Stage 1 looks for the best offers of each town",
-          "route": ["a","board"],
+          "route": ["a","board"], "wagon": "a",
           "rows": "A1 A2 A3 A4",
           "outcomes": [
             {
@@ -137,7 +142,7 @@
         {
           "time": "01:10",
           "name": "Stage 2 sorts the orders",
-          "route": ["b","board"],
+          "route": ["b","board"], "wagon": "b",
           "rows": "B1 B2 B3",
           "outcomes": [
             {
@@ -152,7 +157,7 @@
         {
           "time": "01:20",
           "name": "Stage 3 joins orders with towns",
-          "route": ["c","board"],
+          "route": ["c","board"], "wagon": "c",
           "rows": "C1 C2",
           "outcomes": [
             {
@@ -178,7 +183,7 @@
         {
           "time": "01:00",
           "name": "The market has moved to Brim",
-          "route": ["a","board"],
+          "route": ["a","board"], "wagon": "a",
           "rows": "A5 A6 A7",
           "outcomes": [
             {
@@ -199,7 +204,7 @@
         {
           "time": "01:10",
           "name": "There are four times as many orders",
-          "route": ["b","board"],
+          "route": ["b","board"], "wagon": "b",
           "rows": "B4 B5",
           "outcomes": [
             {

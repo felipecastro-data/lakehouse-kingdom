@@ -110,7 +110,7 @@
           "name": "North mine",
           "noun": "Order",
           "nameColumn": "order_id",
-          "art": "mine",
+          "art": "mine", "goods": "ore",
           "columns": [
             {"name": "order_id", "type": "INT"},
             {"name": "customer", "type": "STRING"},
@@ -124,7 +124,7 @@
           "name": "South mine",
           "noun": "Order",
           "nameColumn": "order_id",
-          "art": "mine_south",
+          "art": "mine_south", "goods": "stone",
           "gate": 0,
           "columns": [
             {"name": "order_id", "type": "INT"},
@@ -139,7 +139,7 @@
           "name": "Customer book",
           "noun": "Customer",
           "nameColumn": "customer",
-          "art": "town",
+          "art": "town", "goods": "scrolls",
           "gate": 4,
           "columns": [{"name": "customer", "type": "STRING"}, {"name": "town", "type": "STRING"}]
         }
@@ -149,7 +149,7 @@
       "stations": ["try_cast", "cast", "distinct", "one_per_order", "explode", "explode_outer"],
       "budget": 24,
       "hints": [
-        "At each plot, ask what one crystal is: a line from a mine, an order or a crate?",
+        "At each plot, ask what one wagon is: a line from a mine, an order or a crate?",
         "Which station changes that? Everything that works on whole orders has to come before it.",
         "Stack by name, convert the price, keep one row per order, and drop unpriced orders. After a left join, open the lists but keep empty orders, and count distinct orders. A busy board needs a stored result that is refreshed."
       ],
@@ -207,7 +207,7 @@
     "tips": [
       "The road has two parts. Everything up to the silver gate becomes silver.orders, and the rest becomes gold.town_sales.",
       "Four stops have fixed work and only need settings: both joins of roads, the silver gate and the gold desk. The three empty plots are for your own stations.",
-      "In the lists of ores, each item is one crate. The dots on a crystal show how many it carries.",
+      "In the lists of ores, each item is one crate. The dots on a wagon show how many it carries.",
       "The mines replace their lists every night. The gold object stays where it is.",
       "The credits are invented, as in the market level. A view pays for the work each time the board asks."
     ]

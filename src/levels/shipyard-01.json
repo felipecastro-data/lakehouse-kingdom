@@ -52,6 +52,11 @@
       "clue": {"title":"The night job","text":"I run the notebooks of the folder \"production\" every night at one. I take what I find there."}
     }
   ],
+  "wagons": {
+    "ada": {"goods": "lumber", "name": "Work by Ada", "sign": "A and a number"},
+    "bo": {"goods": "stone", "name": "Work by Bo", "sign": "B and a number"},
+    "night": {"goods": "scrolls", "name": "The code of the night job", "sign": "P1"}
+  },
   "controls": [
     {
       "id": "folder",
@@ -95,7 +100,7 @@
         {
           "time": "10:00",
           "name": "Bo switches to the branch \"crates\"",
-          "route": ["bo","git"],
+          "route": ["bo","git"], "wagon": "bo",
           "rows": "B1",
           "outcomes": [
             {
@@ -110,7 +115,7 @@
         {
           "time": "15:00",
           "name": "Ada saves her half-finished work",
-          "route": ["ada","git"],
+          "route": ["ada","git"], "wagon": "ada",
           "rows": "A1",
           "outcomes": [
             {
@@ -125,7 +130,7 @@
         {
           "time": "01:00",
           "name": "The night job runs",
-          "route": ["git","prod"],
+          "route": ["git","prod"], "wagon": "night",
           "rows": "P1",
           "outcomes": [
             {
@@ -145,7 +150,7 @@
         {
           "time": "11:00",
           "name": "Ada is done. There is a typo in the column name",
-          "route": ["ada","git"],
+          "route": ["ada","git"], "wagon": "ada",
           "rows": "A2",
           "outcomes": [
             {
@@ -160,7 +165,7 @@
         {
           "time": "16:00",
           "name": "The change is merged, and Bo goes on holiday",
-          "route": ["git","prod"],
+          "route": ["git","prod"], "wagon": "ada",
           "rows": "A3",
           "outcomes": [
             {

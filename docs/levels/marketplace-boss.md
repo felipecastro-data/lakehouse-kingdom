@@ -127,7 +127,7 @@ The game then shows Ashford with 2 crates instead of 3, and Brim with 1 instead 
 
 **Hints**
 
-1. At each plot, ask what one crystal is: a line from a mine, an order or a crate?
+1. At each plot, ask what one wagon is: a line from a mine, an order or a crate?
 2. Which station changes that? Everything that works on whole orders has to come before it.
 3. Stack by name, convert the price, keep one row per order, and drop unpriced orders. After a left join, open the lists with `explode_outer` and count distinct orders. A busy board needs a stored result that is refreshed.
 
@@ -183,7 +183,7 @@ The brief says "all of the above", but this design leaves out level 5. Partition
 
 ## Does it fit the Builder engine?
 
-Mostly. Unions, joins, conversions, repeats, lists, summaries, crystals, stars and saved progress work as they are. What was added:
+Mostly. Unions, joins, conversions, repeats, lists, summaries, wagons, stars and saved progress work as they are. What was added:
 
 - **Rules:** `src/medallion.ts`, without Phaser. It runs the silver gate, finds the reason behind each wrong order, and writes the code in Python and SQL.
 - **A longer road.** Up to 5 plots have three tiles between them. With 6 or 7 there are two.

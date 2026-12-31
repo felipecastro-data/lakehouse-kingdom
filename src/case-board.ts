@@ -12,8 +12,8 @@ import {
   routeTiles,
   runDay,
 } from './case';
-import { type Art, element, h, keepFocus, placeLabels, plainTable } from './page';
-import type { Crystal, Look } from './playback';
+import { type Art, drawLegend, element, h, keepFocus, placeLabels, plainTable } from './page';
+import type { Wagon, Look } from './playback';
 import type { Stars } from './progress';
 import { play } from './sound';
 
@@ -143,17 +143,18 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
     drawPage();
   }
 
-  /** The crystals on their way in the event that is happening, and in piles where the earlier events left them. */
-  function crystals(): (Crystal & { look: Look })[] {
+  /** The wagons on their way in the event that is happening, and in piles where the earlier events left them. */
+  function wagons(): (Wagon & { look: Look })[] {
     const piles = new Map<number, number>();
     const placeOf = (id: string) => level.places.findIndex((place) => place.id === id);
-    return steps.slice(0, Math.ceil(moment)).flatMap(({ event, crystals }, i) => {
+    return steps.slice(0, Math.ceil(moment)).flatMap(({ event, wagons }, i) => {
       const last = event.route.length - 1;
       const part = Math.min(1, moment - i);
-      return crystals.map(({ row, look, end }, order): Crystal & { look: Look } => {
-        const gap = Math.min(0.12, 0.5 / crystals.length);
-        // The last crystal leaves later, and all of them arrive before the event is over.
-        const way = part === 1 ? 1 : Math.min(1, Math.max(0, (part * 1.15 - order * gap) / (1 - (crystals.length - 1) * gap)));
+      return wagons.map(({ row, look, end }, order): Wagon & { look: Look } => {
+        // Far enough apart for a horse in front of every wagon.
+        const gap = 0.3 / (1 + 0.3 * (wagons.length - 1));
+        // The last wagon leaves later, and all of them arrive before the event is over.
+        const way = part === 1 ? 1 : Math.min(1, Math.max(0, (part * 1.15 - order * gap) / (1 - (wagons.length - 1) * gap)));
         const at = way * end;
         const source = placeOf(event.route[end]);
         if (at >= end) {
@@ -165,7 +166,7 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
         const { stops } = routes[road];
         const from = Math.floor(at);
         const distance = stops[from] + (at - from) * (stops[from + 1] - stops[from]);
-        return { row, look: at < Math.max(0.5, last - 1) ? 'whole' : look, road, distance, state: 'moving', lane: 0, pile: 0 };
+        return { row, look: at < Math.max(0.5, last - 1) ? 'whole' : look, road, distance, state: 'moving', lane: 0, pile: 0, size: 1.3 };
       });
     });
   }
@@ -173,7 +174,7 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
   // --- Drawing ---
 
   function drawMoment(): void {
-    scene.setCrystals(crystals(), playing);
+    scene.setWagons(wagons(), playing);
     const slider = document.querySelector<HTMLInputElement>('#slider');
     if (slider && slider.valueAsNumber !== moment) slider.value = String(moment);
     const step = Math.ceil(moment) + Math.floor(moment);
@@ -194,6 +195,7 @@ export function createCaseBoard(scene: BoardScene, host: Host): CaseBoard {
       drawBanner();
       drawMoment();
       drawCode();
+      drawLegend([...new Set(level.days[day].events.flatMap(({ wagon }) => wagon ?? []))].map((key) => level.wagons[key]), 'high');
     });
   }
 

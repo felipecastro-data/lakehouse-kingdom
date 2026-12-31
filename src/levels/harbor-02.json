@@ -54,6 +54,9 @@
     },
     {"id":"table","name":"Orders table","art":"store","at":"SE"}
   ],
+  "wagons": {
+    "order": {"goods": "crates", "name": "One order, a row of the table", "sign": "the order number, or the first word of a line that is no order"}
+  },
   "controls": [
     {
       "id": "command",
@@ -111,7 +114,7 @@
         {
           "time": "07:00",
           "name": "The clerk loads two files",
-          "route": ["pier","clerk","table"],
+          "route": ["pier","clerk","table"], "wagon": "order",
           "rows": "1 2 3",
           "outcomes": [
             {
@@ -132,7 +135,7 @@
         {
           "time": "07:20",
           "name": "The clerk forgets it, and runs the command again",
-          "route": ["clerk","table"],
+          "route": ["clerk","table"], "wagon": "order",
           "outcomes": [
             {
               "when": {"command":"insert"},
@@ -157,7 +160,7 @@
         {
           "time": "07:00",
           "name": "The files have a new column, moisture",
-          "route": ["pier","clerk","table"],
+          "route": ["pier","clerk","table"], "wagon": "order",
           "rows": "4 5 6",
           "outcomes": [
             {
@@ -172,7 +175,7 @@
         {
           "time": "12:00",
           "name": "The captain corrects the price of order 5",
-          "route": ["ship","pier","clerk","table"],
+          "route": ["ship","pier","clerk","table"], "wagon": "order",
           "rows": "5",
           "outcomes": [
             {

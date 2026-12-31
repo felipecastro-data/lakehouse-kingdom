@@ -49,6 +49,10 @@
     },
     {"id":"hall","name":"Royal hall","art":"castle","at":"SE"}
   ],
+  "wagons": {
+    "customer": {"goods": "scrolls", "name": "One customer of the guild", "sign": "C and a number"},
+    "order": {"goods": "crates", "name": "One change to an order", "sign": "the order number"}
+  },
   "controls": [
     {
       "id": "crm",
@@ -92,7 +96,7 @@
         {
           "time": "08:00",
           "name": "New customers arrive",
-          "route": ["crm","gate","tables"],
+          "route": ["crm","gate","tables"], "wagon": "customer",
           "rows": "C1 C2",
           "outcomes": [
             {
@@ -107,7 +111,7 @@
         {
           "time": "10:00",
           "name": "Order 7 is changed, and order 8 is deleted",
-          "route": ["db","gate","tables"],
+          "route": ["db","gate","tables"], "wagon": "order",
           "rows": "7 8",
           "outcomes": [
             {
@@ -128,7 +132,7 @@
         {
           "time": "08:00",
           "name": "The service changes its API",
-          "route": ["crm","gate","tables"],
+          "route": ["crm","gate","tables"], "wagon": "customer",
           "rows": "C3 C4",
           "outcomes": [
             {
@@ -143,7 +147,7 @@
         {
           "time": "13:00",
           "name": "The database empties its change log",
-          "route": ["db","gate","tables"],
+          "route": ["db","gate","tables"], "wagon": "order",
           "rows": "9 10",
           "outcomes": [
             {
@@ -164,7 +168,7 @@
         {
           "time": "17:00",
           "name": "The historian asks where C1 lived in March",
-          "route": ["tables","hall"],
+          "route": ["tables","hall"], "wagon": "customer",
           "rows": "C1",
           "outcomes": [
             {

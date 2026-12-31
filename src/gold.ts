@@ -158,12 +158,12 @@ function emptyCounter(): Counter {
   return { rows: [], wrong: new Set(), missing: [], needed: new Map() };
 }
 
-function toRow({ table, noun, nameColumn, columns }: Input, values: Value[]): Row {
+function toRow({ table, noun, nameColumn, columns, goods }: Input, values: Value[]): Row {
   const label = String(values[columns.findIndex(({ name }) => name === nameColumn)]);
-  return { id: `${table} ${label}`, name: `${noun} ${label}`, tag: tagOf(label), values: Object.fromEntries(columns.map(({ name }, i) => [name, values[i]])) };
+  return { id: `${table} ${label}`, name: `${noun} ${label}`, tag: tagOf(label), goods, values: Object.fromEntries(columns.map(({ name }, i) => [name, values[i]])) };
 }
 
-/** Short enough for a crystal: a whole number, or a first letter. */
+/** Short enough for the sign of a wagon: a whole number, or a first letter. */
 function tagOf(label: string): string {
   return Number(label) ? label : label[0];
 }
@@ -174,11 +174,12 @@ function answer({ from, select, where, sum, join }: Gold, plot: number, tables: 
   const rows = tables.get(from)!.filter(({ values }) => !where || values[where.column] === where.value);
   const others = join && tables.get(join.table)!;
   const joined = rows.map(({ name, values }) => ({ name, values: { ...others?.find((other) => other.values[join!.on] === values[join!.on])?.values, ...values } as Row['values'] }));
-  if (!sum) return joined.map(({ name, values }) => ({ id: `${plot} ${values[key]}`, name, tag: tagOf(String(values[key])), values: Object.fromEntries(select.map((column) => [column, values[column]])) }));
+  if (!sum) return joined.map(({ name, values }) => ({ id: `${plot} ${values[key]}`, name, tag: tagOf(String(values[key])), goods: 'gold', values: Object.fromEntries(select.map((column) => [column, values[column]])) }));
   return [...Map.groupBy(joined, ({ values }) => values[key])].map(([group, members]) => ({
     id: `${plot} ${group}`,
     name: String(group),
     tag: tagOf(String(group)),
+    goods: 'gold',
     values: { [key]: group, [sum]: members.reduce((total, { values }) => total + (values[sum] as number), 0) },
   }));
 }

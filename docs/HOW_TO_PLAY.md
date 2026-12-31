@@ -8,7 +8,7 @@ You look after the data work of a medieval kingdom. The island has seven regions
 
 Open https://felipecastro-data.github.io/lakehouse-kingdom/ in a desktop browser. You start on the map of the island. **How to play** opens the short version of this page, and **Watch the tutorial** shows a level of each kind being played, in 2 minutes.
 
-1. Click **Start with Town Keep 1**. Or click a region, and then a building on its path. Every level is open, and a floating crystal marks the next one.
+1. Click **Start with Town Keep 1**. Or click a region, and then a building on its path. Every level is open, and a golden arrow points at the next one.
 2. Read the short story, and press **To the board**.
 
 ## Choosing (every region except the Marketplace)
@@ -23,11 +23,24 @@ Open https://felipecastro-data.github.io/lakehouse-kingdom/ in a desktop browser
 
 1. **Read** what silver or gold needs, at the top right.
 2. **Build.** Click a station to put it on the next free plot, or drag it there. Drag one building onto another to swap them. Point at one and press × to remove it.
-3. **Press Run.** Each crystal is one row of data. Click a crystal to follow its row.
+3. **Press Run.** Each wagon is one row of data. Click a wagon to follow its row.
 4. **Press "Go to problem"** when something was refused, and look at the station where it happened.
 5. **Run tomorrow's shipment** with the same pipeline.
 
 Some levels here have other controls, such as a desk with Spark settings or a counter for each customer. Their instructions explain them.
+
+## The wagons
+
+Horses pull the data from one building to the next. The legend on the board, **What the wagons carry**, says what each load stands for and what the sign above the wagon means. Click its title to fold it away, or to open it: on a small board it starts folded.
+
+| Mark on the sign | Means |
+|---|---|
+| None | It is fine so far |
+| ! | Something in it is empty or damaged |
+| ? | A value is wrong, or it should not be there |
+| ✕ | It was lost or refused on the way |
+
+The farmers and their animals only live there. They have no part in the data.
 
 ## Stars
 

@@ -58,6 +58,11 @@
       "clue": {"title":"Task 5: archive","text":"I copy bronze to the archive. It takes four hours, and nobody waits for it."}
     }
   ],
+  "wagons": {
+    "table": {"goods": "ore", "name": "One table on its way", "sign": "its number"},
+    "dashboard": {"goods": "gold", "name": "The numbers on the king's dashboard", "sign": "K1"},
+    "copy": {"goods": "crates", "name": "The archive copy", "sign": "A1"}
+  },
   "controls": [
     {
       "id": "refine",
@@ -114,7 +119,7 @@
         {
           "time": "01:00",
           "name": "The files are loaded",
-          "route": ["ingest","refine"],
+          "route": ["ingest","refine"], "wagon": "table",
           "rows": "1 2 3",
           "outcomes": [
             {
@@ -129,7 +134,7 @@
         {
           "time": "02:30",
           "name": "The totals are added up",
-          "route": ["refine","totals"],
+          "route": ["refine","totals"], "wagon": "table",
           "rows": "1 2 3",
           "outcomes": [
             {
@@ -156,7 +161,7 @@
         {
           "time": "06:00",
           "name": "The king looks at the dashboard",
-          "route": ["totals","king"],
+          "route": ["totals","king"], "wagon": "dashboard",
           "rows": "K1",
           "outcomes": [
             {
@@ -176,7 +181,7 @@
         {
           "time": "01:00",
           "name": "The archive copy takes seven hours",
-          "route": ["ingest","archive"],
+          "route": ["ingest","archive"], "wagon": "copy",
           "rows": "A1",
           "outcomes": [
             {"when":{"archive":"load"},"text":"It runs beside the other tasks, and nobody waits for it."},
@@ -186,7 +191,7 @@
         {
           "time": "02:30",
           "name": "A fourth table is added to refine",
-          "route": ["ingest","refine","totals"],
+          "route": ["ingest","refine","totals"], "wagon": "table",
           "rows": "4 5",
           "outcomes": [
             {

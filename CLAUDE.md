@@ -16,7 +16,7 @@ Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before star
 
 - If the player can win without understanding the concept, redesign or drop the level.
 - Before building a level, state its learning goal and how a player could win without understanding it. Fix that first.
-- In the Marketplace, one crystal is one row of data. Level 5 is the approved exception: there it is a block of 8 GB. In a case it can also stand for a file, a person or a version. Failure must show which rows were lost, duplicated or broken, and at which station.
+- In the Marketplace, one wagon is one row of data. Level 5 is the approved exception: there it is a block of 8 GB. In a case it can also stand for a file, a person or a version. Failure must show which rows were lost, duplicated or broken, and at which station.
 - After a correct run, the same pipeline must also survive a second batch of data ("tomorrow's shipment").
 - Every level must pass the level checker: a test that tries every possible build and lists the ones that win.
 - Verify Databricks behaviour in the official docs, not from memory. If the exam guide and the docs disagree, say so.
@@ -34,6 +34,7 @@ Full spec: [GAME_BRIEF.md](GAME_BRIEF.md). Read the relevant section before star
 ## Assets and naming
 
 - New levels start with placeholder shapes or Level 1's art. Use one art source (brief, section 7), rendered to 2D with Blender.
+- The wagons, people, animals and icon come from `blender -b -P art/render.py -- - life icon`, which needs no pack.
 - Record every asset's source and license in `CREDITS.md`.
 - Never put reference images in the repository.
 - No Databricks name in the game's title, and no Databricks logo.

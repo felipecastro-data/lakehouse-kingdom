@@ -13,7 +13,7 @@ Roads can meet at a **gate**, and a gate has settings instead of a place. The pl
 - **Join gate:** type (inner, left, right, full, cross), which table is on the left, and the key columns. Cross has no key.
 - **Union gate:** `union` or `unionByName`.
 
-When a gate makes two crystals from one, the copies split in view and carry the same order number.
+When a gate makes two wagons from one, the copies split in view and carry the same order number.
 
 ## Round 1: repair (teaches the join gate)
 
@@ -143,7 +143,7 @@ A left join keeps every row of the left table and fills the gaps with NULL. A ke
 - More than one input table, and a road layout where roads meet. The biggest new piece of this level.
 - Gates with settings. The level checker must try the settings as well as the station orders.
 - New operations: join, union, distinct.
-- A crystal identity that is not the row's id, because one order can now be two crystals, or a row with no order.
+- A wagon identity that is not the row's id, because one order can now be two wagons, or a row with no order.
 - New issue types: "arrived more than once" and "a row with no order".
 - Shipments that bring every input table, customers included.
 

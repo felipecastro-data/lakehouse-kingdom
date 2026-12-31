@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { checkRound } from './checker';
 import { MARKETPLACE_07 as level } from './levels';
-import { crystalsAt, lastMoment } from './playback';
+import { wagonsAt, lastMoment } from './playback';
 import { ruleOf, sqlOf } from './quality';
 import { type Build, choose, costOf, run, stationById, toCode } from './simulation';
 
@@ -71,7 +71,7 @@ it('answers the prediction: the rest of the opened cart enters silver', () => {
 it('brings no row to the store when the update stops, and keeps quarantined rows in sight', () => {
   const states = (rules: Build, day: number) => {
     const recorded = run(level, build, rules, build.shipments[day]);
-    return Object.fromEntries(crystalsAt(recorded, lastMoment(recorded), 5).map(({ row, state, distance }) => [row.id, `${state} ${Math.round(distance)}`]));
+    return Object.fromEntries(wagonsAt(recorded, lastMoment(recorded), 5).map(({ row, state, distance }) => [row.id, `${state} ${Math.round(distance)}`]));
   };
   const stopped = states(WINNER, 2);
   expect(stopped['702']).toBe('error 4');

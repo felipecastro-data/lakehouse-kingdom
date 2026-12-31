@@ -66,6 +66,12 @@
       }
     }
   ],
+  "wagons": {
+    "repair": {"goods": "lumber", "name": "One repair of the job", "sign": "C1"},
+    "task": {"goods": "ore", "name": "One task of the repaired run", "sign": "T and a number"},
+    "run": {"goods": "stone", "name": "One run of the job", "sign": "its minutes, or H for one that hangs"},
+    "next": {"goods": "crates", "name": "The next run", "sign": "F1"}
+  },
   "controls": [
     {
       "id": "task",
@@ -118,7 +124,7 @@
         {
           "time": "08:00",
           "name": "Someone goes to repair the job",
-          "route": ["graph","clean"],
+          "route": ["graph","clean"], "wagon": "repair",
           "rows": "C1",
           "outcomes": [
             {
@@ -139,7 +145,7 @@
         {
           "time": "08:20",
           "name": "The rest of the night is made up for",
-          "route": ["graph","totals","wall"],
+          "route": ["graph","totals","wall"], "wagon": "task",
           "rows": "T1 T2",
           "outcomes": [
             {
@@ -159,7 +165,7 @@
         {
           "time": "Wed",
           "name": "Harvest: a run takes 170 minutes",
-          "route": ["graph","wall"],
+          "route": ["graph","wall"], "wagon": "run",
           "rows": "170",
           "outcomes": [
             {
@@ -186,7 +192,7 @@
         {
           "time": "Thu",
           "name": "A run hangs at its first task",
-          "route": ["graph","wall"],
+          "route": ["graph","wall"], "wagon": "run",
           "rows": "H1",
           "outcomes": [
             {
@@ -207,7 +213,7 @@
         {
           "time": "Fri",
           "name": "The next run is due while the last one still writes",
-          "route": ["graph","wall"],
+          "route": ["graph","wall"], "wagon": "next",
           "rows": "F1",
           "outcomes": [
             {

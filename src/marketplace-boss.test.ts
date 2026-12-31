@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { checkRound } from './checker';
 import { MARKETPLACE_BOSS as level } from './levels';
-import { crystalsAt, lastMoment } from './playback';
+import { wagonsAt, lastMoment } from './playback';
 import { type Build, type Shipment, type Value, costOf, isFixed, run, toCode, trace } from './simulation';
 
 const [round] = level.rounds;
@@ -141,7 +141,7 @@ it('shows gold as a table that stopped at the first day', () => {
   const build = WINNER.with(6, 'gold:distinct,ore,table');
   expect(goldOf(build, tomorrow)).toEqual(goldOf(WINNER, today));
   const recorded = run(level, round, build, tomorrow);
-  const atStore = crystalsAt(recorded, lastMoment(recorded), 8).filter(({ distance }) => distance > 7);
+  const atStore = wagonsAt(recorded, lastMoment(recorded), 8).filter(({ distance }) => distance > 7);
   expect(atStore.map(({ state }) => state)).toEqual(['refused', 'refused', 'refused']);
 });
 

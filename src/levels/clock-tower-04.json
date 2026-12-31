@@ -61,6 +61,11 @@
       }
     }
   ],
+  "wagons": {
+    "flour": {"goods": "sacks", "name": "One run of the baker's plan", "sign": "B and a number"},
+    "weather": {"goods": "barrels", "name": "One reading of the weather", "sign": "W and a number"},
+    "file": {"goods": "crates", "name": "One file from the partner", "sign": "P and a number"}
+  },
   "controls": [
     {
       "id": "bank",
@@ -114,7 +119,7 @@
         {
           "time": "03:00",
           "name": "The mill writes silver.flour",
-          "route": ["mill","baker"],
+          "route": ["mill","baker"], "wagon": "flour",
           "rows": "B1",
           "outcomes": [
             {
@@ -129,7 +134,7 @@
         {
           "time": "11:20",
           "name": "A reading comes in from the weather tower",
-          "route": ["sky","baker"],
+          "route": ["sky","baker"], "wagon": "weather",
           "rows": "W1 W2",
           "outcomes": [
             {
@@ -168,7 +173,7 @@
         {
           "time": "06:10",
           "name": "The mill is late with silver.flour",
-          "route": ["mill","baker"],
+          "route": ["mill","baker"], "wagon": "flour",
           "rows": "B2",
           "outcomes": [
             {
@@ -189,7 +194,7 @@
         {
           "time": "09:15",
           "name": "The partner's file lands",
-          "route": ["post","baker"],
+          "route": ["post","baker"], "wagon": "file",
           "rows": "P1",
           "outcomes": [
             {
@@ -204,7 +209,7 @@
         {
           "time": "12:00",
           "name": "The bakery is swamped, and the plan takes 20 minutes",
-          "route": ["baker"],
+          "route": ["baker"], "wagon": "flour",
           "outcomes": [
             {
               "when": {"runs":"ten"},

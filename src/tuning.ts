@@ -1,6 +1,6 @@
 // The time model of a tuned run: how long each stage takes with the chosen settings, and what slows it down.
 // The minutes are invented. What the settings do is Spark's behaviour with Adaptive Query Execution off.
-import type { Issue, Outcome, Row, Run, Step } from './simulation';
+import type { Goods, Issue, Outcome, Row, Run, Step } from './simulation';
 
 /** The settings on the foreman's desk. */
 export interface Tuning {
@@ -49,7 +49,7 @@ const MAX_BROADCAST_GB = 8;
 const MEMORY_FRACTION = 0.6;
 /** A file is read in parts of this size. */
 const READ_GB = 0.125;
-/** One crystal on the board. */
+/** One wagon on the board. */
 const BLOCK_GB = 8;
 
 // Invented, so the game can be played with a clock.
@@ -100,10 +100,10 @@ export function minutesOf(stages: Stage[]): number {
 /** The run in the form that the board plays back. The rows are always right, so only time and memory can go wrong. */
 export function tunedRun(tuning: Tuning, load: Load, stations: Step['station'][]): Run {
   const { ordersGb, customersGb } = load;
-  const block = (id: string, tag: string): Row => ({ id, name: `Block ${tag}`, tag, values: {} });
-  const orders = Array.from({ length: Math.ceil(ordersGb / BLOCK_GB) }, (_, i) => block(`block ${i + 1}`, String(i + 1)));
+  const block = (id: string, tag: string, goods: Goods): Row => ({ id, name: `Block ${tag}`, tag, goods, values: {} });
+  const orders = Array.from({ length: Math.ceil(ordersGb / BLOCK_GB) }, (_, i) => block(`block ${i + 1}`, String(i + 1), 'ore'));
   const inputs: Run['inputs'] = [{ rows: orders, types: {} }];
-  const customers = block('customers', 'C');
+  const customers = block('customers', 'C', 'scrolls');
   if (customersGb !== undefined) inputs.push({ rows: [customers], types: {}, gate: stations.length - 1 });
 
   const stages = stagesOf(tuning, load);

@@ -1,8 +1,9 @@
 // The parts of the page that every screen uses: making elements, pictures from the sprite sheet, and labels on the board.
+import { type Art, type LifeArt, SHEETS } from './art';
 import type { BoardScene } from './BoardScene';
-import sprites from './assets/sprites.json';
+import type { Goods } from './simulation';
 
-export type Art = keyof typeof sprites.frames;
+export type { Art };
 
 /** The part of the board image that the path shows, in world units. `x` and `y` are where tile (0, 0) is in it. */
 export const PATH_VIEW = { width: 1320, height: 850, x: 660, y: 160 };
@@ -14,22 +15,61 @@ export function inPath(units: number): string {
   return `${((units / PATH_VIEW.width) * 100).toFixed(3)}cqi`;
 }
 
-/** One picture from the sheet of sprites, standing where its parent says. */
-export function drawArt(art: Art): HTMLElement {
-  const { frame, spriteSourceSize, sourceSize, density, anchor } = sprites.frames[art];
-  const sheet = sprites.meta.size;
-  return h('i', {
-    class: `art ${art}`,
-    style: [
-      `width: ${inPath(frame.w / density)}`,
-      `aspect-ratio: ${frame.w} / ${frame.h}`,
-      `margin-left: ${inPath((spriteSourceSize.x - anchor.x * sourceSize.w) / density)}`,
-      `margin-top: ${inPath((spriteSourceSize.y - anchor.y * sourceSize.h) / density)}`,
-      `background-size: ${(sheet.w / frame.w) * 100}% auto`,
-      `background-position: ${(frame.x / (sheet.w - frame.w)) * 100}% ${(frame.y / (sheet.h - frame.h)) * 100}%`,
-    ].join('; '),
-  });
+/** One picture from a sheet, standing where its parent says. */
+export function drawArt(art: Art | LifeArt, length = inPath): HTMLElement {
+  return h('i', { class: 'art', style: artStyle(art, length) });
 }
+
+export function artStyle(art: Art | LifeArt, length = inPath): string {
+  const { data, url } = art in SHEETS.life.data.frames ? SHEETS.life : SHEETS.sprites;
+  const { frame, spriteSourceSize, sourceSize, density, anchor } = (data.frames as typeof SHEETS.sprites.data.frames)[art as Art];
+  const sheet = data.meta.size;
+  return [
+    `background-image: url("${url}")`,
+    `width: ${length(frame.w / density)}`,
+    `aspect-ratio: ${frame.w} / ${frame.h}`,
+    `margin-left: ${length((spriteSourceSize.x - anchor.x * sourceSize.w) / density)}`,
+    `margin-top: ${length((spriteSourceSize.y - anchor.y * sourceSize.h) / density)}`,
+    `background-size: ${(sheet.w / frame.w) * 100}% auto`,
+    `background-position: ${(frame.x / (sheet.w - frame.w)) * 100}% ${(frame.y / (sheet.h - frame.h)) * 100}%`,
+  ].join('; ');
+}
+
+/** What one kind of wagon on the board carries, what it stands for, and what its sign says. */
+export interface Kind {
+  goods: Goods;
+  name: string;
+  sign: string;
+}
+
+/** Pages this narrow, and boards this low, need the room more than the legend does. */
+const NARROW = 1150;
+const LOW = 440;
+let wantsLegend = innerWidth >= NARROW;
+
+/** Explains the wagons on the board, and the marks on their signs. The player can fold it away. */
+export function drawLegend(kinds: Kind[], shape: 'low' | 'high'): void {
+  const legend = element('legend') as HTMLDetailsElement;
+  legend.hidden = !kinds.length;
+  legend.className = shape;
+  legend.open = wantsLegend && (shape === 'high' || element('board').clientHeight >= LOW);
+  legend.replaceChildren(
+    h('summary', { 'data-key': 'legend', onclick: () => { wantsLegend = !legend.open; } }, 'What the wagons carry'),
+    h(
+      'div',
+      { class: 'content' },
+      h('ul', { class: 'goods' }, ...kinds.map(({ goods, name, sign }) => h('li', {}, h('span', { class: 'load' }, drawArt(goods, (units) => `${units}px`)), h('div', {}, h('strong', {}, name), h('small', {}, `Sign: ${sign}`))))),
+      h('ul', { class: 'marks' }, ...MARKS.map(([look, mark, text]) => h('li', {}, h('i', { class: `mark ${look}` }, mark), text))),
+    ),
+  );
+}
+
+/** The marks on a sign, as makeSigns in BoardScene.ts draws them. */
+const MARKS = [
+  ['broken', '!', 'damaged'],
+  ['wrong', '?', 'wrong'],
+  ['lost', '✕', 'lost or refused'],
+];
 
 /** For the middle of a sentence. */
 export function lower(name: string): string {

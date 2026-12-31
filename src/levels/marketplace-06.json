@@ -147,7 +147,7 @@
           "name": "silver.orders",
           "noun": "Order",
           "nameColumn": "order_id",
-          "art": "mine",
+          "art": "mine", "goods": "ore",
           "columns": [{"name": "order_id", "type": "INT"}, {"name": "month", "type": "STRING"}, {"name": "ore", "type": "STRING"}, {"name": "crates", "type": "INT"}]
         }
       ],
@@ -188,7 +188,7 @@
           "name": "silver.orders",
           "noun": "Order",
           "nameColumn": "order_id",
-          "art": "mine",
+          "art": "mine", "goods": "ore",
           "columns": [{"name": "order_id", "type": "INT"}, {"name": "month", "type": "STRING"}, {"name": "ore", "type": "STRING"}, {"name": "crates", "type": "INT"}]
         },
         {
@@ -197,7 +197,7 @@
           "name": "silver.deliveries",
           "noun": "Delivery",
           "nameColumn": "delivery_id",
-          "art": "mine_south",
+          "art": "mine_south", "goods": "crates",
           "columns": [{"name": "delivery_id", "type": "INT"}, {"name": "customer", "type": "STRING"}]
         },
         {
@@ -206,7 +206,7 @@
           "name": "Scroll files",
           "noun": "Scroll",
           "nameColumn": "scroll",
-          "art": "town",
+          "art": "town", "goods": "scrolls",
           "path": "/Volumes/kingdom/landing/scrolls",
           "columns": [{"name": "scroll", "type": "STRING"}, {"name": "crates", "type": "INT"}]
         },
@@ -216,7 +216,7 @@
           "name": "silver.customers",
           "noun": "Customer",
           "nameColumn": "customer",
-          "art": "town",
+          "art": "town", "goods": "sacks",
           "columns": [{"name": "customer", "type": "STRING"}, {"name": "town", "type": "STRING"}]
         }
       ],
@@ -282,7 +282,7 @@
     "learn": "Choose between a view, a materialized view, a streaming table and a table by what the reader needs.",
     "tips": [
       "There is no pipeline to build. Each customer has a counter, the query is given, and you choose the object behind it.",
-      "A view stores only the query. It runs again for every question, so crystals come from silver each time.",
+      "A view stores only the query. It runs again for every question, so wagons come from silver each time.",
       "A materialized view stores the result, and works it out again when the bell rings.",
       "A streaming table stores its result too, but at the bell it reads only the rows that are new.",
       "A table is written once, at the opening. Nobody rebuilds it here, although a job could.",

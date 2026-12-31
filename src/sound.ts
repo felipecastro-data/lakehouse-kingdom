@@ -23,7 +23,7 @@ interface Noise {
   volume: number;
 }
 
-/** Notes that sound good in any combination, for crystals that arrive one after another. */
+/** Notes that sound good in any combination, for wagons that arrive one after another. */
 const SCALE = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
 
 const SOUNDS: Record<Sound, (order: number) => (Note | Noise)[]> = {
@@ -41,12 +41,12 @@ const SOUNDS: Record<Sound, (order: number) => (Note | Noise)[]> = {
   refused: () => [{ from: 150, to: 95, length: 0.22, volume: 0.28, shape: 'triangle' }],
   failed: () => [{ noise: 500, length: 0.5, volume: 0.4 }, { from: 130, to: 45, length: 0.6, volume: 0.25, shape: 'sawtooth' }],
   accepted: (order) => [{ from: SCALE[order % SCALE.length], length: 0.45, volume: 0.13 }, { from: SCALE[order % SCALE.length] * 2, length: 0.25, volume: 0.05 }],
-  // These wait for the crystals to land.
+  // These wait for the wagons to land.
   success: () => [523, 659, 784, 1047].map((from, i) => ({ from, at: 0.85 + i * 0.11, length: i === 3 ? 0.9 : 0.3, volume: 0.16, shape: 'triangle' as const })),
   problem: () => [311, 233].map((from, i) => ({ from, at: 0.35 + i * 0.2, length: 0.4, volume: 0.16, shape: 'triangle' as const })),
 };
 
-/** At high speed many crystals change at once. Closer together than this, the same sound only gets louder. */
+/** At high speed many wagons change at once. Closer together than this, the same sound only gets louder. */
 const REPEAT_MS = 45;
 
 /** Where sounds go: straight to the speakers, and a little of them into a stone hall. */
@@ -114,7 +114,7 @@ export function play(sound: Sound, order = 0): void {
 function openStudio(): Studio {
   if (!studio) {
     const audio = new AudioContext();
-    // Many crystals at once must not get too loud.
+    // Many wagons at once must not get too loud.
     const limiter = new DynamicsCompressorNode(audio, { threshold: -12, ratio: 8, attack: 0.003, release: 0.2 });
     limiter.connect(audio.destination);
     const hall = new ConvolverNode(audio, { buffer: echo(audio) });

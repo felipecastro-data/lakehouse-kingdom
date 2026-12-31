@@ -32,7 +32,13 @@ export function tileToWorld({ col, row }: Tile): Point {
     y: ((col + row) * TILE_H) / 2,
   };
 }
+/** A direction on the board, named after where it leads on the screen. The pictures of everything that moves have these names. */
+export type Heading = 'se' | 'sw' | 'nw' | 'ne';
 
+export function headingOf(from: Tile, to: Tile): Heading {
+  if (Math.abs(to.col - from.col) >= Math.abs(to.row - from.row)) return to.col >= from.col ? 'se' : 'nw';
+  return to.row > from.row ? 'sw' : 'ne';
+}
 
 /**
  * The stops of a level: the mine, its plots and the silver gate.
@@ -65,6 +71,22 @@ export function pointOnRoad(stops: Tile[], distance: number): Point {
   const to = tileToWorld(stops[leg + 1]);
   const part = distance - leg;
   return { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part };
+}
+
+/** Tiles between the two lanes of a road and its middle. */
+const LANE = 0.19;
+
+/** The same for a wagon that keeps to one side. `length` is how many tiles this part of the road has. */
+export function laneOnRoad(stops: Tile[], distance: number, lane: number): Point & { heading: Heading; length: number } {
+  const leg = Math.min(Math.floor(distance), stops.length - 2);
+  const [from, to] = [stops[leg], stops[leg + 1]];
+  const heading = headingOf(from, to);
+  const { x, y } = pointOnRoad(stops, distance);
+  // The sides change where the road turns, so the lanes come together at every stop.
+  const part = distance - leg;
+  const apart = Math.min(1, Math.max(0, Math.min(part, 1 - part) / 0.2));
+  const side = heading === 'se' || heading === 'nw' ? -1 : 1;
+  return { x: x + (side * lane * LANE * apart * TILE_W) / 2, y: y + (lane * LANE * TILE_H) / 2, heading, length: Math.hypot(to.col - from.col, to.row - from.row) };
 }
 
 /** What the player sees. */

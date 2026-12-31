@@ -53,6 +53,11 @@
     },
     {"id":"hall","name":"Harbor hall","art":"market","at":"C"}
   ],
+  "wagons": {
+    "price": {"goods": "gold", "name": "One price of the price list", "sign": "P and a number"},
+    "file": {"goods": "crates", "name": "One order file", "sign": "its number"},
+    "bell": {"goods": "barrels", "name": "One storm warning", "sign": "S and a number"}
+  },
   "controls": [
     {
       "id": "prices",
@@ -121,11 +126,11 @@
     {
       "name": "First day",
       "events": [
-        {"time":"02:00","name":"The price list is loaded","route":["list","hall"],"rows":"P1 P2","outcomes":[{"text":"40 prices reach the hall."}]},
+        {"time":"02:00","name":"The price list is loaded","route":["list","hall"],"wagon":"price","rows":"P1 P2","outcomes":[{"text":"40 prices reach the hall."}]},
         {
           "time": "03:00",
           "name": "The order files are loaded",
-          "route": ["orders","hall"],
+          "route": ["orders","hall"], "wagon": "file",
           "rows": "301 302",
           "outcomes": [
             {
@@ -141,7 +146,7 @@
         {
           "time": "14:03",
           "name": "The storm bell rings",
-          "route": ["bell","hall"],
+          "route": ["bell","hall"], "wagon": "bell",
           "rows": "S1",
           "outcomes": [
             {
@@ -167,7 +172,7 @@
         {
           "time": "02:00",
           "name": "Iron now costs 9 instead of 7",
-          "route": ["list","hall"],
+          "route": ["list","hall"], "wagon": "price",
           "rows": "P1 P2",
           "outcomes": [
             {
@@ -188,7 +193,7 @@
         {
           "time": "03:00",
           "name": "There are 200,000 order files now",
-          "route": ["orders","hall"],
+          "route": ["orders","hall"], "wagon": "file",
           "rows": "901 902",
           "outcomes": [
             {
@@ -203,7 +208,7 @@
         {
           "time": "16:20",
           "name": "The machine is replaced by a new one",
-          "route": ["hall"],
+          "route": ["hall"], "wagon": "file",
           "outcomes": [
             {
               "when": {"mark":"none"},
@@ -215,7 +220,7 @@
               "when": {"mark":"shared"},
               "text": "Two loads fight over one checkpoint.",
               "problem": "Every stream needs a checkpoint of its own. A shared one mixes up what each of them has read.",
-              "rows": "S1! 901!"
+              "rows": "901! 902!"
             },
             {"text":"Each load reads its own checkpoint and continues where it stopped."}
           ]

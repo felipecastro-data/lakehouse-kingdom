@@ -55,6 +55,10 @@
       }
     }
   ],
+  "wagons": {
+    "page": {"goods": "scrolls", "name": "One page of the ledger", "sign": "the page number"},
+    "list": {"goods": "crates", "name": "One list of who may read the ledger", "sign": "one letter for each list, or \"ok\" for one shared list"}
+  },
   "controls": [
     {
       "id": "format",
@@ -101,7 +105,7 @@
         {
           "time": "06:00",
           "name": "Three pages are written while the queen reads",
-          "route": ["mine","ledger","queen"],
+          "route": ["mine","ledger","queen"], "wagon": "page",
           "rows": "1 2 3",
           "outcomes": [
             {"when":{"format":"delta"},"text":"The queen reads the last complete version. The new pages show up together, when the load is done."},
@@ -115,7 +119,7 @@
         {
           "time": "11:00",
           "name": "The auditor asks who may read the ledger",
-          "route": ["ledger","auditor"],
+          "route": ["ledger","auditor"], "wagon": "list",
           "outcomes": [
             {"when":{"guard":"uc"},"rows":"ok","text":"One list for both workspaces, and a log of every read."},
             {
@@ -139,7 +143,7 @@
         {
           "time": "06:00",
           "name": "The writer falls ill halfway through a load",
-          "route": ["mine","ledger"],
+          "route": ["mine","ledger"], "wagon": "page",
           "rows": "7 8 9",
           "outcomes": [
             {
@@ -157,7 +161,7 @@
         {
           "time": "15:00",
           "name": "The auditor finds a bad load from ten days ago",
-          "route": ["auditor","ledger"],
+          "route": ["auditor","ledger"], "wagon": "page",
           "rows": "",
           "outcomes": [
             {"when":{"undo":"copies"},"rows":"1 2 3","text":"The copy from that night is put back."},

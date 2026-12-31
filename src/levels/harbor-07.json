@@ -63,6 +63,10 @@
       }
     }
   ],
+  "wagons": {
+    "letter": {"goods": "scrolls", "name": "One letter from a ship", "sign": "the start of the ship's name, or a number"},
+    "drawing": {"goods": "crates", "name": "One drawing", "sign": "D and a number"}
+  },
   "controls": [
     {
       "id": "type",
@@ -108,7 +112,7 @@
         {
           "time": "08:00",
           "name": "Heron and Gull report",
-          "route": ["ship","desk"],
+          "route": ["ship","desk"], "wagon": "letter",
           "rows": "He Gu",
           "outcomes": [{"when":{"type":"struct"},"text":"Ship and weight fit the struct."},{"text":"Both letters are stored."}]
         },
@@ -129,7 +133,7 @@
         {
           "time": "11:00",
           "name": "A drawing arrives",
-          "route": ["ship","desk","archive"],
+          "route": ["ship","desk","archive"], "wagon": "drawing",
           "rows": "D1",
           "outcomes": [
             {
@@ -149,7 +153,7 @@
         {
           "time": "07:00",
           "name": "A wet letter arrives among a thousand good ones",
-          "route": ["torn","desk"],
+          "route": ["torn","desk"], "wagon": "letter",
           "rows": "Te 901 902",
           "outcomes": [
             {
@@ -170,7 +174,7 @@
         {
           "time": "09:00",
           "name": "How thick was the ice for Gull?",
-          "route": ["desk"],
+          "route": ["desk"], "wagon": "letter",
           "rows": "Gu",
           "outcomes": [
             {

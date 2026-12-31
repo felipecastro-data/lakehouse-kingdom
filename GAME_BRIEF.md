@@ -1,6 +1,6 @@
 # Game brief: Lakehouse Kingdom (working title)
 
-A 2D isometric medieval game that teaches the Databricks Certified Data Engineer Associate exam topics. The player restores a kingdom whose mines, forges and castle run on data crystals. Each region of the island teaches one exam section.
+A 2D isometric medieval game that teaches the Databricks Certified Data Engineer Associate exam topics. The player restores a kingdom whose mines, forges and castle run on data. Each region of the island teaches one exam section.
 
 ## 1. Goals
 
@@ -22,12 +22,12 @@ A 2D isometric medieval game that teaches the Databricks Certified Data Engineer
 | Topic | Decision |
 |---|---|
 | View | 2D isometric |
-| Theme | Medieval, with glowing data crystals and light trails showing data flow |
+| Theme | Medieval, with horse-drawn wagons that carry the data from building to building, and menus of parchment and wood |
 | Inspiration | Age of Empires and Clash of Clans (building, upgrading, resources) |
 | Structure | One island map. Each region has a winding path of short levels with stars, ending in a boss level |
 | Central town | The player's lakehouse. It upgrades through Bronze Age, Silver Age and Gold Age |
 | Building | One drag. Stations snap into place, roads draw themselves, and every level fits on one screen |
-| Data | One crystal is one row of data |
+| Data | One wagon is one row of data. Its load shows which table it comes from, and a legend on the board explains every load |
 | Consistency | Same tiles, characters, top bar, currency and stars everywhere. Only the environment changes per region |
 | First playable region | Marketplace. All other regions are visible but locked |
 
@@ -76,7 +76,7 @@ A third engine, **Siege** (tower defense for data quality), is a later option. I
 ### Easy to play
 - **Building is one drag.** Stations snap into plots and roads draw themselves. The player only connects roads by hand when the connection is the lesson, such as which table goes on the left of a left join.
 - **One screen.** The whole level, its goal and a sample of the expected output are always visible.
-- **One crystal is one row,** with about 10 rows per level. Clicking a crystal or a station shows its data. Damage shows as shape as well as color.
+- **One wagon is one row,** with about 10 rows per level. Clicking a wagon or a station shows its data. Damage shows as shape as well as color.
 - **Full control of the run:** pause, step, change speed, or jump to where it broke. Undo and retry are instant.
 - **The first click is Run.** The first level of each region opens with a ready-made pipeline that is wrong, so the player learns the controls by fixing it.
 - **No dead ends.** No lives or timers. Every level is open, and hints come in steps and only cost the third star.
@@ -92,7 +92,7 @@ A third engine, **Siege** (tower defense for data quality), is a later option. I
   - 1 star: the output is correct, including tomorrow's shipment
   - 2 stars: correct and within the credit budget
   - 3 stars: also predicts correctly, without hints, what one change to the pipeline would do. The game then runs that change to show the answer.
-- Stars upgrade the central town. All levels are open from the start, so that a player can practice any exam section, and a floating crystal marks the next one.
+- Stars upgrade the central town. All levels are open from the start, so that a player can practice any exam section, and a golden arrow points at the next one.
 
 ### Feedback
 - Failure must show what went wrong in the data: which rows were lost, duplicated or broken, and at which station.

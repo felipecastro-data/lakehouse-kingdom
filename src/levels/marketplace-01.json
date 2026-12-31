@@ -21,7 +21,7 @@
       "goals": ["price is a DECIMAL and is never empty", "No valid order is lost"],
       "inputs": [
         {
-          "table": "bronze.ore_orders", "variable": "orders", "name": "Bronze mine", "noun": "Order", "nameColumn": "order_id", "art": "mine",
+          "table": "bronze.ore_orders", "variable": "orders", "name": "Bronze mine", "noun": "Order", "nameColumn": "order_id", "art": "mine", "goods": "ore",
           "columns": [
             { "name": "order_id", "type": "INT" },
             { "name": "ore", "type": "STRING" },
@@ -62,7 +62,7 @@
       "goals": ["price is a DECIMAL and is never empty", "weight_kg is an INT, or empty if not weighed yet", "No valid order is lost, and no price is invented"],
       "inputs": [
         {
-          "table": "bronze.ore_orders", "variable": "orders", "name": "Bronze mine", "noun": "Order", "nameColumn": "order_id", "art": "mine",
+          "table": "bronze.ore_orders", "variable": "orders", "name": "Bronze mine", "noun": "Order", "nameColumn": "order_id", "art": "mine", "goods": "ore",
           "columns": [
             { "name": "order_id", "type": "INT" },
             { "name": "ore", "type": "STRING" },
@@ -138,7 +138,7 @@
     "tips": [
       "Round 1 is already built, and it is wrong. Press Run first to see what silver refuses.",
       "The order of the stations matters. Drag one onto another to swap them.",
-      "Click any crystal to see what each station did to that row."
+      "Click any wagon to see what each station did to that row."
     ]
   },
   "prediction": {

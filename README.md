@@ -33,7 +33,7 @@ Then open http://localhost:5173.
 
 ## How it teaches
 
-**One crystal is one row.** Broken data changes shape as well as color. Click any crystal to follow that row from the mine to the store.
+**One wagon is one row.** Its load shows which table it comes from, and the legend explains the loads. Broken data gets a mark as well as another color. Click any wagon to follow that row from the mine to the store.
 
 ![Following order 202 through the pipeline, up to the station that turned its price into NULL](docs/images/follow-a-row.png)
 
@@ -78,9 +78,10 @@ TypeScript, [Vite](https://vite.dev) and [Phaser](https://phaser.io). It is a st
 | [`src/gold.ts`](src/gold.ts) | Replays a day of new rows, refreshes and questions for views, materialized views, streaming tables and tables |
 | [`src/quality.ts`](src/quality.ts) | Checks rows against data quality rules that count, drop, quarantine or stop |
 | [`src/medallion.ts`](src/medallion.ts) | The boss: a quality rule on the way to gold, and the reasons behind wrong numbers in gold |
-| [`src/playback.ts`](src/playback.ts) | Works out where each crystal is at any moment of a recorded run |
+| [`src/playback.ts`](src/playback.ts) | Works out where each wagon is at any moment of a recorded run |
 | [`src/checker.ts`](src/checker.ts) | Tries every possible pipeline |
 | [`src/BoardScene.ts`](src/BoardScene.ts) | Draws the board with Phaser |
+| [`src/villagers.ts`](src/villagers.ts) | The farmers, cattle and sheep that live on the maps |
 | [`src/progress.ts`](src/progress.ts) | Saves stars in the browser, or in a file |
 | [`src/sound.ts`](src/sound.ts) | Makes every sound in the browser, without audio files |
 | [`art/render.py`](art/render.py) | Renders the 3D models to 2D images with Blender |
@@ -109,7 +110,7 @@ One level for each objective of the August 2026 exam guide. The full plan is in 
 
 ## Credits
 
-The buildings and nature come from the [KayKit Medieval Hexagon Pack](https://kaylousberg.itch.io/kaykit-medieval-hexagon) by Kay Lousberg (CC0). See [CREDITS.md](CREDITS.md).
+The buildings and nature come from the [KayKit Medieval Hexagon Pack](https://kaylousberg.itch.io/kaykit-medieval-hexagon) by Kay Lousberg (CC0). The wagons, people and animals were made for this game. See [CREDITS.md](CREDITS.md).
 
 ## License
 

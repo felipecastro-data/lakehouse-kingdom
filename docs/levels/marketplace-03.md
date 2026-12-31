@@ -112,10 +112,10 @@ Also worth knowing: `drop` and `withColumnRenamed` do nothing, without an error,
 ## What the engine needed
 
 - New operations: rename, split, `array_remove`, `explode`, `explode_outer`, drop column, and a filter that also keeps empty values.
-- A list type for columns, and a way to show a list on a crystal.
-- One crystal becoming several. This shares level 2's new crystal identity.
+- A list type for columns, and a way to show a list on a wagon.
+- One wagon becoming several. This shares level 2's new wagon identity.
 - Columns that appear, disappear or change name during the run, and a silver gate that refuses extra or missing columns.
-- **Errors before any row moves.** Dropping `items` too early, or exploding text, makes Spark refuse the whole pipeline. The station should show the error and no crystal should leave the mine.
+- **Errors before any row moves.** Dropping `items` too early, or exploding text, makes Spark refuse the whole pipeline. The station should show the error and no wagon should leave the mine.
 - A fifth plot. The road formula has room for it on the 10×10 board, but the labels at the edges need checking on screen.
 
 ## Checked in the Databricks docs (29 December 2026)

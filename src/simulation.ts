@@ -9,13 +9,17 @@ export type ColumnType = 'INT' | 'STRING' | 'BIGINT' | 'DECIMAL(10,2)' | 'DOUBLE
 export type Value = string | number | string[] | null;
 export type Types = Record<string, ColumnType>;
 
-/** One crystal. The id stays the same from the mine to the store, and a copy made on the way gets its own. */
+/** What a wagon carries, so that different kinds of data look different. The pictures are made in art/render.py. */
+export type Goods = 'ore' | 'gold' | 'stone' | 'lumber' | 'crates' | 'sacks' | 'barrels' | 'scrolls';
+
+/** One wagon. The id stays the same from the mine to the store, and a copy made on the way gets its own. */
 export interface Row {
   id: string;
   /** For sentences, such as "Order 101". */
   name: string;
-  /** Short enough to write on a crystal. */
+  /** Short enough to write on the sign of a wagon. */
   tag: string;
+  goods: Goods;
   values: Record<string, Value>;
 }
 
@@ -80,6 +84,7 @@ export interface Input {
   columns: { name: string; type: ColumnType }[];
   /** The building it comes from. */
   art: 'mine' | 'mine_south' | 'town';
+  goods: Goods;
   /** The folder it is read from, when it is a set of files and not a table. */
   path?: string;
   /** The plot where its road meets the main one. */
@@ -284,7 +289,7 @@ export function run(level: Level, round: Round, build: Build, shipment: Shipment
 }
 
 /**
- * The way of one crystal back to where it came from: its source, and what each step did to it.
+ * The way of one wagon back to where it came from: its source, and what each step did to it.
  * A group starts at the step that made it, and `parts` are the rows it was made of.
  */
 export function trace(run: Omit<Run, 'issues'>, id: string): { input: number; source: Row; parts?: Row[]; visits: { step: number; outcome: Outcome }[] } {
@@ -311,7 +316,7 @@ function typesOf(columns: { name: string; type: ColumnType }[]): Types {
   return Object.fromEntries(columns.map(({ name, type }) => [name, type]));
 }
 
-function toRows({ noun, nameColumn, columns }: Input, rows: Value[][], input: number): Row[] {
+function toRows({ noun, nameColumn, columns, goods }: Input, rows: Value[][], input: number): Row[] {
   const seen: string[] = [];
   return rows.map((row) => {
     const values = Object.fromEntries(columns.map(({ name }, i) => [name, row[i]]));
@@ -323,6 +328,7 @@ function toRows({ noun, nameColumn, columns }: Input, rows: Value[][], input: nu
       id: `${label}${repeats ? `#${repeats + 1}` : ''}${input ? `@${input}` : ''}`,
       name: `${noun} ${label}${repeats ? ' (again)' : ''}`,
       tag: typeof values[nameColumn] === 'number' ? label : label[0],
+      goods,
       values,
     };
   });
@@ -351,7 +357,7 @@ function work(station: Station, plot: number, rows: Row[], types: Types): Step {
         ...Object.entries(op.aggs).map(([name, expression]) => [name, aggregate(expression, members)]),
       ]);
       const name = keys.map((key, i) => key ?? `no ${op.by[i]}`).join(', ');
-      const group = { id: `group ${name}`, name, tag: keys.map((key) => (key === null ? '?' : String(key)[0])).join(''), values };
+      const group = { id: `group ${name}`, name, tag: keys.map((key) => (key === null ? '–' : String(key)[0])).join(''), goods: 'gold' as const, values };
       for (const member of members) outcomes.get(member)!.after = group;
     }
     return { plot, station, outcomes: [...outcomes.values()], types: typesAfter(op, types) };

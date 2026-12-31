@@ -62,6 +62,12 @@
       "clue": {"title":"The auditors","text":"We test with a new analyst, a new table, a dropped table and a very curious reader."}
     }
   ],
+  "wagons": {
+    "bank": {"goods": "gold", "name": "One part of the bank's file", "sign": "B and a number"},
+    "question": {"goods": "scrolls", "name": "One try to read a table", "sign": "H or A, and a number"},
+    "pay": {"goods": "sacks", "name": "One payment of the pay job", "sign": "P and a number"},
+    "table": {"goods": "crates", "name": "One table", "sign": "N for new, D for dropped"}
+  },
   "controls": [
     {
       "id": "books",
@@ -133,7 +139,7 @@
         {
           "time": "09:00",
           "name": "The bank drops its evening file",
-          "route": ["bank","books"],
+          "route": ["bank","books"], "wagon": "bank",
           "rows": "B1 B2",
           "outcomes": [
             {
@@ -148,7 +154,7 @@
         {
           "time": "10:00",
           "name": "An auditor logs in as an analyst, and tries hr",
-          "route": ["analysts","books","auditor"],
+          "route": ["analysts","books","auditor"], "wagon": "question",
           "rows": "H1",
           "outcomes": [
             {
@@ -163,7 +169,7 @@
         {
           "time": "11:00",
           "name": "The pay job runs",
-          "route": ["books","pay"],
+          "route": ["books","pay"], "wagon": "pay",
           "rows": "P1 P2",
           "outcomes": [
             {
@@ -178,7 +184,7 @@
         {
           "time": "12:00",
           "name": "A curious reader looks for accounts",
-          "route": ["books","auditor"],
+          "route": ["books","auditor"], "wagon": "question",
           "rows": "A1",
           "outcomes": [
             {
@@ -198,7 +204,7 @@
         {
           "time": "09:00",
           "name": "30 new tables have come to gold",
-          "route": ["analysts","books","auditor"],
+          "route": ["analysts","books","auditor"], "wagon": "table",
           "rows": "N1 N2",
           "outcomes": [
             {
@@ -219,7 +225,7 @@
         {
           "time": "10:00",
           "name": "The paymaster has left",
-          "route": ["pay","books"],
+          "route": ["pay","books"], "wagon": "pay",
           "rows": "P3",
           "outcomes": [
             {"when":{"pay":"person"},"text":"Nobody is paid this month.","problem":"The job ran as a person, and the person is gone.","rows":"P3x"},
@@ -229,7 +235,7 @@
         {
           "time": "11:00",
           "name": "An auditor drops a table and asks for its files to be gone in a month",
-          "route": ["books","auditor"],
+          "route": ["books","auditor"], "wagon": "table",
           "rows": "D1",
           "outcomes": [
             {

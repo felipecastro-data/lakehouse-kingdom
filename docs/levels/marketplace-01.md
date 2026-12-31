@@ -19,7 +19,7 @@ Opens ready-made and wrong: **Drop rows with no price**, then **try_cast price t
 | 5 | tin | 7.25 | silver | silver |
 | 6 | gold | 90.00 | silver | silver |
 
-The run marks crystal 3 as cracked at the try_cast station and refuses it at the silver gate. The player drags the filter after the cast.
+The run marks wagon 3 as cracked at the try_cast station and refuses it at the silver gate. The player drags the filter after the cast.
 
 Round 1 has only two orders, so it can be guessed. It earns no star.
 

@@ -2,6 +2,7 @@
 // A level is only data. Every event lists its possible outcomes, and the first one that fits the settings happens.
 import type { Tile } from './iso';
 import type { Look } from './playback';
+import type { Goods } from './simulation';
 
 /** The nine spots of a board. The outer ones are three tiles from the middle, and W is on the left of the screen. */
 export const SPOTS = {
@@ -50,7 +51,7 @@ export interface Outcome {
   text: string;
   /** Why this is wrong. An outcome without it is right. */
   problem?: string;
-  /** The crystals of this outcome, when they differ from the event's. */
+  /** The wagons of this outcome, when they differ from the event's. */
   rows?: string;
   /** The rest of the day does not happen. */
   stop?: boolean;
@@ -59,13 +60,15 @@ export interface Outcome {
 export interface CaseEvent {
   time: string;
   name: string;
-  /** The places that the crystals pass, from the first to the last. One place alone is where something happens. */
+  /** The places that the wagons pass, from the first to the last. One place alone is where something happens. */
   route: string[];
   /**
-   * The crystals, by what is written on them, such as "101 102! 103? 104x".
+   * The wagons, by what is written on them, such as "101 102! 103? 104x".
    * A "!" is broken, a "?" is wrong, and an "x" gets lost at the last place but one.
    */
   rows?: string;
+  /** What these wagons are: a key of the level's `wagons`. */
+  wagon?: string;
   outcomes: Outcome[];
 }
 
@@ -80,6 +83,8 @@ export interface CaseLevel {
   goals: string[];
   budget: number;
   places: Place[];
+  /** Every kind of wagon in the level, for the legend: what it carries, what it stands for and what its sign says. */
+  wagons: Record<string, { goods: Goods; name: string; sign: string }>;
   controls: Control[];
   /** The settings that the level opens with, if any. */
   start?: Choices;
@@ -95,9 +100,9 @@ export interface CaseLevel {
 /** The chosen option of every control, by id. */
 export type Choices = Record<string, string>;
 
-/** One crystal of an event. The object stays the same during a run, because the board compares it. */
-export interface CaseCrystal {
-  row: { id: string; name: string; tag: string; values: Record<string, never> };
+/** One wagon of an event. The object stays the same during a run, because the board compares it. */
+export interface CaseWagon {
+  row: { id: string; name: string; tag: string; goods: Goods; values: Record<string, never> };
   look: Look;
   /** How far along the route it gets, in places. */
   end: number;
@@ -106,7 +111,7 @@ export interface CaseCrystal {
 export interface CaseStep {
   event: CaseEvent;
   outcome: Outcome;
-  crystals: CaseCrystal[];
+  wagons: CaseWagon[];
 }
 
 const MARKS: Record<string, Look> = { '!': 'broken', '?': 'wrong', x: 'lost' };
@@ -134,10 +139,10 @@ export function runDay(level: CaseLevel, choices: Choices, day: number): CaseSte
     steps.push({
       event,
       outcome,
-      crystals: words.map((word, i) => {
+      wagons: words.map((word, i) => {
         const look = MARKS[word.at(-1)!];
         const tag = look ? word.slice(0, -1) : word;
-        return { row: { id: `${day}-${index}-${i}`, name: tag, tag, values: {} }, look: look ?? 'whole', end: look === 'lost' ? Math.max(0, last - 1) : last };
+        return { row: { id: `${day}-${index}-${i}`, name: tag, tag, goods: level.wagons[event.wagon!].goods, values: {} }, look: look ?? 'whole', end: look === 'lost' ? Math.max(0, last - 1) : last };
       }),
     });
     if (outcome.stop) break;

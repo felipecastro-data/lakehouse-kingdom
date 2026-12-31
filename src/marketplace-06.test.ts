@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { checkRound } from './checker';
 import { MARKETPLACE_06 as level } from './levels';
-import { crystalsAt, lastMoment } from './playback';
+import { wagonsAt, lastMoment } from './playback';
 import { choose, costOf, run, toCode } from './simulation';
 
 const [repair, build] = level.rounds;
@@ -52,14 +52,14 @@ it('answers the prediction with the old town and no error', () => {
 
 it('shows a view as empty until someone asks, and the stored rows from the opening on', () => {
   const recorded = run(level, build, WINNER, build.shipments[0]);
-  const at = (moment: number, plot: number) => crystalsAt(recorded, moment, 0).filter(({ row }) => row.id.startsWith(`${plot} `)).map(({ row }) => row.tag);
+  const at = (moment: number, plot: number) => wagonsAt(recorded, moment, 0).filter(({ row }) => row.id.startsWith(`${plot} `)).map(({ row }) => row.tag);
   expect(at(1, 0)).toEqual([]);
   expect(at(lastMoment(recorded), 0)).toEqual(['1', '2', '3', '4', '5']);
   expect(at(1, 1)).toEqual(['i', 'c']);
   expect(at(3, 1)).toEqual(['i', 'c', 't']);
   // Nobody is drawn twice.
   for (let moment = 0; moment <= lastMoment(recorded); moment += 0.25) {
-    const ids = crystalsAt(recorded, moment, 0).map(({ row }) => row.id);
+    const ids = wagonsAt(recorded, moment, 0).map(({ row }) => row.id);
     expect(new Set(ids).size).toBe(ids.length);
   }
 });
@@ -67,7 +67,7 @@ it('shows a view as empty until someone asks, and the stored rows from the openi
 it('waits with the rows in silver until every counter has its object', () => {
   const recorded = run(level, build, build.start, build.shipments[0]);
   expect(lastMoment(recorded)).toBe(0);
-  expect(crystalsAt(recorded, 0, 0)).toHaveLength(3 + 2 + 2 + 2);
+  expect(wagonsAt(recorded, 0, 0)).toHaveLength(3 + 2 + 2 + 2);
   expect(toCode(level, build, build.start)[0].text).toBe('-- "Gate guard" still needs its object');
 });
 

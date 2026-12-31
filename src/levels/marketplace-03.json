@@ -25,7 +25,7 @@
       ],
       "inputs": [
         {
-          "table": "bronze.crates", "variable": "crates", "name": "Bronze mine", "noun": "Crate", "nameColumn": "crate", "art": "mine",
+          "table": "bronze.crates", "variable": "crates", "name": "Bronze mine", "noun": "Crate", "nameColumn": "crate", "art": "mine", "goods": "crates",
           "columns": [{"name": "crate", "type": "INT"}, {"name": "items", "type": "STRING"}]
         }
       ],
@@ -53,7 +53,7 @@
       ],
       "inputs": [
         {
-          "table": "bronze.crates", "variable": "crates", "name": "Bronze mine", "noun": "Crate", "nameColumn": "crate_id", "art": "mine",
+          "table": "bronze.crates", "variable": "crates", "name": "Bronze mine", "noun": "Crate", "nameColumn": "crate_id", "art": "mine", "goods": "crates",
           "columns": [{"name": "crate_id", "type": "INT"}, {"name": "town", "type": "STRING"}, {"name": "items", "type": "STRING"}]
         }
       ],
@@ -112,8 +112,8 @@
     "story": "Crates arrive with everything they hold written in one line of text. The merchants want one row per item, and the toll keeper still wants to count every crate.",
     "learn": "Turn text into a list, and a list into rows.",
     "tips": [
-      "One crystal can become several here. They keep the number of the crate they came from.",
-      "Dots on a crystal count the items in its list. No dots means there is no list, or nothing in it.",
+      "One wagon can become several here. They keep the number of the crate they came from.",
+      "Dots on a wagon count the items in its list. No dots means there is no list, or nothing in it.",
       "Stations can now add, rename and remove columns. Silver refuses missing columns and extra ones.",
       "Spark checks the columns before any row moves. If a station can't find its column, the run never starts."
     ]

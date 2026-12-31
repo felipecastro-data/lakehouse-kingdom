@@ -52,6 +52,11 @@
       }
     }
   ],
+  "wagons": {
+    "totals": {"goods": "gold", "name": "One run of the totals", "sign": "T and a number"},
+    "tax": {"goods": "scrolls", "name": "One tax report", "sign": "X and a number"},
+    "file": {"goods": "crates", "name": "One file from a ship", "sign": "F and a number"}
+  },
   "controls": [
     {
       "id": "zone",
@@ -97,7 +102,7 @@
         {
           "time": "01:10",
           "name": "Orders are updated, and customers at 03:20",
-          "route": ["tables","tower"],
+          "route": ["tables","tower"], "wagon": "totals",
           "rows": "T1",
           "outcomes": [
             {
@@ -119,7 +124,7 @@
         {
           "time": "02:30",
           "name": "The tax report is due",
-          "route": ["tax","tower"],
+          "route": ["tax","tower"], "wagon": "tax",
           "rows": "X1",
           "outcomes": [
             {
@@ -134,7 +139,7 @@
         {
           "time": "10:07",
           "name": "A ship drops 20 files in five minutes",
-          "route": ["ships","tower"],
+          "route": ["ships","tower"], "wagon": "file",
           "rows": "F1 F2 F3 F4",
           "outcomes": [
             {
@@ -166,7 +171,7 @@
         {
           "time": "02:00",
           "name": "The clock jumps to 03:00",
-          "route": ["tax","tower"],
+          "route": ["tax","tower"], "wagon": "tax",
           "rows": "X2",
           "outcomes": [
             {
@@ -187,7 +192,7 @@
         {
           "time": "05:40",
           "name": "Customers are updated late today",
-          "route": ["tables","tower"],
+          "route": ["tables","tower"], "wagon": "totals",
           "rows": "T2",
           "outcomes": [
             {

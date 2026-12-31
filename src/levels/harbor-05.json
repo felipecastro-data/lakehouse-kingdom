@@ -51,6 +51,9 @@
     },
     {"id":"bronze","name":"Bronze table","art":"store","at":"SE"}
   ],
+  "wagons": {
+    "slice": {"goods": "sacks", "name": "One part of the mill table", "sign": "its number"}
+  },
   "controls": [
     {
       "id": "number",
@@ -123,7 +126,7 @@
         {
           "time": "02:01",
           "name": "Eight million rows are read",
-          "route": ["table","db","note","bronze"],
+          "route": ["table","db","note","bronze"], "wagon": "slice",
           "rows": "1 2 3 4 5 6",
           "outcomes": [
             {
@@ -168,7 +171,7 @@
         {
           "time": "02:00",
           "name": "40,000 deliveries have changed",
-          "route": ["table","db","note","bronze"],
+          "route": ["table","db","note","bronze"], "wagon": "slice",
           "rows": "7 8",
           "outcomes": [{"when":{"rows":"all"},"text":"Eight million rows are read again, to find 40,000."},{"text":"The mill only sends the rows that changed."}]
         }

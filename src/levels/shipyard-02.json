@@ -52,6 +52,11 @@
       "clue": {"title":"The harbor","text":"My catalog is ore_prod. The full day needs a Large warehouse. I run every night at two."}
     }
   ],
+  "wagons": {
+    "dev": {"goods": "lumber", "name": "One part of a deployment to dev", "sign": "D for Ada, B for Bo"},
+    "test": {"goods": "stone", "name": "One part of a deployment to test", "sign": "T and a number"},
+    "prod": {"goods": "gold", "name": "One part of a deployment to prod", "sign": "P and a number"}
+  },
   "controls": [
     {
       "id": "files",
@@ -108,7 +113,7 @@
         {
           "time": "09:00",
           "name": "Dev is deployed and run",
-          "route": ["plan","dev"],
+          "route": ["plan","dev"], "wagon": "dev",
           "rows": "D1 D2",
           "outcomes": [
             {
@@ -135,7 +140,7 @@
         {
           "time": "14:00",
           "name": "Prod is deployed and run",
-          "route": ["plan","prod"],
+          "route": ["plan","prod"], "wagon": "prod",
           "rows": "P1 P2",
           "outcomes": [
             {
@@ -155,7 +160,7 @@
         {
           "time": "10:00",
           "name": "Test is deployed",
-          "route": ["plan","test"],
+          "route": ["plan","test"], "wagon": "test",
           "rows": "T1 T2",
           "outcomes": [
             {
@@ -170,7 +175,7 @@
         {
           "time": "11:00",
           "name": "Bo deploys to dev, an hour after Ada",
-          "route": ["plan","dev"],
+          "route": ["plan","dev"], "wagon": "dev",
           "rows": "B1",
           "outcomes": [
             {
@@ -185,7 +190,7 @@
         {
           "time": "16:00",
           "name": "A new column goes to all three",
-          "route": ["plan","prod"],
+          "route": ["plan","prod"], "wagon": "prod",
           "rows": "P3",
           "outcomes": [
             {

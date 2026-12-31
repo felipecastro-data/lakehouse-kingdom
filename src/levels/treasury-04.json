@@ -58,6 +58,12 @@
       }
     }
   ],
+  "wagons": {
+    "patient": {"goods": "scrolls", "name": "One patient, a row of a table", "sign": "P and a number"},
+    "call": {"goods": "gold", "name": "The phone number for a doctor", "sign": "D1"},
+    "table": {"goods": "crates", "name": "One new table", "sign": "N and a number"},
+    "message": {"goods": "barrels", "name": "One message to a patient", "sign": "M1"}
+  },
   "controls": [
     {
       "id": "where",
@@ -102,7 +108,7 @@
         {
           "time": "09:00",
           "name": "A clerk reads the patients, with a column tel_no",
-          "route": ["shelves","auditor"],
+          "route": ["shelves","auditor"], "wagon": "patient",
           "rows": "P1 P2",
           "outcomes": [
             {
@@ -123,7 +129,7 @@
         {
           "time": "10:00",
           "name": "A doctor calls a patient",
-          "route": ["shelves","doctors"],
+          "route": ["shelves","doctors"], "wagon": "call",
           "rows": "D1",
           "outcomes": [
             {
@@ -143,7 +149,7 @@
         {
           "time": "09:00",
           "name": "Ten new tables, two of them in a new schema",
-          "route": ["new","shelves","auditor"],
+          "route": ["new","shelves","auditor"], "wagon": "table",
           "rows": "N1 N2 N3",
           "outcomes": [
             {
@@ -170,7 +176,7 @@
         {
           "time": "02:00",
           "name": "The healers' machine sends messages",
-          "route": ["shelves","doctors"],
+          "route": ["shelves","doctors"], "wagon": "message",
           "rows": "M1",
           "outcomes": [
             {

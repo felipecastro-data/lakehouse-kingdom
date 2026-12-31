@@ -1,13 +1,13 @@
-// Where every crystal is at one moment of a recorded run. The screen only draws the answer,
+// Where every wagon is at one moment of a recorded run. The screen only draws the answer,
 // so pausing, stepping and jumping are just a different moment.
 import type { Counter } from './gold';
 import type { Row, Run, Step } from './simulation';
 import type { Stage } from './tuning';
 
-/** How a crystal looks. Damage changes its shape as well as its color. */
+/** How a wagon looks. Damage changes its shape as well as its color. */
 export type Look = 'whole' | 'broken' | 'lost' | 'wrong';
 
-export interface Crystal {
+export interface Wagon {
   row: Row;
   /** `working` and `spilled` blocks are in a station of a tuning round: in memory, or out in the yard. */
   state: 'moving' | 'dropped' | 'error' | 'accepted' | 'refused' | 'working' | 'spilled';
@@ -21,13 +21,13 @@ export interface Crystal {
   pile: number;
   /** 1 when left out. */
   size?: number;
-  /** Set in a round with counters: the crystal lies at this input, and not on a road. */
+  /** Set in a round with counters: the wagon lies at this input, and not on a road. */
   source?: number;
   /** Set in a round with counters, where a row can be right for one customer and wrong for another. */
   look?: Look;
 }
 
-/** A place in the line of crystals on the road. */
+/** A place in the line of wagons on the road. */
 interface Place {
   row: Row;
   /** The input whose side road it waits on, or 0 on the main road. */
@@ -43,7 +43,7 @@ export function lastMoment(run: Run): number {
   return run.steps.length + (run.stopped || run.start ? 0 : 1);
 }
 
-export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[] {
+export function wagonsAt(run: Run, moment: number, gateStop: number): Wagon[] {
   const time = Math.min(Math.max(moment, 0), lastMoment(run));
   if (run.start) return countersAt(run, time);
   if (run.steps[0]?.stage) return blocksAt(run, time, gateStop);
@@ -56,9 +56,9 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
     return place;
   };
 
-  // Crystals still in the run, by id. A crystal that dropped out keeps its spot in the drawing order.
+  // Wagons still in the run, by id. A wagon that dropped out keeps its spot in the drawing order.
   const places = new Map<string, Place>();
-  const out = new Map<string, Crystal>();
+  const out = new Map<string, Wagon>();
   const order: string[] = [];
   const enter = (id: string, place: Place) => {
     places.set(id, place);
@@ -71,7 +71,7 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
   for (const [index, step] of run.steps.entries()) {
     if (index > done) break;
     const stop = step.plot + 1;
-    // At a gate the line forms again, because rows are added or merged. Everywhere else each crystal keeps its place.
+    // At a gate the line forms again, because rows are added or merged. Everywhere else each wagon keeps its place.
     const isGate = step.outcomes.some(({ side, status }) => side !== undefined || status === 'copied' || status === 'merged');
     // The rows of a group leave as one.
     const leaving = [...new Set(step.outcomes.filter(({ status }) => status !== 'dropped' && status !== 'used').map(({ after }) => after.id))];
@@ -88,7 +88,7 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
       const reached = distance >= stop;
 
       if (status === 'error' || status === 'stopped') {
-        // The failing crystal goes into the station and breaks there. The others never leave the road.
+        // The failing wagon goes into the station and breaks there. The others never leave the road.
         const failing = status === 'error';
         const at = failing ? Math.min(distance, stop) : start;
         out.set(before.id, { row: before, road: 0, distance: at, lane: laneOf(from), pile: 0, state: failing && reached ? 'error' : 'moving' });
@@ -145,14 +145,14 @@ export function crystalsAt(run: Run, moment: number, gateStop: number): Crystal[
 }
 
 /** A round with counters: the rows in silver, those that each counter holds, and those on their way between them. */
-function countersAt(run: Run, time: number): Crystal[] {
+function countersAt(run: Run, time: number): Wagon[] {
   const done = Math.floor(time);
   const part = time - done;
   const before = done ? run.steps[done - 1].scene! : run.start!;
   const now = part ? run.steps[done].scene! : before;
   // As large as five in a row can be without reaching the next counter.
   const size = 1.2;
-  const crystals = now.sources.flatMap((rows, source) => rows.map((row, pile): Crystal => ({ row, state: 'accepted', road: 0, distance: 0, lane: 0, pile, size, source, look: 'whole' })));
+  const wagons = now.sources.flatMap((rows, source) => rows.map((row, pile): Wagon => ({ row, state: 'accepted', road: 0, distance: 0, lane: 0, pile, size, source, look: 'whole' })));
 
   for (const [road, counter] of now.counters.entries()) {
     const old = before.counters[road];
@@ -164,20 +164,20 @@ function countersAt(run: Run, time: number): Crystal[] {
       const at = { road, lane: 0, pile, size };
       const stays = there.get(goal.row.id);
       if (stays) {
-        crystals.push({ ...at, ...stays, distance: 2 });
+        wagons.push({ ...at, ...stays, distance: 2 });
       } else if (goal.look !== 'lost') {
         const wait = arriving.indexOf(goal) / arriving.length / 3;
         const progress = Math.min(1, Math.max(0, part * 1.4 - wait));
         const { row } = goal;
-        crystals.push({ ...at, row, distance: 2 * smooth(progress), look: 'whole', state: progress < 1 ? 'moving' : goal.state });
+        wagons.push({ ...at, row, distance: 2 * smooth(progress), look: 'whole', state: progress < 1 ? 'moving' : goal.state });
       }
     }
   }
-  return crystals;
+  return wagons;
 }
 
 /** What lies on a counter, with the rows that should have been there and the one that broke its refresh. */
-function held({ rows, wrong, missing, failedOn }: Counter, road: number): Pick<Required<Crystal>, 'row' | 'state' | 'look'>[] {
+function held({ rows, wrong, missing, failedOn }: Counter, road: number): Pick<Required<Wagon>, 'row' | 'state' | 'look'>[] {
   return [
     ...rows.map((row) => ({ row, state: 'accepted' as const, look: wrong.has(row.id) ? ('wrong' as const) : ('whole' as const) })),
     ...missing.map((row) => ({ row, state: 'accepted' as const, look: 'lost' as const })),
@@ -189,7 +189,7 @@ function held({ rows, wrong, missing, failedOn }: Counter, road: number): Pick<R
 const SPILL_TRIPS = 3;
 
 /** A tuning round: the blocks wait before a station until a wave of tasks has room for them. */
-function blocksAt(run: Run, time: number, storeStop: number): Crystal[] {
+function blocksAt(run: Run, time: number, storeStop: number): Wagon[] {
   const [{ rows }, side] = run.inputs;
   const done = Math.floor(time);
   const part = time - done;
@@ -199,9 +199,9 @@ function blocksAt(run: Run, time: number, storeStop: number): Crystal[] {
   // Five deep and as wide as needed, so a big shipment fits on one stretch of road.
   const wide = Math.ceil(rows.length / 5);
 
-  const blocks = rows.map((row, i): Crystal => {
+  const blocks = rows.map((row, i): Wagon => {
     const wait = (stop: number) => ({ distance: stop + 0.78 - 0.13 * Math.floor(i / wide), lane: ((i % wide) - (wide - 1) / 2) * (4 / wide) * 0.9 });
-    const at = (from: { distance: number; lane: number }, to: { distance: number; lane: number }, progress: number, state: Crystal['state'] = 'moving'): Crystal => ({
+    const at = (from: { distance: number; lane: number }, to: { distance: number; lane: number }, progress: number, state: Wagon['state'] = 'moving'): Wagon => ({
       row,
       state,
       road: 0,
@@ -231,10 +231,10 @@ function blocksAt(run: Run, time: number, storeStop: number): Crystal[] {
   if (side) {
     const { status } = run.steps.at(-1)!.outcomes.at(-1)!;
     const joins = done >= run.steps.length ? 1 : done === run.steps.length - 1 ? Math.min(1, part / 0.3) : 0;
-    const crystal: Crystal = { row: side.rows[0], state: 'moving', road: 1, distance: 0.55 + 0.45 * smooth(joins), lane: 0, pile: 0 };
+    const wagon: Wagon = { row: side.rows[0], state: 'moving', road: 1, distance: 0.55 + 0.45 * smooth(joins), lane: 0, pile: 0 };
     // It becomes a part of the orders, unless it is too big to send.
-    if (joins < 1) blocks.push(crystal);
-    else if (status === 'error') blocks.push({ ...crystal, road: 0, distance: run.steps.length, state: 'error' });
+    if (joins < 1) blocks.push(wagon);
+    else if (status === 'error') blocks.push({ ...wagon, road: 0, distance: run.steps.length, state: 'error' });
   }
   return blocks;
 }
@@ -257,12 +257,12 @@ function isShelf({ station: { op } }: Step): boolean {
   return op.type === 'expect' && op.action === 'quarantine';
 }
 
-/** Crystals wait in line on the road after a stop, the first one furthest ahead. */
+/** Wagons wait in line on the road after a stop, the first one furthest ahead. */
 function distanceOf({ stop, index, count }: Place): number {
   return stop + 0.75 - (0.52 * index) / Math.max(1, count - 1);
 }
 
-/** Two lanes, so ten crystals fit on one stretch of road. */
+/** Two lanes, so ten wagons fit on one stretch of road. */
 function laneOf({ index }: Place): number {
   return index % 2 ? 1 : -1;
 }

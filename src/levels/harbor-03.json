@@ -68,6 +68,10 @@
       }
     }
   ],
+  "wagons": {
+    "delivery": {"goods": "ore", "name": "One delivery with its price", "sign": "its number"},
+    "file": {"goods": "crates", "name": "One new file on the pier", "sign": "F and a number"}
+  },
   "controls": [
     {
       "id": "types",
@@ -112,7 +116,7 @@
         {
           "time": "09:00",
           "name": "Files with round prices arrive",
-          "route": ["ships","pier","loader","table"],
+          "route": ["ships","pier","loader","table"], "wagon": "delivery",
           "rows": "1 2 3",
           "outcomes": [
             {
@@ -127,7 +131,7 @@
         {
           "time": "15:00",
           "name": "More files arrive",
-          "route": ["ships","pier","loader","table"],
+          "route": ["ships","pier","loader","table"], "wagon": "delivery",
           "rows": "4 5",
           "outcomes": [
             {"when":{"find":"list"},"text":"The loader lists 2,000 files and finds two new ones."},
@@ -142,7 +146,7 @@
         {
           "time": "01:30",
           "name": "A price of 7.25 arrives",
-          "route": ["ships","pier","loader","table"],
+          "route": ["ships","pier","loader","table"], "wagon": "delivery",
           "rows": "6 7",
           "outcomes": [
             {
@@ -158,7 +162,7 @@
         {
           "time": "02:10",
           "name": "A ship reports moisture, a new column",
-          "route": ["ships","pier","loader","table"],
+          "route": ["ships","pier","loader","table"], "wagon": "delivery",
           "rows": "8 9",
           "outcomes": [
             {
@@ -191,7 +195,7 @@
         {
           "time": "04:00",
           "name": "Three million files lie on the pier",
-          "route": ["pier","loader"],
+          "route": ["pier","loader"], "wagon": "file",
           "rows": "F1 F2",
           "outcomes": [
             {

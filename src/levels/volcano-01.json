@@ -70,6 +70,10 @@
       "clue": {"title":"The king","text":"In spring I will ask whether the job was faster last year."}
     }
   ],
+  "wagons": {
+    "run": {"goods": "stone", "name": "One nightly run", "sign": "its minutes"},
+    "join": {"goods": "ore", "name": "One run of the task \"join\"", "sign": "J and a number"}
+  },
   "controls": [
     {
       "id": "compare",
@@ -123,7 +127,7 @@
         {
           "time": "07:00",
           "name": "The keeper looks at last night's 52 minutes",
-          "route": ["history","keeper"],
+          "route": ["history","keeper"], "wagon": "run",
           "rows": "52",
           "outcomes": [
             {
@@ -167,7 +171,7 @@
         {
           "time": "01:00",
           "name": "There are twice as many orders",
-          "route": ["join","history"],
+          "route": ["join","history"], "wagon": "join",
           "rows": "J1 J2",
           "outcomes": [
             {
@@ -188,7 +192,7 @@
         {
           "time": "02:00",
           "name": "The network is slow, and a run takes 75 minutes",
-          "route": ["history","keeper"],
+          "route": ["history","keeper"], "wagon": "run",
           "rows": "75",
           "outcomes": [
             {

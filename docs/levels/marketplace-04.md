@@ -136,7 +136,7 @@ Aggregating hides duplicates, so remove them first. `distinct` compares every co
 
 - New operations: distinct (shared with level 2), `dropDuplicates` by columns, and group by with aggregates.
 - A station with settings. This is level 2's gate setting on a normal plot.
-- Several crystals merging into one, with the source rows still visible when a gold crystal is clicked. Without that, the player cannot see which repeat inflated the total.
+- Several wagons merging into one, with the source rows still visible when a gold wagon is clicked. Without that, the player cannot see which repeat inflated the total.
 - New issue types: a wrong total that names the repeated orders behind it, and an unexpected level of detail.
 - Column names and target from the level file: this one writes to gold, not silver.
 - BIGINT and DOUBLE as column types.

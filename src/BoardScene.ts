@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
+import { type Art, type LifeArt, SHEETS } from './art';
 import {
   BOARD_CENTER,
+  type Heading,
   type Point,
   type Size,
   type Tile,
@@ -8,6 +10,7 @@ import {
   WHOLE_BOARD,
   fitBetween,
   holdPoint,
+  laneOnRoad,
   pixelsPerUnit,
   pointOnRoad,
   screenToWorld,
@@ -17,13 +20,13 @@ import {
   worldToScreen,
 } from './iso';
 import type { GoldObject } from './gold';
-import type { Crystal, Look } from './playback';
+import type { Wagon, Look } from './playback';
 import type { Action } from './quality';
 import type { Input, Op, Row } from './simulation';
-import spritesData from './assets/sprites.json';
-import spritesUrl from './assets/sprites.webp';
+import { type Villagers, villagersAt, villagersFor } from './villagers';
 
-type Art = keyof typeof spritesData.frames;
+const spritesData = SHEETS.sprites.data;
+const lifeData = SHEETS.life.data;
 
 /** The board of every region, by file name. Only the ones that the player visits are loaded. */
 const BOARDS = import.meta.glob<string>('./assets/*-board.webp', { eager: true, query: '?url', import: 'default' });
@@ -47,20 +50,35 @@ const MESSAGE_STRIP = 118;
 const CLOCK_STRIP = 38;
 /** The same in a tuning round, which shows its workers there. */
 const WORKERS_STRIP = 104;
-/** World units that a pile of crystals takes above a building, and a name below it. */
+/** Tiles between a wagon and its horse, and the room that a horse and wagon need in front of the next one. */
+const HARNESS = 0.4;
+const TEAM = 0.75;
+/** Steps of a trotting horse per tile, and the pictures of one round. */
+const STEPS_PER_TILE = 7;
+const TROT = [0, 1, 0, 3] as const;
+
+/** World units that move a case to the left, away from the legend in the lower right corner. */
+const LEGEND = 215;
+/** CSS pixels for the open legend of the other builder rounds, which is one row at the bottom. */
+const LEGEND_STRIP = 74;
+/** World units that a pile of goods takes above a building, and a name below it. */
 const PILE = 45;
 const NAME = 95;
 
+/** The text on a sign: its height in world units, and the CSS pixels that it needs to stay readable when the board is small. */
+const SIGN_TEXT = 11.5;
+const READABLE = 8.5;
+
 const HOP_MS = 420;
-/** Crystals that arrive together hop one after the other. */
+/** Wagons that arrive together hop one after the other. */
 const HOP_GAP_MS = 80;
 
 /** A press that moves less than this many CSS pixels is a click, not a drag. */
 const CLICK_DISTANCE = 5;
-/** How close a click must be to a crystal, in world units. */
-const CRYSTAL_REACH = 24;
+/** How close a click must be to a wagon, in world units. */
+const WAGON_REACH = 24;
 
-/** Something worth a sound, for the page to play. `order` counts crystals that arrive together. */
+/** Something worth a sound, for the page to play. `order` counts wagons that arrive together. */
 export type Happening = 'worked' | 'broke' | 'dropped' | 'lost' | 'failed' | 'accepted' | 'refused';
 
 /**
@@ -76,27 +94,32 @@ export function boardPixels(): Size {
   };
 }
 
-interface CrystalSprite {
+interface WagonSprite {
   body: Phaser.GameObjects.Container;
-  gem: Phaser.GameObjects.Image;
-  /** The same shape in dark behind the gem, so it stands out on any background. */
-  outline: Phaser.GameObjects.Image;
+  cart: Phaser.GameObjects.Image;
+  horse: Phaser.GameObjects.Image;
+  /** What it carries. In a pile only this and the sign are left. */
+  goods: Phaser.GameObjects.Image;
+  /** The sign above it: a board with the row's number, the mark for what is wrong with it, and the dots. */
+  plate: Phaser.GameObjects.Container;
+  sign: Phaser.GameObjects.Image;
+  mark: Phaser.GameObjects.Image;
   glow: Phaser.GameObjects.Image;
-  cross: Phaser.GameObjects.Graphics;
+  heading?: Heading;
   /** One dot per item, when the row holds a list. */
   dots: Phaser.GameObjects.Graphics;
-  crystal?: Crystal & { look: Look };
+  wagon?: Wagon & { look: Look };
   /** The jump from the road to a pile. */
   hop?: { from: Point; start: number };
 }
 
-/** The isometric board: it draws the road, the buildings and the crystals it is given. */
+/** The isometric board: it draws the road, the buildings and the wagons it is given. */
 export class BoardScene extends Phaser.Scene {
   /** Called on every frame, with the milliseconds since the last one. */
   onFrame: (delta: number) => void = () => {};
   /** Called when the board has moved, so the page can move its labels too. */
   onView: () => void = () => {};
-  onCrystalClick: (id: string) => void = () => {};
+  onWagonClick: (id: string) => void = () => {};
   onHappening: (what: Happening, order: number) => void = () => {};
 
   private view: View = WHOLE_BOARD;
@@ -125,7 +148,9 @@ export class BoardScene extends Phaser.Scene {
   private lastTrail = 0;
   /** Some people get sick from movement on the screen, and tell their system so. */
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  private crystals = new Map<string, CrystalSprite>();
+  private wagons = new Map<string, WagonSprite>();
+  private villagers: Villagers = [];
+  private figures: Phaser.GameObjects.Image[] = [];
   private ready: () => void;
 
   constructor(ready: () => void) {
@@ -134,11 +159,13 @@ export class BoardScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.atlas('art', spritesUrl, spritesData);
+    this.load.atlas('art', SHEETS.sprites.url, spritesData);
+    this.load.atlas('life', SHEETS.life.url, lifeData);
   }
 
   create(): void {
     makeGlow(this);
+    makeSigns(this);
     this.drawBoard();
     this.addEffects();
     this.show(this.view);
@@ -158,13 +185,13 @@ export class BoardScene extends Phaser.Scene {
         if (this.dragged) this.fit = undefined;
         this.show(holdPoint(this.grabbed, pointer, this.view.scale, this.scale));
       }
-      this.game.canvas.style.cursor = this.crystalUnder(pointer) === undefined ? '' : 'pointer';
+      this.game.canvas.style.cursor = this.wagonUnder(pointer) === undefined ? '' : 'pointer';
     });
 
     this.input.on(POINTER_UP, (pointer: Phaser.Input.Pointer) => {
-      const id = this.grabbed && !this.dragged ? this.crystalUnder(pointer) : undefined;
+      const id = this.grabbed && !this.dragged ? this.wagonUnder(pointer) : undefined;
       this.grabbed = undefined;
-      if (id !== undefined) this.onCrystalClick(id);
+      if (id !== undefined) this.onWagonClick(id);
     });
 
     this.input.on(POINTER_UP_OUTSIDE, () => {
@@ -192,6 +219,7 @@ export class BoardScene extends Phaser.Scene {
       this.scale.refresh(); // measures the board area again, which Phaser only does by itself when the window changes
       this.show(this.fit?.() ?? holdPoint(this.view.center, { x: width / 2, y: height / 2 }, this.view.scale, this.scale));
     }
+    this.drawVillagers();
     this.onFrame(delta);
   }
 
@@ -218,7 +246,7 @@ export class BoardScene extends Phaser.Scene {
     this.plots = stops.slice(1, -1);
     this.sources = [];
     this.layRoads([stops, ...sides], [{ art: 'store', at: stops.at(-1)! }, ...inputs.map(({ art }, i) => ({ art, at: i ? sides[i - 1][0] : stops[0] }))]);
-    this.showStops(this.stops.map(() => 130), 1.6, showsWorkers ? WORKERS_STRIP : 0);
+    this.showStops(this.stops.map(() => 130), 1.6, () => (showsWorkers ? WORKERS_STRIP : (document.getElementById('legend') as HTMLDetailsElement).open ? LEGEND_STRIP : CLOCK_STRIP));
   }
 
   /** Draws a round with counters: the tables, and a road to each counter. Its stops are the tables, then the counters. */
@@ -227,7 +255,7 @@ export class BoardScene extends Phaser.Scene {
     this.stops = [...sources, ...this.plots];
     this.sources = sources.map((at, i) => ({ art: inputs[i].art, at }));
     this.layRoads(roads, this.sources);
-    this.showStops(this.stops.map(() => 130), 1.2, CLOCK_STRIP);
+    this.showStops(this.stops.map(() => 130), 1.2, () => CLOCK_STRIP, LEGEND / 2);
   }
 
   /** Draws a case: its places, and the roads between them. */
@@ -236,24 +264,29 @@ export class BoardScene extends Phaser.Scene {
     this.stops = places.map(({ at }) => at);
     this.sources = places;
     this.layRoads(roads, places);
-    this.showStops(places.map((_, i) => this.heightAt(i)), 1.25, CLOCK_STRIP);
+    this.showStops(places.map((_, i) => this.heightAt(i)), 1.25, () => CLOCK_STRIP, LEGEND);
   }
 
-  /** Frames every stop of the level, with buildings of these heights, below the messages. `bottom` is the strip to keep free there. */
-  private showStops(heights: number[], maxScale: number, bottom = 0): void {
+  /** Frames every stop of the level, with buildings of these heights, below the messages. `bottom` is the strip to keep free there, and `right` more room on that side. */
+  private showStops(heights: number[], maxScale: number, bottom: () => number, right = 0): void {
     const points = this.stops.map((stop) => tileToWorld(stop));
     const box = {
       left: Math.min(...points.map(({ x }) => x)) - 110,
-      right: Math.max(...points.map(({ x }) => x)) + 110,
+      right: Math.max(...points.map(({ x }) => x)) + 110 + right,
       top: Math.min(...points.map(({ y }, i) => y - heights[i])) - PILE,
       bottom: Math.max(...points.map(({ y }) => y)) + NAME,
     };
     this.wholeLevel = () => {
       const density = window.devicePixelRatio;
-      return fitBetween(box, { top: MESSAGE_STRIP * density, bottom: bottom * density }, maxScale, this.scale);
+      return fitBetween(box, { top: MESSAGE_STRIP * density, bottom: bottom() * density }, maxScale, this.scale);
     };
     this.fit = this.wholeLevel;
     this.show(this.fit());
+  }
+
+  /** Fits the level again when the legend opened or closed, unless the player has moved the board. */
+  refit(): void {
+    if (this.fit) this.show(this.fit());
   }
 
   /** How far the building at a place of a case rises above the ground, in world units. */
@@ -276,14 +309,24 @@ export class BoardScene extends Phaser.Scene {
   private layRoads(roads: Tile[][], fixed: { art: Art; at: Tile }[]): void {
     this.roads = roads;
     for (const item of this.scenery) item.destroy();
-    for (const { body } of this.crystals.values()) body.destroy();
-    this.crystals.clear();
+    for (const { body } of this.wagons.values()) body.destroy();
+    this.wagons.clear();
     this.scenery = [this.drawRoad(), ...fixed.map(({ art, at }) => this.addArt(art, tileToWorld(at)))];
     for (const { image, smoke } of this.buildings) {
       image.destroy();
       smoke?.destroy();
     }
     this.buildings = [];
+    this.villagers = villagersFor(this.region, roads, this.stops);
+    for (const figure of this.figures) figure.destroy();
+    this.figures = this.villagers.map(() => this.add.image(0, 0, 'life', 'field'));
+  }
+
+  private drawVillagers(): void {
+    for (const [i, { art, at }] of villagersAt(this.villagers, this.calm ? 0 : this.time.now / 1000).entries()) {
+      const { x, y } = tileToWorld(at);
+      setLife(this.figures[i], art).setPosition(x, y).setDepth(art === 'field' ? y - 40 : y);
+    }
   }
 
   /** One operation per plot, or null for an empty plot. Only plots that changed are drawn again. */
@@ -309,30 +352,31 @@ export class BoardScene extends Phaser.Scene {
     });
   }
 
-  /** Draws the crystals. While the run is playing, it also shows what happens to them; otherwise they just appear in place. */
-  setCrystals(crystals: (Crystal & { look: Look })[], playing: boolean): void {
+  /** Draws the wagons. While the run is playing, it also shows what happens to them; otherwise they just appear in place. */
+  setWagons(wagons: (Wagon & { look: Look })[], playing: boolean): void {
     const now = this.time.now;
-    const present = new Set(crystals.map(({ row }) => row.id));
-    for (const [id, { body }] of this.crystals) {
+    const present = new Set(wagons.map(({ row }) => row.id));
+    for (const [id, { body }] of this.wagons) {
       if (present.has(id)) continue;
       body.destroy();
-      this.crystals.delete(id);
+      this.wagons.delete(id);
     }
 
     const leavesTrail = playing && !this.calm && now - this.lastTrail > 45;
     if (leavesTrail) this.lastTrail = now;
 
-    for (const crystal of crystals) {
-      const { id } = crystal.row;
-      const sprite = this.crystals.get(id) ?? this.addCrystal(crystal.row);
-      const target = this.crystalPoint(crystal);
-      const old = sprite.crystal;
-      if (!old || old.look !== crystal.look || old.state !== crystal.state) this.dress(sprite, crystal);
-      if (old?.row !== crystal.row) this.drawDots(sprite, crystal.row);
-      if (playing && old) this.showChange(sprite, old, crystal, now);
-      else if (!playing && old && (old.state !== crystal.state || old.distance !== crystal.distance)) sprite.hop = undefined;
-      else if (playing && !old && (crystal.distance > 0.9 || crystal.source !== undefined)) this.burst(0xbdf4ff, 7, target.x, target.y - 14);
-      sprite.crystal = crystal;
+    for (const wagon of wagons) {
+      const { id } = wagon.row;
+      const sprite = this.wagons.get(id) ?? this.addWagon(wagon.row);
+      const target = this.wagonPoint(wagon);
+      const old = sprite.wagon;
+      if (!old || old.look !== wagon.look || old.state !== wagon.state) this.dress(sprite, wagon);
+      if (isOnRoad(wagon)) this.drive(sprite, wagon, wagons, old !== undefined && old.distance !== wagon.distance);
+      if (old?.row !== wagon.row) this.drawDots(sprite, wagon.row);
+      if (playing && old) this.showChange(sprite, old, wagon, now);
+      else if (!playing && old && (old.state !== wagon.state || old.distance !== wagon.distance)) sprite.hop = undefined;
+      else if (playing && !old && (wagon.distance > 0.9 || wagon.source !== undefined)) this.burst(0xffe9a8, 7, target.x, target.y - 14);
+      sprite.wagon = wagon;
 
       let { x, y } = target;
       let lift = 0;
@@ -342,27 +386,27 @@ export class BoardScene extends Phaser.Scene {
         y = sprite.hop.from.y + (y - sprite.hop.from.y) * part;
         lift = Math.sin(part * Math.PI) * 38;
         if (part === 1) sprite.hop = undefined;
-      } else if (crystal.state === 'moving' && !this.calm) {
-        lift = 2 + Math.sin(now / 320 + target.x) * 2;
       }
-      const isWaste = crystal.state === 'dropped';
+      const isWaste = wagon.state === 'dropped';
       sprite.body
         .setPosition(x, y - lift)
-        .setDepth(target.y + 20)
-        .setScale((isWaste ? 0.75 : 0.88) * (crystal.size ?? 1))
-        .setAlpha(isWaste && crystal.look !== 'lost' ? 0.85 : 1);
-      if (leavesTrail && crystal.state === 'moving' && old && old.distance !== crystal.distance) this.trail.emitParticleAt(x, y - 14 - lift);
+        // Piles float in front of everything, and a wagon with a problem must not hide behind a building.
+        .setDepth(target.y + (wagon.state === 'moving' && wagon.look === 'whole' ? 20 : 1200))
+        .setScale((isWaste ? 0.85 : 1) * (wagon.size ?? 1))
+        .setAlpha(isWaste && wagon.look !== 'lost' ? 0.85 : 1);
+      sprite.plate.setScale(this.signScale(sprite.body.scale));
+      if (leavesTrail && wagon.state === 'moving' && old && old.distance !== wagon.distance) this.trail.emitParticleAt(x, y - 2);
     }
   }
 
-  /** Sparks, dust and a sound when something happens to a crystal. */
-  private showChange(sprite: CrystalSprite, old: Crystal & { look: Look }, crystal: Crystal & { look: Look }, now: number): void {
+  /** Sparks, dust and a sound when something happens to a wagon. */
+  private showChange(sprite: WagonSprite, old: Wagon & { look: Look }, wagon: Wagon & { look: Look }, now: number): void {
     const { x, y } = sprite.body;
-    const { state, look, pile } = crystal;
+    const { state, look, pile } = wagon;
     if (old.state === state) {
-      if (old.row === crystal.row) return;
+      if (old.row === wagon.row) return;
       const broke = look === 'broken' && old.look !== 'broken';
-      this.burst(broke ? 0xffa24d : 0xbdf4ff, broke ? 14 : 7, x, y - 14);
+      this.burst(broke ? 0xffa24d : 0xffe9a8, broke ? 14 : 7, x, y - 14);
       this.onHappening(broke ? 'broke' : 'worked', 0);
       return;
     }
@@ -398,75 +442,108 @@ export class BoardScene extends Phaser.Scene {
     this.sparks.setParticleTint(color).explode(count, x, y);
   }
 
-  private crystalPoint({ state, road, distance, lane, pile, size = 1, source }: Crystal): Point {
+  /** How much larger the signs are drawn, so that they stay readable when the board is small. */
+  private signScale(size = 1): number {
+    return Math.max(1, READABLE / (SIGN_TEXT * this.pageZoom() * size));
+  }
+
+  private wagonPoint({ state, road, distance, lane, pile, size = 1, source }: Wagon): Point {
+    const gap = 36 * size * this.signScale(size);
     if (this.sources.length && state !== 'moving') {
       const { art, at } = source === undefined ? { art: this.buildings[road].art, at: this.plots[road] } : this.sources[source];
       const { x, y } = tileToWorld(at);
       // The front counter piles up to the right, because the name of a table is on its left.
       const left = source === undefined && road === this.plots.length - 1 ? 0.3 : 2;
-      return { x: x + ((pile % 5) - left) * 36 * size, y: y - spritesData.frames[art].height + 4 - Math.floor(pile / 5) * 36 * size };
+      return { x: x + ((pile % 5) - left) * gap, y: y - spritesData.frames[art].height + 4 - Math.floor(pile / 5) * 36 * size };
     }
+    if (state === 'moving' || state === 'refused') return laneOnRoad(this.roads[road], distance, lane);
     const { x, y } = pointOnRoad(this.roads[road], distance);
-    if (state === 'moving' || state === 'refused') {
-      return { x, y: y + lane * 11 };
-    }
     // Everything else floats above its building, so the name below stays readable.
     const stop = Math.round(distance);
     const art = stop === this.roads[0].length - 1 ? 'store' : this.buildings[stop - 1].art;
     const top = y - spritesData.frames[art].height + 4;
-    if (state === 'dropped') return { x: x + FROM_MIDDLE[pile % 5] * 33, y: top - Math.floor(pile / 5) * 34 };
-    if (state === 'accepted' || state === 'working') return { x: x + ((pile % 5) - 2) * 36 * size, y: top - Math.floor(pile / 5) * 36 * size };
+    if (state === 'dropped') return { x: x + FROM_MIDDLE[pile % 5] * gap, y: top - Math.floor(pile / 5) * 34 };
+    if (state === 'accepted' || state === 'working') return { x: x + ((pile % 5) - 2) * gap, y: top - Math.floor(pile / 5) * 36 * size };
     // The yard: on the grass behind the building, where no road passes.
     if (state === 'spilled') return { x: x + 70 + (pile % 5) * 20, y: y - 70 + Math.floor(pile / 5) * 16 + (pile % 5) * 10 };
     return { x, y: top };
   }
 
-  private crystalUnder(pointer: Phaser.Input.Pointer): string | undefined {
+  private wagonUnder(pointer: Phaser.Input.Pointer): string | undefined {
     const point = screenToWorld(pointer, this.view, this.scale);
     let nearest: string | undefined;
-    let reach = CRYSTAL_REACH;
-    for (const [id, { body }] of this.crystals) {
-      const distance = Math.hypot(body.x - point.x, body.y - 12 - point.y);
+    let reach = WAGON_REACH;
+    for (const [id, { body }] of this.wagons) {
+      const distance = Math.hypot(body.x - point.x, body.y - 16 - point.y);
       if (distance < reach) [nearest, reach] = [id, distance];
     }
     return nearest;
   }
 
-  private addCrystal({ id, tag }: Row): CrystalSprite {
-    const shadow = this.add.graphics().fillStyle(0x16301a, 0.3).fillEllipse(0, 5, 28, 11);
-    const glow = this.add.image(0, -14, 'glow').setScale(0.6).setBlendMode(Phaser.BlendModes.ADD);
-    const outline = this.add
-      .image(0, -14, 'art', 'gem')
-      .setScale(1.16 / spritesData.frames.gem.density)
-      .setTint(0x10273a)
-      .setTintMode(Phaser.TintModes.FILL);
-    const gem = this.add.image(0, -14, 'art', 'gem').setScale(1 / spritesData.frames.gem.density);
+  private addWagon({ id, tag, goods: load }: Row): WagonSprite {
+    const glow = this.add.image(0, -16, 'glow').setScale(0.8);
+    const cart = this.add.image(0, 0, 'life', 'wagon_se');
+    const horse = this.add.image(0, 0, 'life', 'horse_se_0').setAlpha(0);
+    const goods = this.add.image(0, 0, 'life', load);
+    const width = Math.max(20, 9 + tag.length * 7);
+    const sign = this.add.image(0, 0, 'sign').setDisplaySize(width, 15);
     const label = this.add
-      .text(0, -14, tag, { fontFamily: 'system-ui, sans-serif', fontSize: '48px', fontStyle: 'bold', color: '#0b2233' })
+      .text(0, 0, tag, { fontFamily: 'system-ui, sans-serif', fontSize: '48px', fontStyle: 'bold', color: '#3b2412' })
       .setOrigin(0.5)
-      .setScale(tag.length > 2 ? 0.27 : 0.38); // drawn large and shrunk, so it stays sharp when zoomed in
+      .setScale(0.24); // drawn large and shrunk, so it stays sharp when zoomed in
+    const mark = this.add.image(width / 2, -7, 'mark_lost').setDisplaySize(13, 13);
     const dots = this.add.graphics();
-    const cross = this.add.graphics();
-    for (const [width, color] of [[8, 0x3a0a0d], [4.5, 0xff4d57]]) {
-      cross.lineStyle(width, color).beginPath().moveTo(9, -38).lineTo(21, -26).moveTo(21, -38).lineTo(9, -26).strokePath();
-    }
-    const sprite: CrystalSprite = { body: this.add.container(0, 0, [shadow, glow, outline, gem, label, dots, cross]), gem, outline, glow, cross, dots };
-    this.crystals.set(id, sprite);
+    const plate = this.add.container(0, 0, [sign, label, mark, dots]);
+    const sprite: WagonSprite = { body: this.add.container(0, 0, [glow, horse, cart, goods, plate]), cart, horse, goods, plate, sign, mark, glow, dots };
+    this.wagons.set(id, sprite);
     return sprite;
   }
 
-  private drawDots({ dots }: CrystalSprite, { values }: Row): void {
+  private drawDots({ dots }: WagonSprite, { values }: Row): void {
     const count = Object.values(values).find((value) => Array.isArray(value))?.length ?? 0;
-    dots.clear().fillStyle(0x0b2233);
-    for (let i = 0; i < count; i++) dots.fillCircle((i - (count - 1) / 2) * 6.5, -4.5, 2.3);
+    dots.clear().fillStyle(0x3b2412);
+    for (let i = 0; i < count; i++) dots.fillCircle((i - (count - 1) / 2) * 6.5, 11, 2.3);
   }
 
-  private dress({ gem, outline, glow, cross }: CrystalSprite, { look, state }: Crystal & { look: Look }): void {
-    const frame = look === 'broken' ? 'gem_broken' : look === 'wrong' ? 'gem_wrong' : 'gem';
-    gem.setFrame(frame);
-    outline.setFrame(frame);
-    glow.setTint(look === 'broken' ? 0xff8a2b : look === 'wrong' ? 0xa066ff : 0x35c8ff).setAlpha(state === 'dropped' ? 0 : 0.55);
-    cross.setVisible(look === 'lost' || state === 'refused' || state === 'error');
+  /** Shows what a wagon carries and what is wrong with it. Goods that lie in a pile have left their wagon. */
+  private dress(sprite: WagonSprite, wagon: Wagon & { look: Look }): void {
+    const { cart, horse, goods, plate, sign, mark, glow } = sprite;
+    const { look, state, row } = wagon;
+    const rolls = isOnRoad(wagon);
+    const problem = look === 'lost' || state === 'refused' || state === 'error' ? 'lost' : look;
+    cart.setVisible(rolls);
+    horse.setVisible(rolls);
+    if (!rolls) setLife(goods, row.goods).setPosition(0, -9);
+    sprite.heading = undefined; // so that the next drive sets the goods again
+    plate.setY(rolls ? -42 : -4);
+    // A lost wagon keeps the color of what was wrong with it.
+    sign.setTexture(look === 'broken' || look === 'wrong' ? `sign_${look}` : 'sign');
+    mark.setVisible(problem !== 'whole');
+    if (problem !== 'whole') mark.setTexture(`mark_${problem}`);
+    // A broken wagon leans to one side.
+    for (const part of [cart, goods]) part.setAngle(look === 'broken' ? 8 : 0);
+    goods.setTint(look === 'broken' ? 0xa09488 : 0xffffff);
+    glow.setTint(look === 'broken' ? 0xff8a2b : 0xa066ff).setAlpha((look === 'broken' || look === 'wrong') && state !== 'dropped' ? 0.5 : 0);
+  }
+
+  /** Turns a wagon the way its road goes. A horse pulls it when there is room, and otherwise it hangs behind the wagon in front. */
+  private drive(sprite: WagonSprite, wagon: Wagon, all: Wagon[], moves: boolean): void {
+    const { body, cart, horse, goods } = sprite;
+    const { road, distance, lane, size = 1, row } = wagon;
+    const { heading, length } = laneOnRoad(this.roads[road], distance, lane);
+    if (sprite.heading !== heading) {
+      sprite.heading = heading;
+      setLife(cart, `wagon_${heading}`);
+      setLife(goods, `${row.goods}_${heading}`).setPosition(0, 0);
+      const [x, y] = { se: [1, 1], sw: [-1, 1], nw: [-1, -1], ne: [1, -1] }[heading];
+      horse.setPosition(x * HARNESS * 64, y * HARNESS * 32);
+      // The horse is nearer to the viewer than its wagon when the road comes closer.
+      body.moveTo(horse, y > 0 ? 3 : 1);
+    }
+    const room = (TEAM * size) / length;
+    const isPulled = !all.some((other) => other !== wagon && isOnRoad(other) && other.road === road && Math.abs(other.lane - lane) < 0.4 && other.distance > distance && other.distance - distance < room);
+    setLife(horse, `horse_${heading}_${TROT[moves ? Math.floor(distance * length * STEPS_PER_TILE) % TROT.length : 0]}`);
+    horse.setAlpha(this.calm || !moves ? Number(isPulled) : Phaser.Math.Linear(horse.alpha, Number(isPulled), 0.2));
   }
 
   private show(view: View): void {
@@ -515,7 +592,8 @@ export class BoardScene extends Phaser.Scene {
 
   private addEffects(): void {
     const flying = { emitting: false, blendMode: 'ADD', scale: { start: 0.16, end: 0 } };
-    this.trail = this.add.particles(0, 0, 'glow', { ...flying, lifespan: 420, alpha: { start: 0.45, end: 0 }, tint: 0x6fe3f5 }).setDepth(-800);
+    // Dust behind the wheels.
+    this.trail = this.add.particles(0, 0, 'glow', { emitting: false, lifespan: 600, scale: { start: 0.12, end: 0.3 }, alpha: { start: 0.3, end: 0 }, tint: 0xf3dfba }).setDepth(-800);
     this.sparks = this.add.particles(0, 0, 'glow', { ...flying, lifespan: { min: 300, max: 650 }, speed: { min: 40, max: 150 }, gravityY: 180 }).setDepth(3000);
     this.dust = this.add.particles(0, 0, 'glow', {
       emitting: false,
@@ -622,6 +700,50 @@ function artFor(op: Op | null): Art {
     case 'union':
     case 'join':
       return op.type;
+  }
+}
+
+/** On its wagon, and not in a pile or in a station. */
+function isOnRoad({ state }: Wagon): boolean {
+  return state === 'moving' || state === 'refused';
+}
+
+/** Shows a picture of the second sheet, standing on the point where the image is. */
+function setLife(image: Phaser.GameObjects.Image, art: LifeArt): Phaser.GameObjects.Image {
+  const { density, anchor } = lifeData.frames[art];
+  return image.setTexture('life', art).setOrigin(anchor.x, anchor.y).setScale(1 / density);
+}
+
+/** The wooden signs of the wagons and the marks on them. The legend shows the same ones, from style.css. */
+function makeSigns(scene: Phaser.Scene): void {
+  for (const [name, paper, edge] of [['sign', '#f8ebc8', '#6b4226'], ['sign_broken', '#ffb469', '#8a3d0c'], ['sign_wrong', '#d3b8ff', '#5b2f9e']]) {
+    const texture = scene.textures.createCanvas(name, 128, 64)!;
+    const { context } = texture;
+    context.fillStyle = paper;
+    context.strokeStyle = edge;
+    context.lineWidth = 7;
+    context.beginPath();
+    context.roundRect(4, 4, 120, 56, 12);
+    context.fill();
+    context.stroke();
+    texture.refresh();
+  }
+  for (const [name, color, text] of [['mark_broken', '#b8480b', '!'], ['mark_wrong', '#6a35b8', '?'], ['mark_lost', '#c22a22', '✕']]) {
+    const texture = scene.textures.createCanvas(name, 64, 64)!;
+    const { context } = texture;
+    context.fillStyle = color;
+    context.strokeStyle = '#fff3dc';
+    context.lineWidth = 6;
+    context.beginPath();
+    context.arc(32, 32, 28, 0, 2 * Math.PI);
+    context.fill();
+    context.stroke();
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 42px system-ui, sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(text, 32, 35);
+    texture.refresh();
   }
 }
 

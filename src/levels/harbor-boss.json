@@ -49,6 +49,11 @@
     },
     {"id":"table","name":"Bronze tables","art":"store","at":"SE"}
   ],
+  "wagons": {
+    "file": {"goods": "crates", "name": "One file from the storm wagons", "sign": "F and a number"},
+    "order": {"goods": "gold", "name": "One change to an order", "sign": "the order number"},
+    "tide": {"goods": "barrels", "name": "One reading of the tide", "sign": "T and a number"}
+  },
   "controls": [
     {
       "id": "files",
@@ -111,14 +116,14 @@
         {
           "time": "09:00",
           "name": "The wagons bring files",
-          "route": ["files","harbor","table"],
+          "route": ["files","harbor","table"], "wagon": "file",
           "rows": "F1 F2",
           "outcomes": [{"text":"Both files are loaded."}]
         },
         {
           "time": "11:00",
           "name": "Order 5 is cancelled",
-          "route": ["db","harbor","table"],
+          "route": ["db","harbor","table"], "wagon": "order",
           "rows": "5",
           "outcomes": [
             {
@@ -134,7 +139,7 @@
         {
           "time": "12:00",
           "name": "The tide rises",
-          "route": ["bus","harbor","table"],
+          "route": ["bus","harbor","table"], "wagon": "tide",
           "rows": "T1 T2",
           "outcomes": [
             {
@@ -160,7 +165,7 @@
         {
           "time": "18:00",
           "name": "The guild's change log is emptied",
-          "route": ["db","harbor","table"],
+          "route": ["db","harbor","table"], "wagon": "order",
           "rows": "6 7",
           "outcomes": [
             {
@@ -181,7 +186,7 @@
         {
           "time": "23:00",
           "name": "The wagons add \"damage\"",
-          "route": ["files","harbor","table"],
+          "route": ["files","harbor","table"], "wagon": "file",
           "rows": "F3 F4",
           "outcomes": [
             {
@@ -208,7 +213,7 @@
         {
           "time": "02:00",
           "name": "Lightning: all machines restart",
-          "route": ["harbor","table"],
+          "route": ["harbor","table"], "wagon": "tide",
           "rows": "T8 T9",
           "outcomes": [
             {

@@ -73,7 +73,7 @@
           "variable": "orders",
           "name": "Order mine",
           "noun": "Order",
-          "nameColumn": "order_id", "art": "mine",
+          "nameColumn": "order_id", "art": "mine", "goods": "ore",
           "columns": [
             {"name": "order_id", "type": "INT"},
             {"name": "town", "type": "STRING"},
@@ -87,7 +87,7 @@
           "name": "Customer town",
           "noun": "Customer",
           "nameColumn": "customer_name",
-          "art": "town",
+          "art": "town", "goods": "scrolls",
           "columns": [
             {"name": "town", "type": "STRING"},
             {"name": "customer_no", "type": "INT"},
@@ -142,7 +142,7 @@
           "variable": "north",
           "name": "North mine",
           "noun": "Order",
-          "nameColumn": "order_id", "art": "mine",
+          "nameColumn": "order_id", "art": "mine", "goods": "ore",
           "columns": [
             {"name": "order_id", "type": "INT"},
             {"name": "town", "type": "STRING"},
@@ -155,7 +155,7 @@
           "variable": "south",
           "name": "South mine",
           "noun": "Order",
-          "nameColumn": "order_id", "art": "mine_south",
+          "nameColumn": "order_id", "art": "mine_south", "goods": "stone",
           "columns": [
             {"name": "order_id", "type": "INT"},
             {"name": "town", "type": "STRING"},
@@ -170,7 +170,7 @@
           "name": "Customer town",
           "noun": "Customer",
           "nameColumn": "customer_name",
-          "art": "town",
+          "art": "town", "goods": "scrolls",
           "columns": [
             {"name": "town", "type": "STRING"},
             {"name": "customer_no", "type": "INT"},
@@ -246,7 +246,7 @@
     "tips": [
       "A gate stands where two roads meet. It can't be moved, but you choose its settings below the board.",
       "Run stays off until every setting of every gate is chosen.",
-      "A gate can make extra crystals from one row. Click one to see which row it came from.",
+      "A gate can make extra wagons from one row. Click one to see which row it came from.",
       "Every mine and town has its own table on the right. Read them before you run."
     ]
   },
