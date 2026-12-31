@@ -111,6 +111,16 @@ One level for each objective of the August 2026 exam guide. The full plan is in 
 
 The buildings and nature come from the [KayKit Medieval Hexagon Pack](https://kaylousberg.itch.io/kaykit-medieval-hexagon) by Kay Lousberg (CC0). See [CREDITS.md](CREDITS.md).
 
+## Author & Certifications
+
+**Felipe Castro**<br>
+Senior Data Engineer @ EPAM Systems<br>
+[GitHub](https://github.com/felipecastro-data) · [LinkedIn](https://www.linkedin.com/in/felipecastro-data/)
+
+- 🏅 **[DP-700: Microsoft Certified: Fabric Data Engineer Associate](https://learn.microsoft.com/api/credentials/share/en-us/FelipeCastro-8026/96572499DF943EBC?sharingId=13D660F56C1DFFA3)**
+- 🏅 **[DP-600: Microsoft Certified: Fabric Analytics Engineer Associate](https://learn.microsoft.com/api/credentials/share/en-us/FelipeCastro-8026/6C5A2F5A8A5864FC?sharingId=13D660F56C1DFFA3)**
+- 🏅 **[PL-300: Microsoft Certified: Power BI Data Analyst Associate](https://learn.microsoft.com/api/credentials/share/en-us/FelipeCastro-8026/F853AABE365874B3?sharingId=13D660F56C1DFFA3)**
+
 ## Disclaimer
 
 Unofficial study game. Not affiliated with or endorsed by Databricks. All levels and questions are written from scratch, and none come from the real exam.

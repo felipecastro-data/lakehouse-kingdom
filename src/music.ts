@@ -1,9 +1,8 @@
 // The music: three slow tunes for lute and flute, written for this game. Like the other sounds, the browser plays them from notes.
+// They go round without a pause: every tune ends with a part C, a few bars that lead into the next one.
 // They use only the white keys, as the crystals do, so a crystal that arrives always fits the tune.
 
 interface Tune {
-  /** Seconds per eighth note. */
-  pace: number;
   /** Eighth notes in a bar. */
   bar: number;
   /** The lute under the melody: at which eighth of the bar it plays which note of the chord. */
@@ -13,6 +12,9 @@ interface Tune {
   /** The order of the parts. In capitals the lute has the melody, and in small letters the flute. */
   form: string;
 }
+
+/** Seconds per eighth note. The same in every tune, so the beat goes on from one to the next. */
+const PACE = 0.36;
 
 /** From low to high. */
 const CHORDS: Record<string, string[]> = {
@@ -26,10 +28,9 @@ const CHORDS: Record<string, string[]> = {
 
 export const TUNES: Tune[] = [
   {
-    pace: 0.34,
     bar: 6,
     strum: [[0, 0], [2, 1], [4, 2]],
-    form: 'AaBA',
+    form: 'AaBAc',
     parts: {
       A: [
         ['Dm', 'D4:2 F4:1 G4:1 A4:2'],
@@ -51,13 +52,16 @@ export const TUNES: Tune[] = [
         ['C', 'G4:2 E4:2 C4:2'],
         ['Dm', 'D4:6'],
       ],
+      C: [
+        ['Am', 'C5:3 B4:2 A4:1'],
+        ['F', 'A4:3 F4:2 A4:1'],
+      ],
     },
   },
   {
-    pace: 0.38,
     bar: 8,
     strum: [[0, 0], [2, 2], [4, 1], [6, 2]],
-    form: 'AbA',
+    form: 'AbAc',
     parts: {
       A: [
         ['G', 'B4:3 A4:1 G4:2 D4:2'],
@@ -79,13 +83,16 @@ export const TUNES: Tune[] = [
         ['F', 'A4:3 G4:1 F4:2 A4:2'],
         ['G', 'G4:6 -:2'],
       ],
+      C: [
+        ['C', 'E4:2 G4:2 C5:4'],
+        ['Em', 'B4:3 A4:1 G4:4'],
+      ],
     },
   },
   {
-    pace: 0.36,
     bar: 6,
     strum: [[0, 0], [1, 1], [2, 2], [3, 1], [4, 2]],
-    form: 'AbAa',
+    form: 'AbAaC',
     parts: {
       A: [
         ['Am', 'A4:3 E4:3'],
@@ -107,12 +114,16 @@ export const TUNES: Tune[] = [
         ['Em', 'B4:2 A4:1 G4:3'],
         ['Am', 'A4:5 -:1'],
       ],
+      C: [
+        ['F', 'A4:3 C5:2 A4:1'],
+        ['C', 'G4:3 E4:3'],
+      ],
     },
   },
 ];
 
-/** Seconds of silence after a tune, so the music never feels like a loop. */
-const REST = 7;
+/** How many seconds before the end of a tune the next one is planned, so a busy page never makes it late. */
+const AHEAD = 4;
 
 /** Reads "D4:2 -:1". Silence has no frequency. */
 export function readBar(melody: string): { frequency?: number; length: number }[] {
@@ -127,20 +138,19 @@ function frequencyOf(name: string): number {
   return 440 * 2 ** (steps / 12 + Number(name[1]) - 4);
 }
 
-/** Plays the tunes one after the other, for as long as the page is open. */
-export function playTunes(audio: AudioContext, output: AudioNode, index = 0): void {
-  const start = audio.currentTime + 0.3;
-  const end = start + scheduleTune(audio, output, TUNES[index % TUNES.length], start) + REST;
-  // This makes no sound. It only tells when the next tune has to start, also after the page has been paused.
+/** Plays the tunes round and round, for as long as the page is open. */
+export function playTunes(audio: AudioContext, output: AudioNode, index = 0, start = audio.currentTime + 0.3): void {
+  const end = start + scheduleTune(audio, output, TUNES[index % TUNES.length], start);
+  // This makes no sound. It only tells when to plan the next tune, also after the page has been paused.
   const timer = new ConstantSourceNode(audio, { offset: 0 });
-  timer.onended = () => playTunes(audio, output, index + 1);
+  timer.onended = () => playTunes(audio, output, index + 1, Math.max(end, audio.currentTime));
   timer.connect(output);
   timer.start(start);
-  timer.stop(end);
+  timer.stop(end - AHEAD);
 }
 
 /** Plans every note of a tune, and gives back its length in seconds. */
-export function scheduleTune(audio: BaseAudioContext, output: AudioNode, { pace, bar, strum, parts, form }: Tune, start: number): number {
+export function scheduleTune(audio: BaseAudioContext, output: AudioNode, { bar, strum, parts, form }: Tune, start: number): number {
   const lute = new StereoPannerNode(audio, { pan: -0.25 });
   const flute = new StereoPannerNode(audio, { pan: 0.3 });
   lute.connect(output);
@@ -150,14 +160,14 @@ export function scheduleTune(audio: BaseAudioContext, output: AudioNode, { pace,
   for (const letter of form) {
     const isFlute = letter !== letter.toUpperCase();
     for (const [chord, melody] of parts[letter.toUpperCase()]) {
-      for (const [eighth, tone] of strum) pluck(audio, lute, frequencyOf(CHORDS[chord][tone]), at + eighth * pace, eighth ? 0.16 : 0.26);
+      for (const [eighth, tone] of strum) pluck(audio, lute, frequencyOf(CHORDS[chord][tone]), at + eighth * PACE, eighth ? 0.16 : 0.26);
       let eighth = 0;
       for (const { frequency, length } of readBar(melody)) {
-        if (frequency && isFlute) blow(audio, flute, frequency, at + eighth * pace, length * pace);
-        else if (frequency) pluck(audio, lute, frequency, at + eighth * pace, eighth % 2 ? 0.34 : 0.42);
+        if (frequency && isFlute) blow(audio, flute, frequency, at + eighth * PACE, length * PACE);
+        else if (frequency) pluck(audio, lute, frequency, at + eighth * PACE, eighth % 2 ? 0.34 : 0.42);
         eighth += length;
       }
-      at += bar * pace;
+      at += bar * PACE;
     }
   }
   return at - start;
