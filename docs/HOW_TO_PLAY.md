@@ -14,7 +14,7 @@ Open https://felipecastro-data.github.io/lakehouse-kingdom/ in a desktop browser
 ## Choosing (every region except the Marketplace)
 
 1. **Read.** Buildings with a "?" have something to say. Click them. The text appears on the right.
-2. **Choose** one option in each box below the board. The gold number is its price in credits.
+2. **Choose** one option in each box below the board. The small number is its price in credits.
 3. **Press Run.** The day passes hour by hour. The list on the right turns green or red.
 4. **Find the cause.** The box at the top explains one problem at a time. Click another one to see it. If you moved the board, double-click the ground to see the whole level again.
 5. **Change the settings and run again,** until every day goes well. The same settings must work on all days, and the later ones bring surprises.
