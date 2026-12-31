@@ -1,15 +1,15 @@
 // The people and animals that live on the maps. Nothing here changes the game: they only make the kingdom look alive.
 // Like the runs, they are worked out from the time alone, so the board and the maps of the menu can both draw them.
 import type { LifeArt } from './art';
-import { type Heading, type Tile, headingOf } from './iso';
+import { type Heading, type Tile, distanceToLine, headingOf } from './iso';
 
 type Walker = 'farmer' | 'maid' | 'cow';
 
-/** Someone who walks around a loop, works or grazes on one spot, or a field that just lies there. */
+/** Someone who walks around a loop, works on one spot, grazes and now and then takes a few steps, or a field that just lies there. */
 type Villager =
   | { does: 'walks'; who: Walker; loop: Tile[]; behind: number }
   | { does: 'works'; who: 'farmer' | 'maid'; at: Tile; faces: 'se' | 'sw' }
-  | { does: 'grazes'; who: 'cow' | 'sheep'; at: Tile; faces: 'se' | 'sw' }
+  | { does: 'grazes'; who: 'cow' | 'sheep'; at: Tile; faces: Heading }
   | { does: 'lies'; at: Tile };
 
 export type Villagers = Villager[];
@@ -23,9 +23,16 @@ export interface Figure {
 /** Tiles from the middle of a road or a building that stay free. */
 export const CLEARANCE = 0.55;
 const TILES_PER_SECOND = 0.28;
-const STEPS_PER_TILE = 9;
-const WALK = [0, 1, 0, 3] as const;
-const SWING = [0, 1, 2, 1] as const;
+const STEPS_PER_TILE = 22;
+/** The pictures of two steps, and of one swing of a scythe. */
+const WALK = [0, 2, 1, 2, 0, 4, 3, 4] as const;
+const SWING = [0, 1, 2, 3, 4, 3, 2, 1] as const;
+const SWINGS_PER_SECOND = 7;
+/** An animal grazes, walks this far, grazes there, and walks back. */
+const AMBLE = 0.3;
+const GRAZES_FOR = 3.2;
+const BITES_PER_SECOND = 2.2;
+const BACK: Record<Heading, Heading> = { se: 'nw', nw: 'se', sw: 'ne', ne: 'sw' };
 
 const tile = (col: number, row: number): Tile => ({ col, row });
 
@@ -51,7 +58,7 @@ function flock(col: number, row: number): Villager[] {
   return [
     { does: 'grazes', who: 'sheep', at: tile(col - 0.4, row - 0.1), faces: 'se' },
     { does: 'grazes', who: 'sheep', at: tile(col + 0.1, row - 0.4), faces: 'sw' },
-    { does: 'grazes', who: 'sheep', at: tile(col + 0.35, row + 0.25), faces: 'se' },
+    { does: 'grazes', who: 'sheep', at: tile(col + 0.35, row + 0.25), faces: 'nw' },
   ];
 }
 
@@ -76,21 +83,30 @@ const GROUPS: Record<string, Villager[][]> = {
 /** The groups that have room between these roads and buildings. */
 export function villagersFor(map: string, roads: Tile[][], places: Tile[]): Villager[] {
   const lines = [...places.map((place) => [place, place]), ...roads.flatMap((road) => road.slice(1).map((to, i) => [road[i], to]))];
-  return (GROUPS[map] ?? MEADOWS).filter((group) => group.flatMap(spotsOf).every((spot) => lines.every(([from, to]) => distanceTo(spot, from, to) >= CLEARANCE))).flat();
+  return (GROUPS[map] ?? MEADOWS).filter((group) => group.flatMap(spotsOf).every((spot) => lines.every(([from, to]) => distanceToLine(spot, from, to) >= CLEARANCE))).flat();
 }
 
 export function villagersAt(villagers: Villager[], seconds: number): Figure[] {
   return villagers.map((villager, i): Figure => {
     if (villager.does === 'lies') return { art: 'field', at: villager.at };
-    if (villager.does === 'works') return { art: `${villager.who}_${villager.faces}_work_${SWING[Math.floor(seconds * 3 + i) % SWING.length]}` as LifeArt, at: villager.at };
+    if (villager.does === 'works') return { art: `${villager.who}_${villager.faces}_work_${SWING[Math.floor(seconds * SWINGS_PER_SECOND + i * 3) % SWING.length]}` as LifeArt, at: villager.at };
     if (villager.does === 'grazes') {
-      // The head goes up for a moment, and not for all of them at once.
-      const looksUp = (seconds + i * 2.7) % 9 < 2;
-      return { art: villager.who === 'sheep' ? `sheep_${villager.faces}_${looksUp ? 0 : 1}` : `cow_${villager.faces}_${looksUp ? '0' : 'graze'}`, at: villager.at };
+      const walksFor = AMBLE / TILES_PER_SECOND;
+      const round = (seconds + i * 1.7) % (2 * (GRAZES_FOR + walksFor));
+      const isBack = round >= GRAZES_FOR + walksFor;
+      const walked = Math.max(0, (round % (GRAZES_FOR + walksFor)) - GRAZES_FOR) * TILES_PER_SECOND;
+      const at = amble(villager.at, villager.faces, isBack ? AMBLE - walked : walked);
+      const pose = walked ? WALK[Math.floor(walked * STEPS_PER_TILE) % WALK.length] : (`graze_${(Math.floor(seconds * BITES_PER_SECOND + i / 2) % 2) as 0 | 1}` as const);
+      return { art: `${villager.who}_${isBack ? BACK[villager.faces] : villager.faces}_${pose}`, at };
     }
     const { at, heading, distance } = walk(villager.loop, seconds * TILES_PER_SECOND - villager.behind);
     return { art: `${villager.who}_${heading}_${WALK[Math.floor(distance * STEPS_PER_TILE) % WALK.length]}`, at };
   });
+}
+
+function amble({ col, row }: Tile, heading: Heading, far: number): Tile {
+  const [cols, rows] = { se: [1, 0], nw: [-1, 0], sw: [0, 1], ne: [0, -1] }[heading];
+  return tile(col + cols * far, row + rows * far);
 }
 
 /** Where a loop leads after this many tiles. */
@@ -107,18 +123,12 @@ function walk(loop: Tile[], tiles: number): { at: Tile; heading: Heading; distan
 }
 
 /** Where a villager can be. For a loop also points between its corners, because a road can cross it there. */
-function spotsOf(villager: Villager): Tile[] {
+export function spotsOf(villager: Villager): Tile[] {
+  if (villager.does === 'grazes') return [villager.at, amble(villager.at, villager.faces, AMBLE)];
   if (villager.does !== 'walks') return [villager.at];
   const { loop } = villager;
   return loop.flatMap((from, i) => {
     const to = loop[(i + 1) % loop.length];
     return Array.from({ length: 10 }, (_, step) => tile(from.col + ((to.col - from.col) * step) / 10, from.row + ((to.row - from.row) * step) / 10));
   });
-}
-
-function distanceTo(spot: Tile, from: Tile, to: Tile): number {
-  const [cols, rows] = [to.col - from.col, to.row - from.row];
-  const length = cols ** 2 + rows ** 2;
-  const part = length && Math.min(1, Math.max(0, ((spot.col - from.col) * cols + (spot.row - from.row) * rows) / length));
-  return Math.hypot(spot.col - from.col - cols * part, spot.row - from.row - rows * part);
 }

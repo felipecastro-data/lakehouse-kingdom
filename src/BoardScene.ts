@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
-import { type Art, type LifeArt, SHEETS } from './art';
+import { type Art, type LifeArt, type NatureArt, SHEETS } from './art';
 import {
   BOARD_CENTER,
+  TILE_H,
+  TILE_W,
   type Heading,
   type Point,
   type Size,
@@ -22,8 +24,11 @@ import {
 import type { GoldObject } from './gold';
 import type { Wagon, Look } from './playback';
 import type { Action } from './quality';
+import { ROAD_PICTURE, ROAD_VIEW, drawRoads } from './road';
+import { sceneryFor } from './scenery';
+import { type Sign, spreadSigns } from './signs';
 import type { Input, Op, Row } from './simulation';
-import { type Villagers, villagersAt, villagersFor } from './villagers';
+import { type Villagers, spotsOf, villagersAt, villagersFor } from './villagers';
 
 const spritesData = SHEETS.sprites.data;
 const lifeData = SHEETS.life.data;
@@ -33,13 +38,6 @@ const BOARDS = import.meta.glob<string>('./assets/*-board.webp', { eager: true, 
 
 /** The board image: pixels per world unit, and where tile (0, 0) is in it. Both are set in art/render.py. */
 const BOARD_IMAGE = { density: 2, x: 660, y: 160 };
-
-const ROAD_LAYERS = [
-  { color: 0x8a5f3c, half: 0.36 },
-  { color: 0xc99a63, half: 0.32 },
-  { color: 0xdbb27a, half: 0.24 },
-];
-const PEBBLES = [0xb98a58, 0xe9c893, 0xa3a7ab];
 
 /** A pile grows from the middle to both sides. */
 const FROM_MIDDLE = [0, 1, -1, 2, -2];
@@ -64,6 +62,14 @@ const LEGEND_STRIP = 74;
 /** World units that a pile of goods takes above a building, and a name below it. */
 const PILE = 45;
 const NAME = 95;
+
+/** Tiles around a building where a wagon passes behind it, also in front of its door, so that it doesn't jump to the front halfway. */
+const DOORWAY = 1.3;
+/** How high above its middle a building holds a pile when the space above its roof is taken, in world units. */
+const LOW_PILE = 70;
+
+/** Signs are drawn over the wagons and the buildings, and under the sparks. */
+const SIGNS = 2500;
 
 /** The text on a sign: its height in world units, and the CSS pixels that it needs to stay readable when the board is small. */
 const SIGN_TEXT = 11.5;
@@ -100,14 +106,19 @@ interface WagonSprite {
   horse: Phaser.GameObjects.Image;
   /** What it carries. In a pile only this and the sign are left. */
   goods: Phaser.GameObjects.Image;
-  /** The sign above it: a board with the row's number, the mark for what is wrong with it, and the dots. */
+  /** The sign above it, which is drawn over all wagons: a board with the row's number, the mark for what is wrong with it, and the dots. */
   plate: Phaser.GameObjects.Container;
   sign: Phaser.GameObjects.Image;
+  /** Holds the sign when it stands away from its wagon, because another sign is in the way. */
+  pole: Phaser.GameObjects.Rectangle;
+  /** How far that is, in world units. */
+  shift: Point;
   mark: Phaser.GameObjects.Image;
   glow: Phaser.GameObjects.Image;
   heading?: Heading;
   /** One dot per item, when the row holds a list. */
   dots: Phaser.GameObjects.Graphics;
+  hasDots: boolean;
   wagon?: Wagon & { look: Look };
   /** The jump from the road to a pile. */
   hop?: { from: Point; start: number };
@@ -138,6 +149,8 @@ export class BoardScene extends Phaser.Scene {
   private plots: Tile[] = [];
   /** In a round with counters, the building of every table. */
   private sources: { art: Art; at: Tile }[] = [];
+  /** The buildings that never change: the mines and the store, or the places of a case. */
+  private fixed: Tile[] = [];
   private scenery: Phaser.GameObjects.GameObject[] = [];
   private ground!: Phaser.GameObjects.Image;
   private region = '';
@@ -161,11 +174,13 @@ export class BoardScene extends Phaser.Scene {
   preload(): void {
     this.load.atlas('art', SHEETS.sprites.url, spritesData);
     this.load.atlas('life', SHEETS.life.url, lifeData);
+    this.load.atlas('nature', SHEETS.nature.url, SHEETS.nature.data);
   }
 
   create(): void {
     makeGlow(this);
     makeSigns(this);
+    this.textures.createCanvas('road', ROAD_PICTURE.width, ROAD_PICTURE.height);
     this.drawBoard();
     this.addEffects();
     this.show(this.view);
@@ -308,16 +323,20 @@ export class BoardScene extends Phaser.Scene {
   /** Clears the board, and draws new roads with the buildings that never change. */
   private layRoads(roads: Tile[][], fixed: { art: Art; at: Tile }[]): void {
     this.roads = roads;
+    this.fixed = fixed.map(({ at }) => at);
     for (const item of this.scenery) item.destroy();
-    for (const { body } of this.wagons.values()) body.destroy();
-    this.wagons.clear();
-    this.scenery = [this.drawRoad(), ...fixed.map(({ art, at }) => this.addArt(art, tileToWorld(at)))];
+    for (const id of this.wagons.keys()) this.removeWagon(id);
     for (const { image, smoke } of this.buildings) {
       image.destroy();
       smoke?.destroy();
     }
     this.buildings = [];
     this.villagers = villagersFor(this.region, roads, this.stops);
+    this.scenery = [
+      this.drawRoad(),
+      ...fixed.map(({ art, at }) => this.addArt(art, tileToWorld(at))),
+      ...sceneryFor(this.region, roads, this.stops, this.villagers.flatMap(spotsOf)).map(({ art, at, size }) => this.addNature(art, tileToWorld(at), size)),
+    ];
     for (const figure of this.figures) figure.destroy();
     this.figures = this.villagers.map(() => this.add.image(0, 0, 'life', 'field'));
   }
@@ -356,15 +375,12 @@ export class BoardScene extends Phaser.Scene {
   setWagons(wagons: (Wagon & { look: Look })[], playing: boolean): void {
     const now = this.time.now;
     const present = new Set(wagons.map(({ row }) => row.id));
-    for (const [id, { body }] of this.wagons) {
-      if (present.has(id)) continue;
-      body.destroy();
-      this.wagons.delete(id);
-    }
+    for (const id of this.wagons.keys()) if (!present.has(id)) this.removeWagon(id);
 
     const leavesTrail = playing && !this.calm && now - this.lastTrail > 45;
     if (leavesTrail) this.lastTrail = now;
 
+    const buildings = [...this.fixed, ...this.plots.filter((_, i) => this.buildings[i] && this.buildings[i].art !== 'plot')].map(tileToWorld);
     for (const wagon of wagons) {
       const { id } = wagon.row;
       const sprite = this.wagons.get(id) ?? this.addWagon(wagon.row);
@@ -390,12 +406,55 @@ export class BoardScene extends Phaser.Scene {
       const isWaste = wagon.state === 'dropped';
       sprite.body
         .setPosition(x, y - lift)
-        // Piles float in front of everything, and a wagon with a problem must not hide behind a building.
-        .setDepth(target.y + (wagon.state === 'moving' && wagon.look === 'whole' ? 20 : 1200))
+        // Piles float in front of everything. On the road a building can hide a wagon, but never its sign.
+        .setDepth(isOnRoad(wagon) ? this.roadDepth(target, buildings) : target.y + 1200)
         .setScale((isWaste ? 0.85 : 1) * (wagon.size ?? 1))
         .setAlpha(isWaste && wagon.look !== 'lost' ? 0.85 : 1);
-      sprite.plate.setScale(this.signScale(sprite.body.scale));
       if (leavesTrail && wagon.state === 'moving' && old && old.distance !== wagon.distance) this.trail.emitParticleAt(x, y - 2);
+    }
+    this.placeSigns(playing && !this.calm);
+  }
+
+  /** A wagon is drawn in front of what is further back, and behind the building that it leaves or reaches. */
+  private roadDepth({ x, y }: Point, buildings: Point[]): number {
+    const near = buildings.filter((at) => Math.hypot((x - at.x) / TILE_W, (y - at.y) / TILE_H) * Math.SQRT2 < DOORWAY);
+    // The small part of y keeps the wagons at one building in order among themselves.
+    return Math.min(y, ...near.map((at) => at.y - 1 + y / 1000));
+  }
+
+  /** Where the names of the buildings are. They are part of the page and lie on top of the board. */
+  private nameBoxes(): Sign[] {
+    const board = this.game.canvas.getBoundingClientRect();
+    const toWorld = (x: number, y: number) => screenToWorld({ x: (x - board.left) * window.devicePixelRatio, y: (y - board.top) * window.devicePixelRatio }, this.view, this.scale);
+    return [...document.querySelectorAll('#labels .name')].map((name) => {
+      const box = name.getBoundingClientRect();
+      const [from, to] = [toWorld(box.left, box.top), toWorld(box.right, box.bottom)];
+      return { left: from.x, right: to.x, top: from.y, bottom: to.y, fixed: true };
+    });
+  }
+
+  /** Puts every sign above its wagon, and moves those on the road where they would cover each other or lie under a name. */
+  private placeSigns(smoothly: boolean): void {
+    const sprites = [...this.wagons.values()];
+    const shifts = spreadSigns([
+      ...sprites.map(({ body, plate, sign, mark, wagon, hasDots }) => {
+        const { x, y } = this.wagonPoint(wagon!);
+        const size = plate.setScale(body.scale * this.signScale(body.scale)).scale;
+        const middle = y + signHeight(wagon!) * body.scale;
+        const half = (sign.displayWidth / 2 + 1) * size;
+        // The mark sticks out at the upper right, and the dots hang below.
+        return { left: x - half, right: x + half + (mark.visible ? 5 * size : 0), top: middle - (mark.visible ? 13 : 8) * size, bottom: middle + (hasDots ? 14 : 8) * size, fixed: !isOnRoad(wagon!) };
+      }),
+      ...this.nameBoxes(),
+    ]);
+    for (const [i, { body, plate, pole, shift, wagon }] of sprites.entries()) {
+      const part = smoothly ? 0.5 : 1;
+      shift.x += (shifts[i].x - shift.x) * part;
+      shift.y += (shifts[i].y - shift.y) * part;
+      const foot = signHeight(wagon!);
+      const [x, y] = [shift.x / body.scale, shift.y / body.scale];
+      plate.setPosition(body.x + shift.x, body.y + foot * body.scale + shift.y).setAlpha(body.alpha);
+      pole.setPosition(0, foot + 12).setSize(1.6, Math.hypot(x, y - 12)).setRotation(Math.atan2(x, 12 - y)).setVisible(Math.hypot(x, y) > 2);
     }
   }
 
@@ -454,7 +513,10 @@ export class BoardScene extends Phaser.Scene {
       const { x, y } = tileToWorld(at);
       // The front counter piles up to the right, because the name of a table is on its left.
       const left = source === undefined && road === this.plots.length - 1 ? 0.3 : 2;
-      return { x: x + ((pile % 5) - left) * gap, y: y - spritesData.frames[art].height + 4 - Math.floor(pile / 5) * 36 * size };
+      // Straight behind it another place may have its name. Then the pile lies lower, in front of its own building.
+      const isBelowName = source !== undefined && this.sources.some((other) => tileToWorld(other.at).x === x && tileToWorld(other.at).y < y);
+      const rise = Math.min(spritesData.frames[art].height - 4, isBelowName ? LOW_PILE : Infinity);
+      return { x: x + ((pile % 5) - left) * gap, y: y - rise - Math.floor(pile / 5) * 36 * size };
     }
     if (state === 'moving' || state === 'refused') return laneOnRoad(this.roads[road], distance, lane);
     const { x, y } = pointOnRoad(this.roads[road], distance);
@@ -473,8 +535,8 @@ export class BoardScene extends Phaser.Scene {
     const point = screenToWorld(pointer, this.view, this.scale);
     let nearest: string | undefined;
     let reach = WAGON_REACH;
-    for (const [id, { body }] of this.wagons) {
-      const distance = Math.hypot(body.x - point.x, body.y - 16 - point.y);
+    for (const [id, { body, plate }] of this.wagons) {
+      const distance = Math.min(Math.hypot(body.x - point.x, body.y - 16 - point.y), Math.hypot(plate.x - point.x, plate.y - point.y));
       if (distance < reach) [nearest, reach] = [id, distance];
     }
     return nearest;
@@ -493,21 +555,31 @@ export class BoardScene extends Phaser.Scene {
       .setScale(0.24); // drawn large and shrunk, so it stays sharp when zoomed in
     const mark = this.add.image(width / 2, -7, 'mark_lost').setDisplaySize(13, 13);
     const dots = this.add.graphics();
-    const plate = this.add.container(0, 0, [sign, label, mark, dots]);
-    const sprite: WagonSprite = { body: this.add.container(0, 0, [glow, horse, cart, goods, plate]), cart, horse, goods, plate, sign, mark, glow, dots };
+    const plate = this.add.container(0, 0, [sign, label, mark, dots]).setDepth(SIGNS);
+    const pole = this.add.rectangle(0, 0, 1.6, 1, 0x6b4226).setOrigin(0.5, 1);
+    const sprite: WagonSprite = { body: this.add.container(0, 0, [glow, horse, cart, goods, pole]), cart, horse, goods, plate, sign, pole, shift: { x: 0, y: 0 }, mark, glow, dots, hasDots: false };
     this.wagons.set(id, sprite);
     return sprite;
   }
 
-  private drawDots({ dots }: WagonSprite, { values }: Row): void {
+  private removeWagon(id: string): void {
+    const { body, plate } = this.wagons.get(id)!;
+    body.destroy();
+    plate.destroy();
+    this.wagons.delete(id);
+  }
+
+  private drawDots(sprite: WagonSprite, { values }: Row): void {
+    const { dots } = sprite;
     const count = Object.values(values).find((value) => Array.isArray(value))?.length ?? 0;
+    sprite.hasDots = count > 0;
     dots.clear().fillStyle(0x3b2412);
     for (let i = 0; i < count; i++) dots.fillCircle((i - (count - 1) / 2) * 6.5, 11, 2.3);
   }
 
   /** Shows what a wagon carries and what is wrong with it. Goods that lie in a pile have left their wagon. */
   private dress(sprite: WagonSprite, wagon: Wagon & { look: Look }): void {
-    const { cart, horse, goods, plate, sign, mark, glow } = sprite;
+    const { cart, horse, goods, sign, mark, glow } = sprite;
     const { look, state, row } = wagon;
     const rolls = isOnRoad(wagon);
     const problem = look === 'lost' || state === 'refused' || state === 'error' ? 'lost' : look;
@@ -515,7 +587,6 @@ export class BoardScene extends Phaser.Scene {
     horse.setVisible(rolls);
     if (!rolls) setLife(goods, row.goods).setPosition(0, -9);
     sprite.heading = undefined; // so that the next drive sets the goods again
-    plate.setY(rolls ? -42 : -4);
     // A lost wagon keeps the color of what was wrong with it.
     sign.setTexture(look === 'broken' || look === 'wrong' ? `sign_${look}` : 'sign');
     mark.setVisible(problem !== 'whole');
@@ -624,31 +695,16 @@ export class BoardScene extends Phaser.Scene {
     return this.add.image(at.x, at.y, 'art', art).setOrigin(anchor.x, anchor.y).setScale(1 / density).setDepth(at.y);
   }
 
-  private drawRoad(): Phaser.GameObjects.Graphics {
-    const road = this.add.graphics().setDepth(-900);
-    for (const { color, half } of ROAD_LAYERS) {
-      for (const [from, to] of this.roads.flatMap((road) => road.slice(1).map((to, i) => [road[i], to]))) {
-        const cols = [from.col, to.col].sort((a, b) => a - b);
-        const rows = [from.row, to.row].sort((a, b) => a - b);
-        const corners = [
-          { col: cols[0] - half, row: rows[0] - half },
-          { col: cols[1] + half, row: rows[0] - half },
-          { col: cols[1] + half, row: rows[1] + half },
-          { col: cols[0] - half, row: rows[1] + half },
-        ].map((tile) => tileToWorld(tile));
-        road.fillStyle(color).fillPoints(corners.map(({ x, y }) => new Phaser.Math.Vector2(x, y)), true);
-      }
-    }
-    // Always the same pebbles in the same places.
-    const chance = new Phaser.Math.RandomDataGenerator(['road']);
-    for (const stops of this.roads) {
-      for (let distance = 0.1; distance < stops.length - 1; distance += 0.035) {
-        const { x, y } = pointOnRoad(stops, distance);
-        const size = chance.realInRange(2, 5);
-        road.fillStyle(chance.pick(PEBBLES), 0.9).fillEllipse(x + chance.realInRange(-18, 18), y + chance.realInRange(-10, 10), size * 2, size);
-      }
-    }
-    return road;
+  private addNature(art: NatureArt, at: Point, size: number): Phaser.GameObjects.Image {
+    const { density, anchor } = SHEETS.nature.data.frames[art];
+    return this.add.image(at.x, at.y, 'nature', art).setOrigin(anchor.x, anchor.y).setScale(size / density).setDepth(at.y);
+  }
+
+  private drawRoad(): Phaser.GameObjects.Image {
+    const texture = this.textures.get('road') as Phaser.Textures.CanvasTexture;
+    drawRoads(texture.canvas, this.roads);
+    texture.refresh();
+    return this.add.image(ROAD_VIEW.x, ROAD_VIEW.y, 'road').setOrigin(0).setDisplaySize(ROAD_VIEW.width, ROAD_VIEW.height).setDepth(-900);
   }
 }
 
@@ -706,6 +762,11 @@ function artFor(op: Op | null): Art {
 /** On its wagon, and not in a pile or in a station. */
 function isOnRoad({ state }: Wagon): boolean {
   return state === 'moving' || state === 'refused';
+}
+
+/** Where a sign is above the ground when nothing is in its way: over the load of a wagon, or on the goods in a pile. */
+function signHeight(wagon: Wagon): number {
+  return isOnRoad(wagon) ? -42 : -4;
 }
 
 /** Shows a picture of the second sheet, standing on the point where the image is. */

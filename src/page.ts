@@ -1,5 +1,5 @@
 // The parts of the page that every screen uses: making elements, pictures from the sprite sheet, and labels on the board.
-import { type Art, type LifeArt, SHEETS } from './art';
+import { type Art, type LifeArt, type NatureArt, SHEETS } from './art';
 import type { BoardScene } from './BoardScene';
 import type { Goods } from './simulation';
 
@@ -16,12 +16,13 @@ export function inPath(units: number): string {
 }
 
 /** One picture from a sheet, standing where its parent says. */
-export function drawArt(art: Art | LifeArt, length = inPath): HTMLElement {
+export function drawArt(art: Art | LifeArt | NatureArt, length = inPath): HTMLElement {
   return h('i', { class: 'art', style: artStyle(art, length) });
 }
 
-export function artStyle(art: Art | LifeArt, length = inPath): string {
-  const { data, url } = art in SHEETS.life.data.frames ? SHEETS.life : SHEETS.sprites;
+export function artStyle(art: Art | LifeArt | NatureArt, length = inPath): string {
+  // The goods called crates are also a building, which no page shows.
+  const { data, url } = [SHEETS.life, SHEETS.nature, SHEETS.sprites].find((sheet) => art in sheet.data.frames)!;
   const { frame, spriteSourceSize, sourceSize, density, anchor } = (data.frames as typeof SHEETS.sprites.data.frames)[art as Art];
   const sheet = data.meta.size;
   return [

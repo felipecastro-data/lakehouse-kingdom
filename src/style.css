@@ -1316,12 +1316,22 @@ dialog li + li {
   background: 0 0 / 155.152% auto no-repeat;
 }
 
-#path-road,
+#path-scenery,
 #path-life {
   position: absolute;
   inset: 0;
 }
 
+/* ROAD_VIEW in road.ts, as parts of PATH_VIEW in page.ts. */
+#path-road {
+  position: absolute;
+  top: calc(120% / 8.5);
+  left: 0;
+  width: 100%;
+  aspect-ratio: 2;
+}
+
+#path-scenery .art,
 #path-life .art {
   pointer-events: none;
 }

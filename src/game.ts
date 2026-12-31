@@ -6,10 +6,12 @@ import { holdMusic, isMusicOn, isMuted, play, setMusicOn, setMuted, startMusic }
 import { type Tile, roadStops, tileToWorld } from './iso';
 import { isMedallion } from './medallion';
 import { type AnyLevel, REGIONS, type Region, isCase } from './levels';
-import { levelStops, roadPath } from './path';
+import { levelStops, roadLine } from './path';
 import { type Wagon, type Look, wagonsAt, lastMoment } from './playback';
 import { hasRules, ruleOf } from './quality';
 import { type Progress, STARS, type Stars, loadFromBrowser, readProgress, saveToBrowser, writeProgress } from './progress';
+import { drawRoads } from './road';
+import { sceneryFor } from './scenery';
 import {
   type Build,
   type Issue,
@@ -34,7 +36,7 @@ import {
 import { CORES_PER_WORKER, type Tuning, busyCores, memoryPerTask, minutesOf, size } from './tuning';
 import sprites from './assets/sprites.json';
 import { type Art, type Kind, PATH_VIEW, artStyle, drawArt, drawLegend, element, h, inPath, keepFocus, lower, placeLabels } from './page';
-import { type Villagers, villagersAt, villagersFor } from './villagers';
+import { type Villagers, spotsOf, villagersAt, villagersFor } from './villagers';
 
 const STEPS_PER_SECOND = 0.4;
 const SPEEDS = [1, 2, 4];
@@ -42,8 +44,6 @@ const SPEEDS = [1, 2, 4];
 const CLICK_DISTANCE = 5;
 /** How close to a plot a station must be dropped, in world units. */
 const SNAP_DISTANCE = 130;
-/** The people on the maps don't need every frame of the screen. */
-const VILLAGERS_MS = 80;
 
 /** The pictures of the maps: the island, and the board of every region. */
 const MAPS = import.meta.glob<string>('./assets/*-board.webp', { eager: true, query: '?url', import: 'default' });
@@ -162,7 +162,12 @@ export function startGame(scene: BoardScene): void {
   for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, startMusic);
   openLevel(current);
   openMenu();
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => (element('menu') as HTMLDialogElement).open && drawVillagers(), VILLAGERS_MS);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    requestAnimationFrame(function move() {
+      if ((element('menu') as HTMLDialogElement).open) drawVillagers();
+      requestAnimationFrame(move);
+    });
+  }
   element('legend').addEventListener('toggle', () => scene.refit());
   element('loading').remove();
 
@@ -234,7 +239,8 @@ export function startGame(scene: BoardScene): void {
     const age = AGES.find(({ from }) => all >= from)!;
     element('path').style.backgroundImage = `url("${MAPS[`./assets/${region?.id ?? 'world'}-board.webp`]}")`;
     const stops = region ? levelStops(region.levels.length) : REGIONS.map(({ at }) => at);
-    for (const layer of document.querySelectorAll('#path-road path')) layer.setAttribute('d', roadPath(stops));
+    const road = roadLine(stops);
+    drawRoads(element('path-road') as HTMLCanvasElement, [road]);
     element('to-island').hidden = !region;
     element('map-title').textContent = region?.name ?? 'The island';
     element('map-exam').textContent = region ? `${region.exam}.` : `${age.name}: ${all} of ${ALL_LEVELS.length * STARS.length} stars.`;
@@ -246,17 +252,26 @@ export function startGame(scene: BoardScene): void {
             mapStop(of.at, of.id === 'town-keep' ? age.building : (of.building as Art), String(i + 1), of.name, `region-${of.id}`, next !== undefined && of === regionOf(next), h('span', { class: 'stars count' }, `★ ${countStars(of.levels)} of ${of.levels.length * STARS.length}`), () => showMap(of)),
           )),
     );
-    villagers = villagersFor(region ? 'path' : 'world', [stops], stops);
+    villagers = villagersFor(region ? 'path' : 'world', [road], stops);
+    element('path-scenery').replaceChildren(
+      ...sceneryFor(region?.id ?? 'world', [road], stops, villagers.flatMap(spotsOf)).map(({ art, at, size }) => h('i', { class: 'art', style: `${artStyle(art, (units) => inPath(units * size))}; ${onPath(at)}` })),
+    );
     element('path-life').replaceChildren(...villagers.map(() => h('i', { class: 'art' })));
     drawVillagers();
   }
 
   function drawVillagers(): void {
     for (const [i, { art, at }] of villagersAt(villagers, performance.now() / 1000).entries()) {
-      const { x, y } = tileToWorld(at);
-      const place = `left: ${inPath(x + PATH_VIEW.x)}; top: ${inPath(y + PATH_VIEW.y)}; z-index: ${Math.round(art === 'field' ? y - 40 : y)}`;
-      element('path-life').children[i].setAttribute('style', `${artStyle(art)}; ${place}`);
+      const style = `${artStyle(art)}; ${onPath(at, art === 'field' ? -40 : 0)}`;
+      const figure = element('path-life').children[i];
+      if (figure.getAttribute('style') !== style) figure.setAttribute('style', style);
     }
+  }
+
+  /** Where something stands on the map, and in front of what: the nearer to the viewer, the higher. */
+  function onPath(at: Tile, lift = 0): string {
+    const { x, y } = tileToWorld(at);
+    return `left: ${inPath(x + PATH_VIEW.x)}; top: ${inPath(y + PATH_VIEW.y)}; z-index: ${Math.round(y + lift)}`;
   }
 
   /** A building on a map that can be clicked. An arrow floats over the one to play next. */

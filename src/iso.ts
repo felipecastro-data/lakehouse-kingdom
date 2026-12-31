@@ -32,6 +32,15 @@ export function tileToWorld({ col, row }: Tile): Point {
     y: ((col + row) * TILE_H) / 2,
   };
 }
+
+/** Tiles between a spot and the nearest point of a line. */
+export function distanceToLine(spot: Tile, from: Tile, to: Tile): number {
+  const [cols, rows] = [to.col - from.col, to.row - from.row];
+  const length = cols ** 2 + rows ** 2;
+  const part = length && Math.min(1, Math.max(0, ((spot.col - from.col) * cols + (spot.row - from.row) * rows) / length));
+  return Math.hypot(spot.col - from.col - cols * part, spot.row - from.row - rows * part);
+}
+
 /** A direction on the board, named after where it leads on the screen. The pictures of everything that moves have these names. */
 export type Heading = 'se' | 'sw' | 'nw' | 'ne';
 

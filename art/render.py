@@ -1,11 +1,11 @@
 """Renders the art to 2D, always with the same camera angle and light.
 
-    blender -b -P art/render.py -- <pack folder>/Assets/gltf [sprites] [life] [icon] [marketplace] [harbor] [world] ...
+    blender -b -P art/render.py -- <pack folder>/Assets/gltf [sprites] [nature] [life] [icon] [marketplace] [harbor] [world] ...
 
 Without names it renders everything. A name from THEMES renders the board of that region, and "world" the map of the island.
 The models are the KayKit Medieval Hexagon Pack (see CREDITS.md). The ground, the ship, the pier and the volcano are made here,
 and so is everything in "life" (wagons, goods, people and animals) and "icon" (the castle of the browser tab). These two don't need the pack.
-Writes src/assets/<region>-board.webp, sprites.webp, sprites.json, life.webp, life.json and public/castle.png.
+Writes src/assets/<region>-board.webp, sprites, nature and life (.webp and .json) and public/castle.png.
 """
 import json
 import math
@@ -67,83 +67,53 @@ SPRITES = {
     "volcano": "volcano",
 }
 
-# Column, row, scale and turn. The road crosses the middle of the board, so all of this stays near the back and front corners.
-MARKETPLACE = [
-    ("decoration/nature/mountain_A_grass_trees", 0.3, 0.3, 0.95, 0),
-    ("decoration/nature/hills_A_trees", 2.1, 0.1, 0.9, 60),
-    ("decoration/nature/mountain_B", 0.1, 2.3, 0.75, 0),
-    ("decoration/nature/trees_A_medium", 3.9, 0.2, 0.75, 0),
-    ("decoration/nature/trees_B_large", 0.2, 4.0, 0.72, 30),
-    ("buildings/yellow/building_windmill_yellow", 2.4, 1.9, 0.8, 0),
-    ("buildings/neutral/building_grain", 1.5, 1.7, 0.5, 0),
-    ("buildings/yellow/building_home_A_yellow", 3.6, 1.2, 0.72, 0),
-    ("decoration/nature/tree_single_B", 1.3, 3.2, 0.7, 0),
-    ("decoration/nature/tree_single_A", 4.6, 0.6, 0.75, 0),
-    ("decoration/nature/rock_single_C", 2.9, 2.6, 1.0, 0),
-    ("decoration/nature/tree_single_A", 5.6, 0.0, 0.7, 40),
-    ("decoration/nature/tree_single_B", 0.0, 5.4, 0.7, 0),
-    ("decoration/nature/trees_B_medium", 8.7, 8.8, 0.8, 0),
-    ("decoration/nature/hill_single_A", 7.4, 9.0, 0.9, 0),
-    ("decoration/nature/tree_single_A", 7.2, 8.9, 0.75, 0),
-    ("decoration/nature/trees_A_small", 9.0, 7.6, 0.8, 0),
-    ("decoration/nature/tree_single_B", 5.9, 9.1, 0.75, 0),
-    ("buildings/blue/building_well_blue", 8.0, 7.7, 0.62, 0),
-    ("decoration/nature/rock_single_D", 8.2, 8.7, 1.1, 0),
-    ("decoration/props/resource_lumber", 7.9, 6.8, 0.8, 0),
-    ("decoration/nature/rock_single_E", 7.2, 8.1, 1.1, 0),
-]
+# What stands between the roads. src/scenery.ts chooses where, because every level has other roads.
+NATURE = {
+    "peak_a": [("decoration/nature/mountain_A", 0, 0, 0.8)],
+    "peak_b": [("decoration/nature/mountain_B", 0, 0, 0.8)],
+    "peak_c": [("decoration/nature/mountain_C", 0, 0, 0.8)],
+    "green_peak_a": [("decoration/nature/mountain_A_grass_trees", 0, 0, 0.8)],
+    "green_peak_b": [("decoration/nature/mountain_B_grass_trees", 0, 0, 0.8)],
+    "green_peak_c": [("decoration/nature/mountain_C_grass_trees", 0, 0, 0.8)],
+    "hills_a": [("decoration/nature/hills_A_trees", 0, 0, 0.7)],
+    "hills_b": [("decoration/nature/hills_B_trees", 0, 0, 0.7)],
+    "hills_c": [("decoration/nature/hills_C_trees", 0, 0, 0.7)],
+    "pines_large": [("decoration/nature/trees_A_large", 0, 0, 0.66)],
+    "pines_medium": [("decoration/nature/trees_A_medium", 0, 0, 0.66)],
+    "pines_small": [("decoration/nature/trees_A_small", 0, 0, 0.7)],
+    "oaks_large": [("decoration/nature/trees_B_large", 0, 0, 0.66)],
+    "oaks_medium": [("decoration/nature/trees_B_medium", 0, 0, 0.66)],
+    "oaks_small": [("decoration/nature/trees_B_small", 0, 0, 0.7)],
+    "pine": [("decoration/nature/tree_single_A", 0, 0, 0.75)],
+    "oak": [("decoration/nature/tree_single_B", 0, 0, 0.75)],
+    "stumps": [("decoration/nature/trees_B_cut", 0, 0, 0.7)],
+    **{f"rock_{letter.lower()}": [(f"decoration/nature/rock_single_{letter}", 0, 0, 1.1)] for letter in "ABCDE"},
+    "well": [("buildings/blue/building_well_blue", 0, 0, 0.55)],
+    "cottage": [("buildings/yellow/building_home_A_yellow", 0, 0, 0.62)],
+    "mill": [("buildings/yellow/building_windmill_yellow", 0, 0, 0.66)],
+    "casks": [("decoration/props/barrel", -0.1, 0.06, 1.4), ("decoration/props/bucket_water", 0.14, -0.08, 1.4)],
+    "boxes": [("decoration/props/crate_A_big", -0.08, 0.05, 1.3, 20), ("decoration/props/sack", 0.18, -0.12, 1.5)],
+    "barrow": [("decoration/props/wheelbarrow", 0, 0, 1.3, 30)],
+    "logs": [("decoration/props/resource_lumber", 0, 0, 0.9)],
+    "blocks": [("decoration/props/resource_stone", 0, 0, 0.9)],
+}
+# The mountains around the volcano are of darker rock.
+DARK_ROCK = ("peak_a", "peak_b", "peak_c", "rock_a", "rock_d", "rock_e")
 
 
-def nature(tree, big, rock, extra=()):
-    """Scenery around the nine places of a case board, which stand at columns and rows 1.5, 4.5 and 7.5."""
-    return [
-        (big, 0.1, 0.1, 0.85, 0),
-        (f"decoration/nature/{tree}_medium", 3.0, 0.0, 0.7, 0),
-        (f"decoration/nature/{tree}_small", 0.0, 3.0, 0.75, 40),
-        (f"decoration/nature/{tree}_large", 6.1, 0.1, 0.66, 0),
-        (f"decoration/nature/{tree}_medium", 0.0, 6.1, 0.66, 20),
-        (rock, 3.0, 3.1, 1.0, 0),
-        (rock, 6.1, 5.9, 0.9, 70),
-        (f"decoration/nature/{tree}_small", 9.0, 9.0, 0.75, 0),
-        (f"decoration/nature/{tree}_medium", 9.0, 6.0, 0.62, 90),
-        (f"decoration/nature/{tree}_small", 6.0, 9.0, 0.7, 10),
-        (rock, 9.0, 3.1, 0.9, 30),
-        (rock, 3.0, 9.0, 0.9, 200),
-        *extra,
-    ]
-
-
-# The turf, the earth under it, the four colors of the checker, the tufts, and what stands on it.
+# The turf, the earth under it, the four colors of the checker, and the tufts.
 THEMES = {
-    "marketplace": (0x6A9F43, 0x9A623F, (0x7DB353, 0x79AF50, 0x70A648, 0x6CA245), 0x568636, MARKETPLACE),
-    "town-keep": (0x5F9A4B, 0x9A623F, (0x74B45C, 0x70B058, 0x68A851, 0x64A44D), 0x4C8036, nature("trees_A", "decoration/nature/hills_A_trees", "decoration/nature/rock_single_C", [("buildings/blue/building_well_blue", 6.0, 3.0, 0.55, 0), ("decoration/props/flag_blue", 3.1, 5.9, 1.4, 0)])),
-    "harbor": (0xD9BE82, 0xA87B4E, (0xE8D29C, 0xE4CD96, 0xDCC48B, 0xD8C087), 0x9CA654, nature("trees_B", "decoration/nature/mountain_B", "decoration/nature/rock_single_D", [("decoration/props/barrel", 6.1, 3.0, 1.4, 0), ("decoration/props/crate_A_big", 2.9, 6.1, 1.3, 20), ("decoration/props/bucket_water", 3.2, 6.4, 1.4, 0)])),
-    "clock-tower": (0xB98B3C, 0x8C5A38, (0xCFA04A, 0xCB9B46, 0xC2923F, 0xBE8E3C), 0x9A5F2A, nature("trees_B", "decoration/nature/hills_B", "decoration/nature/rock_single_E", [("buildings/neutral/building_grain", 6.0, 3.0, 0.45, 0), ("decoration/props/wheelbarrow", 2.9, 6.1, 1.3, 30)])),
-    "shipyard": (0x8FA58A, 0x7C5B40, (0xA5BA9C, 0xA1B698, 0x98AD8F, 0x94A98B), 0x6C8468, nature("trees_A", "decoration/nature/mountain_C", "decoration/nature/rock_single_B", [("decoration/props/resource_lumber", 6.0, 3.0, 1.0, 0), ("decoration/props/pallet", 2.9, 6.1, 1.3, 20), ("decoration/props/resource_stone", 6.1, 6.6, 0.9, 0)])),
-    "volcano": (0x5A5156, 0x4A3B3B, (0x6E6468, 0x6A6064, 0x62585D, 0x5E5459), 0xC4552D, [(name.replace("trees_B_small", "trees_B_cut").replace("trees_B_medium", "trees_B_cut").replace("trees_B_large", "trees_B_cut"), *spot) for name, *spot in nature("trees_B", "decoration/nature/mountain_A", "decoration/nature/rock_single_A", [("decoration/nature/rock_single_D", 6.0, 3.0, 1.3, 0), ("decoration/nature/rock_single_E", 2.9, 6.1, 1.3, 20)])]),
-    "treasury": (0xB5A67E, 0x86765A, (0xCDBF97, 0xC9BB92, 0xC1B28A, 0xBDAE86), 0x7E9A56, nature("trees_A", "decoration/nature/hills_C", "decoration/nature/rock_single_C", [("decoration/props/sack", 6.0, 3.0, 1.6, 0), ("decoration/props/crate_long_A", 2.9, 6.1, 1.3, 20), ("decoration/props/flag_yellow", 6.1, 6.5, 1.4, 0)])),
+    "marketplace": (0x6A9F43, 0x9A623F, (0x7DB353, 0x79AF50, 0x70A648, 0x6CA245), 0x568636),
+    "town-keep": (0x5F9A4B, 0x9A623F, (0x74B45C, 0x70B058, 0x68A851, 0x64A44D), 0x4C8036),
+    "harbor": (0xD9BE82, 0xA87B4E, (0xE8D29C, 0xE4CD96, 0xDCC48B, 0xD8C087), 0x9CA654),
+    "clock-tower": (0xB98B3C, 0x8C5A38, (0xCFA04A, 0xCB9B46, 0xC2923F, 0xBE8E3C), 0x9A5F2A),
+    "shipyard": (0x8FA58A, 0x7C5B40, (0xA5BA9C, 0xA1B698, 0x98AD8F, 0x94A98B), 0x6C8468),
+    "volcano": (0x5A5156, 0x4A3B3B, (0x6E6468, 0x6A6064, 0x62585D, 0x5E5459), 0xC4552D),
+    "treasury": (0xB5A67E, 0x86765A, (0xCDBF97, 0xC9BB92, 0xC1B28A, 0xBDAE86), 0x7E9A56),
 }
 
 # The map of the island: every tile takes the colors of the nearest region. The spots are REGION_STOPS in src/path.ts.
 WORLD = {"town-keep": (4.5, 4.7), "harbor": (3.2, 8.2), "marketplace": (6.3, 7.6), "clock-tower": (8.4, 5), "shipyard": (8.2, 1.6), "volcano": (5, 0.9), "treasury": (1.2, 3)}
-WORLD_SCENERY = [
-    ("decoration/nature/mountain_A_grass_trees", 0.2, 0.2, 0.8, 0),
-    ("decoration/nature/mountain_B", 2.6, 0.2, 0.7, 0),
-    ("decoration/nature/trees_A_medium", 0.0, 5.0, 0.7, 0),
-    ("decoration/nature/hills_A_trees", 2.0, 5.6, 0.62, 0),
-    ("decoration/nature/trees_A_large", 0.6, 7.0, 0.62, 0),
-    ("decoration/nature/trees_B_small", 0.8, 9.0, 0.7, 0),
-    ("decoration/nature/trees_A_small", 8.6, 8.7, 0.8, 0),
-    ("decoration/nature/trees_B_medium", 4.8, 9.0, 0.62, 0),
-    ("decoration/nature/trees_B_cut", 7.0, 0.1, 0.7, 0),
-    ("decoration/nature/rock_single_A", 3.6, 2.4, 1.2, 0),
-    ("decoration/nature/rock_single_D", 6.6, 2.2, 1.2, 0),
-    ("decoration/nature/trees_B_small", 6.6, 4.3, 0.7, 0),
-    ("decoration/nature/trees_A_small", 3.0, 3.6, 0.62, 0),
-    ("buildings/yellow/building_home_A_yellow", 8.0, 7.2, 0.55, 0),
-    ("buildings/yellow/building_windmill_yellow", 7.6, 8.4, 0.55, 0),
-    ("decoration/props/resource_lumber", 9.0, 2.9, 0.8, 0),
-]
 
 
 def main():
@@ -184,7 +154,9 @@ def main():
         if not PARTS or name in PARTS:
             render_board(name)
     if not PARTS or "sprites" in PARTS:
-        render_sprites()
+        render_sprites("sprites", SPRITES)
+    if not PARTS or "nature" in PARTS:
+        render_sprites("nature", NATURE)
     if not PARTS or "life" in PARTS:
         render_life()
     if not PARTS or "icon" in PARTS:
@@ -317,12 +289,10 @@ OWN_MODELS = {"ship": ship, "pier": pier, "volcano": volcano}
 
 
 def render_board(theme):
-    """The ground with its scenery. Column runs along x and row along -y, so tile (0, 0) is at the back."""
+    """The empty ground. Column runs along x and row along -y, so tile (0, 0) is at the back."""
     chance = random.Random(4)
     edge = GRID - 0.5
-    turf, earth, checker, tuft, scenery = THEMES["marketplace" if theme == "world" else theme]
-    if theme == "world":
-        scenery = WORLD_SCENERY
+    turf, earth, checker, tuft = THEMES["marketplace" if theme == "world" else theme]
     made = [
         block((-0.5, -edge, -0.2), (edge, 0.5, 0), material("turf", turf), 0.07),
         block((-0.46, -edge + 0.04, -0.62), (edge - 0.04, 0.46, -0.12), material("earth", earth), 0.05),
@@ -353,21 +323,19 @@ def render_board(theme):
         tuft_paints += [chance.choice((1, 2)) if flower else 0] * 3
     made.append(mesh("tufts", tufts, tuft_faces, [material("tuft", tuft), material("daisy", 0xFFF6DC), material("poppy", 0xF2B84B)], tuft_paints))
 
-    for name, col, row, scale, turn in scenery:
-        made += place(name, col, -row, scale, turn)
     path = os.path.join(TEMP, "board.png")
-    # Tile (0, 0) is 160 world units from the top, which leaves room for the mountains behind it.
+    # Tile (0, 0) is 160 world units from the top, which leaves room for the mountains at the back.
     shoot(path, 1320, 900, (660, 160), 2)
     save(read(path), os.path.join(OUT, f"{theme}-board.webp"), 88)
     remove(made)
 
 
-def render_sprites():
+def render_sprites(sheet_name, sprites):
     shots = {}
     bpy.ops.mesh.primitive_plane_add(size=6)
     ground = bpy.context.object
     ground.is_shadow_catcher = True
-    for name, parts in SPRITES.items():
+    for name, parts in sprites.items():
         ground.hide_render = name == "cloud"
         made = OWN_MODELS[parts]() if isinstance(parts, str) else [item for part in parts for item in place(*part)]
         path = os.path.join(TEMP, name + ".png")
@@ -376,7 +344,10 @@ def render_sprites():
         remove(made)
     remove([ground])
 
-    pack(shots, "sprites")
+    for name in DARK_ROCK if sheet_name == "nature" else ():
+        pixels, *rest = shots[name]
+        shots[f"dark_{name}"] = (pixels * np.array((0.6, 0.53, 0.55, 1), dtype=np.float32), *rest)
+    pack(shots, sheet_name)
 
 
 # --- Wagons, goods, people and animals ---
@@ -540,25 +511,26 @@ def horse(swing):
     return made + legs(((0.08, -0.035), (0.08, 0.035), (-0.085, -0.035), (-0.085, 0.035)), 0.15, swing, 0.02, coat, mane)
 
 
-def cow(swing, grazing=False):
+def cow(swing, grazing=0):
+    """A cow. `grazing` is how many degrees its head hangs down."""
     white, patch, pink, horn = material("hide", 0xF6EFE2), material("patch", 0x7A4A2E), material("muzzle", 0xE9A79A), material("horn", 0xE6D3A6)
     made = [block((-0.12, -0.056, 0.1), (0.1, 0.056, 0.215), white, 0.04), ball((-0.05, -0.04, 0.18), (0.055, 0.022, 0.035), patch), ball((0.045, 0.042, 0.175), (0.045, 0.02, 0.036), patch), ball((-0.06, 0.02, 0.205), (0.05, 0.035, 0.015), patch)]
     head = [block((0.1, -0.034, 0.17), (0.185, 0.034, 0.24), patch, 0.018), block((0.17, -0.028, 0.168), (0.205, 0.028, 0.205), pink, 0.012)]
     head += [tube((0.125, y, 0.235), (0.13, y * 1.7, 0.275), 0.01, 0.002, horn, 6) for y in (-0.028, 0.028)]
     head += [ball((0.112, y, 0.222), (0.012, 0.024, 0.01), white) for y in (-0.05, 0.05)]
     if grazing:
-        turned(head, 62, (0.09, 0, 0.2), "Y")
+        turned(head, grazing, (0.09, 0, 0.2), "Y")
         head.append(tube((0.07, 0, 0.17), (0.125, 0, 0.12), 0.04, 0.03, white, 8))
     made += [tube((-0.118, 0, 0.2), (-0.14, 0, 0.09), 0.008, 0.012, patch, 5)]
     return made + head + legs(((0.065, -0.035), (0.065, 0.035), (-0.085, -0.035), (-0.085, 0.035)), 0.11, swing, 0.018, white, material("hoof", DARK))
 
 
-def sheep(grazing):
+def sheep(swing, head=0.145):
+    """A sheep. `head` is how high it holds its head."""
     wool, face = material("wool", 0xFFFAEC), material("face", 0x4F4036)
     made = [ball((x, y, z), r, wool, 2) for x, y, z, r in ((0, 0, 0.11, 0.062), (-0.05, 0.015, 0.11, 0.05), (0.045, 0.015, 0.112, 0.048), (-0.02, -0.03, 0.115, 0.05), (0.03, -0.025, 0.105, 0.046), (0.0, 0.02, 0.135, 0.045))]
-    z = 0.06 if grazing else 0.145
-    made += [ball((0.1, 0, z), (0.034, 0.024, 0.028), face), ball((0.082, 0, z + 0.022), (0.022, 0.026, 0.018), wool)]
-    return made + legs(((0.04, -0.028), (0.04, 0.028), (-0.045, -0.028), (-0.045, 0.028)), 0.08, 0, 0.011, face, face)
+    made += [ball((0.1, 0, head), (0.034, 0.024, 0.028), face), ball((0.082, 0, head + 0.022), (0.022, 0.026, 0.018), wool)]
+    return made + legs(((0.04, -0.028), (0.04, 0.028), (-0.045, -0.028), (-0.045, 0.028)), 0.08, swing, 0.011, face, face)
 
 
 def person(kind, swing=0.0, work=None):
@@ -655,21 +627,22 @@ def render_life():
             for item in holder:
                 item.is_holdout = True
             take(f"{name}_{heading}", turned(move(goods(), Matrix.Translation((0, 0, 0.165)) @ Matrix.Diagonal((0.88, 0.8, 0.95, 1))), turn) + holder, False)
-        for step, swing in enumerate((0, 0.055, 0, -0.055)):
-            if step != 2:
+        for step, swing in enumerate((0, 0.055, 0.032, -0.055, -0.032)):
+            if step in (0, 1, 3):
                 take(f"horse_{heading}_{step}", turned(horse(swing), turn))
-                take(f"cow_{heading}_{step}", turned(cow(swing * 0.6), turn))
-                for kind in ("farmer", "maid"):
-                    take(f"{kind}_{heading}_{step}", turned(person(kind, swing), turn))
-        take(f"cow_{heading}_graze", turned(cow(0, True), turn))
+            take(f"cow_{heading}_{step}", turned(cow(swing * 0.6), turn))
+            take(f"sheep_{heading}_{step}", turned(sheep(swing * 0.5), turn))
+            for kind in ("farmer", "maid"):
+                take(f"{kind}_{heading}_{step}", turned(person(kind, swing), turn))
+        for bite in range(2):
+            take(f"cow_{heading}_graze_{bite}", turned(cow(0, 62 - 12 * bite), turn))
+            take(f"sheep_{heading}_graze_{bite}", turned(sheep(0, 0.058 + 0.016 * bite), turn))
     for name, goods in GOODS.items():
         take(name, goods(), False)
     for heading in ("se", "sw"):
-        for step in range(2):
-            take(f"sheep_{heading}_{step}", turned(sheep(step == 1), HEADINGS[heading]))
-        for step in range(3):
+        for step in range(5):
             for kind in ("farmer", "maid"):
-                take(f"{kind}_{heading}_work_{step}", turned(person(kind, 0, step / 2), HEADINGS[heading]))
+                take(f"{kind}_{heading}_work_{step}", turned(person(kind, 0, step / 4), HEADINGS[heading]))
     take("field", field(), True, (150, 110), (75, 60), 3)
     take("arrow", arrow(), False)
     remove([ground])
