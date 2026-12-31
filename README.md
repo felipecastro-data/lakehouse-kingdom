@@ -111,6 +111,10 @@ One level for each objective of the August 2026 exam guide. The full plan is in 
 
 The buildings and nature come from the [KayKit Medieval Hexagon Pack](https://kaylousberg.itch.io/kaykit-medieval-hexagon) by Kay Lousberg (CC0). See [CREDITS.md](CREDITS.md).
 
+## License
+
+[MIT](LICENSE), except the tutorial video. Its voice and music were made with ElevenLabs and follow their terms, see [CREDITS.md](CREDITS.md).
+
 ## Author & Certifications
 
 **Felipe Castro**<br>
